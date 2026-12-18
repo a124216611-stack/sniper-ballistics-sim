@@ -44,6 +44,14 @@
   #toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;
     background:rgba(12,15,19,.92);border:1px solid var(--line);font-size:16px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
   #toast.show{opacity:1}
+  #tutCard{position:absolute;left:50%;transform:translateX(-50%);bottom:134px;width:min(560px,70%);padding:10px 14px;z-index:4;border-color:#3a6;background:rgba(12,22,16,.94)}
+  #tutCard.hidden{display:none}
+  #tutCard .tt{display:flex;justify-content:space-between;color:var(--green);font-weight:700;font-size:13px}
+  #tutCard .tt span{color:var(--dim);font-weight:400}
+  #tutCard .now{font-size:15px;line-height:1.5;margin:6px 0}
+  #tutCard .dots{display:flex;gap:5px}
+  #tutCard .dots i{width:22px;height:5px;border-radius:3px;background:#2a333d}
+  #tutCard .dots i.d{background:var(--green)} #tutCard .dots i.c{background:var(--amber)}
   #trajCard{position:absolute;right:14px;top:78px;width:326px;padding:8px 12px 10px;font-size:12px;z-index:3}
   #trajCard.hidden{display:none}
   #trajCard .th{display:flex;align-items:center;gap:8px;margin-bottom:4px}
@@ -95,6 +103,8 @@
   .equipCard canvas{display:block;width:100%;max-width:340px;margin:6px 0}
   .equipCard .rn{font-size:22px;font-weight:800}
   .starLine{margin-top:10px;color:var(--amber);font-weight:700}
+  .tutList{padding-left:20px;margin:4px 0} .tutList li{margin:3px 0} .tutList li.cur{color:var(--amber);font-weight:700}
+  .lv.tut{border-color:#3a6}
   .lv .sg{font-size:11px;color:var(--dim);margin:2px 0}
   .lvScroll{max-height:62vh;overflow:auto;padding-right:6px;margin-top:8px}
   .lvScroll .levels{grid-template-columns:repeat(3,1fr);margin:6px 0 14px}
@@ -158,6 +168,7 @@
       <kbd>滾輪</kbd>/<kbd>Q</kbd><kbd>E</kbd> 倍率 · <kbd>R</kbd> 雷射測距 · <kbd>T</kbd> 彈道表 · <kbd>V</kbd> 彈道動畫 · <kbd>P</kbd> 側欄 · <kbd>Esc</kbd> 放開滑鼠
     </div>
     <div id="toast"></div>
+    <div id="tutCard" class="card hidden"></div>
     <div id="trajCard" class="card hidden">
       <div class="th"><b>彈道動畫</b><span id="trajInfo"></span><button id="trajX" title="關閉（V 鍵可切換）">✕</button></div>
       <div class="cap">從上往下看（左右放大）</div>
@@ -504,10 +515,10 @@ function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function buildScenario(src, idx){
-  levelIdx = idx;
+function buildScenario(src, idx, tIdx = -1){
+  levelIdx = idx; tutIdx = tIdx;
   S = {
-    name: idx >= 0 ? `第 ${idx+1} 關 · ${src.name}` : '自由練習',
+    name: tIdx >= 0 ? `新手教學 ${tIdx+1} · ${src.name}` : idx >= 0 ? `第 ${idx+1} 關 · ${src.name}` : '自由練習',
     desc: src.desc || '',
     cart: equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
     winds: src.winds.map(w => ({spd: w[0], clock: w[1]})),
@@ -515,6 +526,8 @@ function buildScenario(src, idx){
     lat: src.lat, az: src.az, temp: src.temp, alt: src.alt,
     fxWind: src.fxWind !== false, fxSpin: src.fxSpin !== false, fxCor: src.fxCor !== false,
     rounds: idx >= 0 ? 5 : Infinity,
+    tut: tIdx >= 0 ? src : null, target: src.target || 'plate',
+    off: {y: (src.misalign || {}).y || 0, p: (src.misalign || {}).p || 0},   // 瞄準鏡沒歸零時的偏差
   };
   S.atm = atmosphere(S.temp, S.alt);
   S.gun = effGun(S.cart);
@@ -540,6 +553,8 @@ function buildScenario(src, idx){
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.dist / 90);
   rangeRead = null; ended = false;
+  tutStep = 0; tutT = 0; aimMoved = 0;
+  if(S.tut) tutPrepare(); else renderTutCard();
   preloadSfx();
   refreshAll();
 }
@@ -879,6 +894,7 @@ function drawTarget(g, view){
   ctx.moveTo(bar.sx, bar.sy); ctx.lineTo(bar2.sx, bar2.sy);
   ctx.moveTo(bar.sx, bar.sy); ctx.lineTo(gL.sx, gL.sy); ctx.moveTo(bar2.sx, bar2.sy); ctx.lineTo(gR.sx, gR.sy);
   ctx.stroke();
+  if(S.target === 'paper'){ drawPaper(g, view); return; }
   // 鋼板（命中會擺動）
   const st = T - plateSwing;
   const swing = st < 4 ? Math.exp(-st * 1.4) * Math.sin(st * 11) * .9 : 0;
@@ -895,6 +911,36 @@ function drawTarget(g, view){
   for(const h of plateHits){
     ctx.beginPath(); ctx.arc(c.sx + h.z * c.m, c.sy - h.y * c.m * Math.abs(Math.cos(swing)), Math.max(1.2, .035 * c.m), 0, Math.PI * 2); ctx.fill();
   }
+}
+
+// 教學用靶紙：每小格 10 cm（100 m 時剛好 1 MIL）
+function drawPaper(g, view){
+  const D = S.dist, h = S.plateR;
+  const c = proj(g, view, D, 0, 0), m = c.m;
+  const X = z => c.sx + z * m, Y = y => c.sy - y * m;
+  ctx.fillStyle = '#f3f0e6'; ctx.fillRect(X(-h), Y(h), 2 * h * m, 2 * h * m);
+  if(m * .1 > 3){
+    ctx.lineWidth = 1;
+    for(let k = -Math.round(h / .1); k <= Math.round(h / .1); k++){
+      const v = k * .1;
+      ctx.strokeStyle = k === 0 ? '#6d6a60' : k % 5 === 0 ? '#9c988c' : '#cfcabd';
+      ctx.beginPath(); ctx.moveTo(X(v), Y(h)); ctx.lineTo(X(v), Y(-h)); ctx.moveTo(X(-h), Y(v)); ctx.lineTo(X(h), Y(v)); ctx.stroke();
+    }
+  }
+  // 靶心
+  ctx.fillStyle = '#1d1d1d'; ctx.beginPath(); ctx.arc(c.sx, c.sy, Math.max(1.5, .05 * m), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d23a22'; ctx.beginPath(); ctx.arc(c.sx, c.sy, Math.max(1, .015 * m), 0, Math.PI * 2); ctx.fill();
+  // 箱型測試的參考方框（2 MIL ＝ 20 cm）
+  if(S.tut && S.tut.box){
+    ctx.strokeStyle = 'rgba(40,110,200,.8)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(X(0), Y(.2), .2 * m, .2 * m); ctx.setLineDash([]);
+  }
+  ctx.strokeStyle = '#5c584e'; ctx.lineWidth = 1; ctx.strokeRect(X(-h), Y(h), 2 * h * m, 2 * h * m);
+  // 彈孔
+  plateHits.forEach((p, i) => {
+    ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(X(p.z), Y(p.y), Math.max(1.8, .008 * m), 0, Math.PI * 2); ctx.fill();
+    if(m * .1 > 12){ ctx.fillStyle = '#1f5fbf'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(String(i + 1), X(p.z) + 5, Y(p.y) - 4); }
+  });
 }
 
 function drawReticle(g){
@@ -973,8 +1019,9 @@ function fire(){
   const cart = Object.assign({}, S.gun, {v0: S.gun.v0 + dv});
   const sig = S.gun.disp * MOA * .3;
   const v = viewDir(false);
-  const elev = S.zero + v.p + dialE * clickRad() + randn() * sig;
-  const yaw = v.y + dialW * clickRad() + randn() * sig;
+  const elev = S.zero + v.p + dialE * clickRad() + S.off.p + randn() * sig;
+  const yaw = v.y + dialW * clickRad() + S.off.y + randn() * sig;
+  const aimErr = Math.hypot(v.y, v.p) * S.dist;   // 開槍時十字離目標中心幾公尺
   const winds = S.fxWind ? windSnapshot() : null;
   const cor = S.fxCor ? {lat: S.lat, az: S.az} : null;
   const common = {cart, atm: S.atm, elev, yaw, D: S.dist, targetX: S.dist, maxX: S.dist + 3000, ground: true, dt: .0005};
@@ -986,7 +1033,7 @@ function fire(){
   let hit = false, impact, atT = null, short = false;
   if(act.at){
     atT = {t: act.at.t, y: act.at.y, z: act.at.z + sd(act.at.t), v: act.at.v};
-    hit = atT.y * atT.y + atT.z * atT.z <= S.plateR * S.plateR;
+    hit = S.target === 'paper' ? (Math.abs(atT.y) <= S.plateR && Math.abs(atT.z) <= S.plateR) : atT.y * atT.y + atT.z * atT.z <= S.plateR * S.plateR;
   }
   if(hit) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
   else { const e = act.end; impact = {x: e.x, y: e.y, z: e.z + sd(e.t), t: e.t}; if(!act.at) short = true; }
@@ -997,7 +1044,7 @@ function fire(){
     spin: {y: 0, z: sd(act.at.t)},
   } : null;
   const boreY = S.dist * Math.tan(elev) - cart.sh;
-  shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor, dv,
+  shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor, dv, aimErr,
     elev, yaw, dialE, dialW, unit: prefs.unit, t0: T, n: shotsUsed + 1,
     drop: base.at ? boreY - base.at.y : null, boreY};
   shotsUsed++;
@@ -1014,16 +1061,17 @@ function onImpact(){
   setTimeout(() => { if(state === 'cycling') state = 'ready'; refreshHUD(); }, 900);
   const p = s.impact;
   if(s.hit){
-    effects.push({type: 'spark', x: p.x - .5, y: p.y, z: p.z, t0: T});
+    if(S.target !== 'paper') effects.push({type: 'spark', x: p.x - .5, y: p.y, z: p.z, t0: T});
     plateHits.push({y: p.y, z: p.z});
-    plateSwing = T;
+    if(S.target !== 'paper') plateSwing = T;
     const delay = S.dist / 343;
-    setTimeout(playDing, delay * 1000);
+    if(S.target !== 'paper') setTimeout(playDing, delay * 1000);
   } else {
     effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});
   }
   lastImpact = {x: p.x, y: p.y, z: p.z};
   shots.unshift(s);
+  tutOnShot(s);
   showToast(resultLine(s), s.hit ? 'hit' : 'miss');
   setTab('result');
   refreshHUD(); refreshTop();
@@ -1041,6 +1089,143 @@ function onImpact(){
     }
     setTimeout(() => showLevelEnd(stars > 0, stars, hits), 2600);
   }
+}
+
+// ================================================================
+//  新手教學
+// ================================================================
+let tutIdx = -1, tutStep = 0, tutT = 0, aimMoved = 0;
+const NOWIND = [[0, 12], [0, 12], [0, 12]];
+const B = () => Math.round(.002 / clickRad());                    // 2 MIL 是幾格
+const clk = rad => Math.round(rad / clickRad());
+function onTarget(){ const v = viewDir(); return Math.hypot(v.y, v.p) <= S.plateR / S.dist; }
+function aimedAt(s){ return s.aimErr <= .05; }                    // 開槍時十字在靶心 5 cm 內
+function boxCheck(s, e, w){
+  const b = B();
+  if(s.dialE !== e || s.dialW !== w) return `轉輪要在：高低 ${e ? '上 ' + e : '0'}、風偏 ${w ? '右 ' + w : '0'}（剛才是高低 ${s.dialE}、風偏 ${s.dialW}）`;
+  if(!aimedAt(s)) return '開槍時十字要對準靶心（黑點）';
+  return true;
+}
+const TUTORIALS = [
+ {name: '基本操作', dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: '先熟悉瞄準鏡：移動、放大、對準、屏息、開槍。100 m 的鋼板不用調任何刻度，十字對準就會打中。',
+  steps: [
+   {text: () => '移動滑鼠看看四周（先點一下畫面鎖定滑鼠，按 Esc 可以放開）', frame: () => aimMoved > .01},
+   {text: () => '用滑鼠滾輪（或 E 鍵）把倍率放大到 12× 以上', frame: () => mag >= 12},
+   {text: () => '把十字中心對準鋼板', frame: () => onTarget()},
+   {text: () => '按住 Shift（或滑鼠右鍵）屏息，晃動會變很小', frame: () => holding && breath < .9},
+   {text: () => '屏息時按左鍵或空白鍵開槍，打中鋼板', shot: s => s.hit || '沒打中：先屏息，等十字穩住再開槍'},
+   {text: () => '打開右邊的「設定」分頁：可以切換 MIL／MOA、調音量、開關彈道動畫（按 P 可以開關側欄）', frame: () => curTab === 'settings'},
+  ]},
+ {name: '歸零', dist: 100, plateR: .5, target: 'paper', zeroing: true, misalign: {p: -.0034, y: .0023},
+  winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: '新裝上去的瞄準鏡，十字和子彈落點不會剛好一樣。「歸零」就是調整瞄準鏡，讓 100 m 時十字中心＝彈著點。<br>靶紙每一小格是 10 cm，在 100 m 剛好是 1 MIL。',
+  steps: [
+   {text: () => '瞄準靶心（中間的黑點），開一槍', shot: s => (s.atT && s.hit) || '要打在靶紙上，再試一次'},
+   {text: () => `看彈孔離靶心幾格（每格 10 cm＝1 MIL＝${clk(MIL)} 格）。「結果」分頁也會告訴你。用 W/S、A/D 把轉輪往反方向調過去`,
+    frame: () => Math.abs(S.off.p + dialE * clickRad()) <= 3 * clickRad() && Math.abs(S.off.y + dialW * clickRad()) <= 3 * clickRad()},
+   {text: () => '十字重新對準靶心，再開一槍：應該打在靶心 6 cm 內', shot: s => (s.atT && Math.hypot(s.atT.y, s.atT.z) <= .06) || '還差一點，看「結果」分頁的修正建議再微調'},
+   {text: () => '按 Z：把轉輪轉回 0，但瞄準點不變（真的瞄準鏡是鬆開轉輪蓋、重新對到 0）。以後所有刻度都從這裡算起',
+    frame: () => dialE === 0 && dialW === 0 && Math.hypot(S.off.p, S.off.y) <= 3 * clickRad()},
+   {text: () => '最後打一槍確認：轉輪在 0，也會打在靶心', shot: s => (s.atT && Math.hypot(s.atT.y, s.atT.z) <= .06) || '沒在 6 cm 內，屏息後再瞄準靶心試一次'},
+  ],
+  done: '瞄準鏡歸零完成！現在這把槍在 100 m 時，十字中心就是彈著點。'},
+ {name: '箱型測試', dist: 100, plateR: .5, target: 'paper', box: true,
+  winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: '檢查瞄準鏡的轉輪準不準：十字一直對準靶心，只轉轉輪，四發彈孔會圍成一個正方形（藍色虛線），最後一發回到起點。<br>也順便記住：在 100 m，0.1 MIL 的一格＝1 cm。',
+  steps: [
+   {text: () => '轉輪在 0（不是的話按 Z），對準靶心開第 1 槍：這是起點', shot: s => boxCheck(s, 0, 0)},
+   {text: () => `按 W 往上調 ${B()} 格（2 MIL ≈ 20 cm），十字仍然對準靶心，開槍`, shot: s => boxCheck(s, B(), 0)},
+   {text: () => `按 D 往右調 ${B()} 格，對準靶心開槍`, shot: s => boxCheck(s, B(), B())},
+   {text: () => `按 S 往下調回 0（${B()} 格），對準靶心開槍`, shot: s => boxCheck(s, 0, B())},
+   {text: () => `按 A 往左調回 0（${B()} 格），對準靶心開槍：應該回到第 1 發附近`, shot: s => boxCheck(s, 0, 0)},
+  ],
+  done: '四個彈孔圍成方形、最後一發回到起點：代表轉輪每一格都準。這就是箱型測試，換了瞄準鏡都可以這樣檢查。'},
+ {name: '測距與彈道表', dist: 300, plateR: .25, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
+  desc: '遠一點的目標，子彈會往下掉。先測距，再查彈道表，把高低轉輪往上調。',
+  steps: [
+   {text: () => '十字對準鋼板，按 R 雷射測距', frame: () => rangeRead && rangeRead.d && Math.abs(rangeRead.d - S.dist) < 2},
+   {text: () => '按 T 打開彈道表，找 300 m 那一行的「高低」欄', frame: () => curTab === 'table'},
+   {text: () => '照彈道表按 W 調高低，十字重新對準鋼板', frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW) <= 1},
+   {text: () => '屏息、開槍，打中鋼板', shot: s => s.hit || '沒打中：看「結果」分頁，確認高低格數'},
+  ],
+  done: '這就是遠距離射擊的基本流程：測距 → 查表 → 調轉輪 → 對準 → 屏息開槍。'},
+ {name: '風偏修正', dist: 300, plateR: .25, winds: [[4, 9], [4, 9], [4, 9]], gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
+  desc: '風從左邊（9 點鐘）吹來 4 m/s，會把子彈往右推，所以風偏轉輪要往左調。',
+  steps: [
+   {text: () => '看左下角：三段風都是 4 m/s、箭頭往右吹；場上的紅白風向袋也往右飄', frame: () => tutT > 3},
+   {text: () => '打開彈道表（T），看 300 m 的「風1m/s」那一欄，乘以 4', frame: () => curTab === 'table'},
+   {text: () => '用 W 調好高低（跟上一關一樣），再用 A 往左調風偏', frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW - clk(S.needW)) <= 2},
+   {text: () => '對準鋼板，屏息、開槍', shot: s => s.hit || '沒打中：看「結果」分頁的「風偏」那一行'},
+  ],
+  done: '教學全部完成！接下來的關卡會有陣風、更遠的距離，還有地球自轉。祝好運。'},
+];
+
+// 算出這一關正確答案（不給玩家看，用來判斷有沒有調對）
+function tutPrepare(){
+  const winds = [0, 1, 2].map(i => { const w = S.winds[i], a = (w.clock % 12) * 30 * D2R; return {wx: -w.spd * Math.cos(a), wz: -w.spd * Math.sin(a)}; });
+  const r = simulate({cart: S.gun, atm: S.atm, elev: S.zero, yaw: 0, D: S.dist, targetX: S.dist, maxX: S.dist + 5, dt: .0005, winds, cor: {lat: S.lat, az: S.az}});
+  S.needE = -r.at.y / S.dist;
+  S.needW = -(r.at.z + spinDrift(r.at.t, S.gun.sg)) / S.dist;
+  renderTutCard();
+}
+function tutAdvance(){
+  tutStep++; tutT = 0;
+  const steps = S.tut.steps;
+  if(tutStep >= steps.length){
+    save.tut = save.tut || {}; save.tut[tutIdx] = true; persist();
+    renderTutCard();
+    setTimeout(showTutDone, 1800);
+  } else { showToast('✔ 完成！下一步'); renderTutCard(); }
+  if(curTab === 'mission') renderTab();
+}
+function tutFrame(dt){
+  if(!S || !S.tut || tutStep >= S.tut.steps.length || !overlay.classList.contains('hidden')) return;
+  tutT += dt;
+  const st = S.tut.steps[tutStep];
+  if(st.frame && st.frame()) tutAdvance();
+}
+function tutOnShot(s){
+  if(!S.tut || tutStep >= S.tut.steps.length) return;
+  const st = S.tut.steps[tutStep];
+  if(!st.shot) return;
+  const r = st.shot(s);
+  if(r === true) tutAdvance();
+  else if(typeof r === 'string') setTimeout(() => showToast(r, 'miss'), 1200);
+}
+function renderTutCard(){
+  const card = $('#tutCard');
+  if(!S || !S.tut){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const steps = S.tut.steps;
+  card.innerHTML = `<div class="tt">${S.name}<span>${Math.min(tutStep, steps.length)} / ${steps.length}</span></div>` +
+    (tutStep < steps.length ? `<div class="now">▶ ${steps[tutStep].text()}</div>` : `<div class="now hit">✔ ${S.tut.done || '教學完成！'}</div>`) +
+    `<div class="dots">${steps.map((_, i) => `<i class="${i < tutStep ? 'd' : i === tutStep ? 'c' : ''}"></i>`).join('')}</div>`;
+}
+function tutAllDone(){ return TUTORIALS.every((_, i) => (save.tut || {})[i]); }
+function startTutorial(i){ buildScenario(TUTORIALS[i], -1, i); setTab('mission'); }
+function showTutDone(){
+  const i = tutIdx, next = i + 1 < TUTORIALS.length;
+  openOverlay(`<div class="modal" style="text-align:center;max-width:520px">
+    <h2>✔ 教學完成：${TUTORIALS[i].name}</h2>
+    <p>${TUTORIALS[i].done || '做得好！'}</p>
+    <div class="btns" style="justify-content:center">
+      ${next ? `<button class="primary" id="tNext">下一個教學：${TUTORIALS[i + 1].name}</button>` : '<button class="primary" id="tLevels">開始第 1 關</button>'}
+      <button id="tStay">留在這裡多練習</button><button id="tMenu">選單</button></div></div>`);
+  const n = $('#tNext'); if(n) n.onclick = () => { closeOverlay(); startTutorial(i + 1); };
+  const l = $('#tLevels'); if(l) l.onclick = () => showBrief(0);
+  $('#tStay').onclick = () => closeOverlay();
+  $('#tMenu').onclick = showMenu;
+}
+// 轉輪歸零：一般是把刻度轉回 0；在「歸零」教學裡，是把目前位置設成新的 0（瞄準點不變）
+function zeroDial(){
+  if(S && S.tut && S.tut.zeroing && (dialE || dialW)){
+    const c = clickRad();
+    S.off.p += dialE * c; S.off.y += dialW * c;
+    aim.p -= dialE * c; aim.y -= dialW * c;
+    showToast('轉輪歸零：瞄準點不變，現在這個位置就是新的 0');
+  }
+  dialE = 0; dialW = 0; refreshHUD();
 }
 
 // 星星：5 發裡命中 1～2 發 ★、3 發 ★★、4～5 發 ★★★
@@ -1159,6 +1344,7 @@ function frame(now){
     updateStatus();
     drawWindCard();
     updateTraj();
+    tutFrame(dt);
   }
   requestAnimationFrame(frame);
 }
@@ -1265,6 +1451,9 @@ function refreshAll(){ refreshHUD(); refreshTop(); renderTab(); }
 function missionHTML(){
   let h = `<h3>${S.name}</h3>`;
   if(S.desc) h += `<p>${S.desc}</p>`;
+  if(S.tut){
+    h += `<h4>教學步驟</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${st.text()}</li>`).join('')}</ol>`;
+  }
   h += `<h4>操作</h4><div class="keys">
     <kbd>點畫面</kbd><span>鎖定滑鼠，移動瞄準（Esc 放開）</span>
     <kbd>左鍵 / 空白</kbd><span>開槍</span>
@@ -1288,7 +1477,7 @@ function missionHTML(){
     if(m) m.onclick = showMenu;
     if(a) a.onclick = () => showArmory(true);
     const wk = $('#btnWork'); if(wk) wk.onclick = () => showWorkshop(true);
-    if(r) r.onclick = () => levelIdx >= 0 ? startLevel(levelIdx) : startFree();
+    if(r) r.onclick = () => restartCurrent();
   });
   return h;
 }
@@ -1496,7 +1685,7 @@ function bindSettings(){
   on('sUnit', 'change', e => {
     const old = clickRad(); prefs.unit = e.target.value; const nw = clickRad();
     dialE = Math.round(dialE * old / nw); dialW = Math.round(dialW * old / nw);
-    persist(); refreshHUD();
+    persist(); refreshHUD(); renderTutCard();
   });
   on('sTs', 'change', e => { prefs.timeScale = +e.target.value; persist(); });
   on('sVol', 'input', e => { prefs.vol = +e.target.value; $('#sVolV').textContent = prefs.vol + '%'; persist(); });
@@ -1553,7 +1742,8 @@ function showMenu(){
     </div>
     <div class="titleGrid">
       <div class="menuBtns">
-        <button class="primary big" id="mLevels">開始任務</button>
+        ${tutAllDone() ? '' : `<button class="primary big" id="mTut">新手教學<small>　建議第一次先玩（${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}）</small></button>`}
+        <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">開始任務</button>
         <button class="big" id="mFree">自由練習</button>
         <button class="big" id="mArmory">倉庫（換槍）</button>
         <button class="big" id="mWork">武器工房（改槍）${total < WORKSHOP_UNLOCK ? `<small class="muted">　🔒 ★${WORKSHOP_UNLOCK} 開放</small>` : ""}</button>
@@ -1572,6 +1762,7 @@ function showMenu(){
   </div>`);
   drawRifle($('#eqCv'), effGun(r.id));
   $('#mLevels').onclick = showLevels;
+  const mt = $('#mTut'); if(mt) mt.onclick = () => { const i = TUTORIALS.findIndex((_, k) => !(save.tut || {})[k]); closeOverlay(); startTutorial(Math.max(0, i)); };
   $('#mFree').onclick = () => { closeOverlay(); startFree(); };
   $('#mArmory').onclick = () => showArmory(false);
   $('#mWork').onclick = () => showWorkshop(false);
@@ -1582,6 +1773,11 @@ function showMenu(){
 // 關卡選單
 function showLevels(){
   let lv = '';
+  save.tut = save.tut || {};
+  const tdone = TUTORIALS.filter((_, i) => save.tut[i]).length;
+  lv += `<h4 class="chap">新手教學<span>完成 ${tdone} / ${TUTORIALS.length}</span></h4><div class="levels">`;
+  TUTORIALS.forEach((t, i) => { lv += `<button class="lv tut" data-tut="${i}"><div class="n">教學 ${i + 1} · ${t.dist} m</div><div class="t">${t.name}</div><div class="sg">${t.target === 'paper' ? '靶紙' : '鋼板'}・不計星星</div><div class="s">${save.tut[i] ? '✔ 已完成' : '　'}</div></button>`; });
+  lv += '</div>';
   const per = Math.ceil(LEVELS.length / CHAPTERS.length);
   CHAPTERS.forEach((ch, c) => {
     const ids = LEVELS.map((_, i) => i).slice(c * per, c * per + per);
@@ -1600,6 +1796,7 @@ function showLevels(){
     <div class="btns"><button id="lBack">返回</button><button id="lArmory">去倉庫換槍</button></div>
   </div>`);
   overlay.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => showBrief(+b.dataset.lv));
+  overlay.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { closeOverlay(); startTutorial(+b.dataset.tut); });
   $('#lBack').onclick = showMenu;
   $('#lArmory').onclick = () => showArmory(false, showLevels);
 }
@@ -1704,7 +1901,7 @@ function showArmory(inGame, backFn){
   overlay.querySelectorAll('canvas[data-gun]').forEach(c => { drawRifle(c, effGun(c.dataset.gun), !isUnlocked(CARTS[c.dataset.gun])); });
   overlay.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
     save.equipped = b.dataset.eq; persist();
-    if(inGame && S){ levelIdx >= 0 ? startLevel(levelIdx) : startFree(); closeOverlay(); showToast(`已換上 ${equipped().name}（${equipped().cal}）`); }
+    if(inGame && S){ restartCurrent(); closeOverlay(); showToast(`已換上 ${equipped().name}（${equipped().cal}）`); }
     else showArmory(inGame, backFn);
   });
   $('#aBack').onclick = inGame ? closeOverlay : (backFn || showMenu);
@@ -1716,7 +1913,7 @@ let wsRifle = null;
 function showWorkshop(inGame, backFn){
   const total = starsTotal();
   const back = () => {
-    if(inGame && S){ levelIdx >= 0 ? startLevel(levelIdx) : startFree(); closeOverlay(); }
+    if(inGame && S){ restartCurrent(); closeOverlay(); }
     else (backFn || showMenu)();
   };
   if(total < WORKSHOP_UNLOCK){
@@ -1883,6 +2080,7 @@ function showLevelEnd(ok, stars, hits){
   $('#eMenu').onclick = showMenu;
   const ea = $('#eArm'); if(ea) ea.onclick = () => showArmory(false, showLevels);
 }
+function restartCurrent(){ if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
 function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
 function startFree(){ buildScenario(free, -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
 
@@ -1909,6 +2107,7 @@ window.addEventListener('mousemove', e => {
   const g = geom();
   const k = (locked ? .35 : -.9) * prefs.sens / g.ppr;
   aim.y += e.movementX * k; aim.p -= e.movementY * k;
+  aimMoved += Math.abs(e.movementX * k) + Math.abs(e.movementY * k);
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); if(!S) return; mag = clampMag(mag * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); refreshHUD(); }, {passive: false});
 
@@ -1936,7 +2135,7 @@ window.addEventListener('keydown', e => {
     case 'KeyS': dial('e', -1); break;
     case 'KeyA': dial('w', -1); break;
     case 'KeyD': dial('w', 1); break;
-    case 'KeyZ': dialE = 0; dialW = 0; refreshHUD(); break;
+    case 'KeyZ': zeroDial(); break;
     case 'KeyQ': mag = clampMag(mag / 1.15); refreshHUD(); break;
     case 'KeyE': mag = clampMag(mag * 1.15); refreshHUD(); break;
     case 'KeyR': rangeRead = {t: T, d: laserRange()}; break;
@@ -1954,7 +2153,7 @@ window.addEventListener('keyup', e => {
 });
 document.querySelectorAll('#dialCard button').forEach(b => b.onclick = () => {
   const d = b.dataset.d;
-  if(d === 'z'){ dialE = 0; dialW = 0; refreshHUD(); return; }
+  if(d === 'z'){ zeroDial(); return; }
   dial(d[0], +d.slice(1));
 });
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
