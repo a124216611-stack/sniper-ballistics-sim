@@ -1144,6 +1144,14 @@ function frame(now){
   if(S){
     const view = viewDir();
     drawScene(view, g);
+    // 滑鼠沒鎖定時提示（例如按了 Esc 之後）
+    if(document.pointerLockElement !== cv && overlay.classList.contains('hidden') && !dragging){
+      const txt = '點一下畫面，用滑鼠瞄準';
+      ctx.font = 'bold 15px "Microsoft JhengHei",sans-serif';
+      const tw = ctx.measureText(txt).width, x = g.cx - tw / 2 - 14, y = g.cy + g.R * .42;
+      ctx.fillStyle = 'rgba(8,10,13,.75)'; ctx.beginPath(); ctx.roundRect(x, y, tw + 28, 32, 16); ctx.fill();
+      ctx.fillStyle = '#f2b23a'; ctx.textAlign = 'center'; ctx.fillText(txt, g.cx, y + 21); ctx.textAlign = 'left';
+    }
     if(state === 'flight' && shot){
       const ft = (T - shot.t0) * prefs.timeScale;
       if(ft >= shot.impact.t) onImpact();
@@ -1524,7 +1532,15 @@ function openOverlay(html){
   overlay.style.background = S ? '' : '#07090b';
   overlay.classList.remove('hidden');
 }
-function closeOverlay(){ overlay.classList.add('hidden'); }
+// 關掉選單回到遊戲時，直接鎖定滑鼠（按按鈕那一下就算使用者操作，瀏覽器允許鎖定）
+function lockPointer(){
+  if(document.pointerLockElement === cv) return;
+  try{ const p = cv.requestPointerLock(); if(p && p.catch) p.catch(() => {}); }catch(e){}
+}
+function closeOverlay(noLock){
+  overlay.classList.add('hidden');
+  if(noLock !== true) lockPointer();
+}
 
 // 主選單
 function showMenu(){
@@ -1862,8 +1878,8 @@ function showLevelEnd(ok, stars, hits){
   newUnlocks = [];
   overlay.classList.remove('hidden');
   const n = $('#eNext'); if(n) n.onclick = () => showBrief(levelIdx + 1);
-  $('#eRetry').onclick = () => { overlay.classList.add('hidden'); startLevel(levelIdx); };
-  $('#eView').onclick = () => { overlay.classList.add('hidden'); setTab('result'); };
+  $('#eRetry').onclick = () => { closeOverlay(); startLevel(levelIdx); };
+  $('#eView').onclick = () => { closeOverlay(true); setTab('result'); };
   $('#eMenu').onclick = showMenu;
   const ea = $('#eArm'); if(ea) ea.onclick = () => showArmory(false, showLevels);
 }
