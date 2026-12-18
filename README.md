@@ -21,7 +21,7 @@
 
 ## 倉庫
 
-7 把真實槍款，過關拿星星解鎖：Remington M700、Tikka T3x TAC A1、AWP、M2010 ESR、AWM、CheyTac M200 Intervention、Barrett M82A1。每把槍的初速、彈道係數、散布、晃動、後座力、倍率和高低轉輪行程都不同。
+12 把真實槍款，過關拿星星解鎖：Remington M700、Tikka T3x TAC A1、AWP、M2010 ESR、AWM、CheyTac M200 Intervention、Barrett M82A1，以及台灣國軍的 T93、T93K1、T108、T112（12.7mm 國造重狙）、Barrett M107A1。每把槍的初速、彈道係數、散布、晃動、後座力、倍率和高低轉輪行程都不同。
 
 ## 武器工房
 

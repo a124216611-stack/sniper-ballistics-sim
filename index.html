@@ -108,6 +108,7 @@
   .gun .gh{display:flex;align-items:center;gap:8px;font-size:16px}
   .tag{font-size:11px;background:var(--amber);color:#14100a;border-radius:4px;padding:0 6px;font-weight:700}
   .tag.mod{background:#6fa8dc}
+  .tag.tw{background:#1f3f7a;color:#fff}
   .ws{display:grid;grid-template-columns:190px 1fr 280px;gap:14px;margin:14px 0}
   .wsList{display:flex;flex-direction:column;gap:6px}
   .wsGun{text-align:left;padding:8px 10px;line-height:1.3}
@@ -207,14 +208,24 @@ const RIFLES = [
    desc:'最經典的栓動步槍。美軍的 M24、美國海軍陸戰隊的 M40 狙擊槍都是以它為基礎。'},
   {id:'tikka', name:'Tikka T3x TAC A1', cal:'6.5 Creedmoor',   bullet:'140gr', v0:825, bc:.305, mass:.00907, sg:1.8,  sh:.05,  kick:2.5, sway:.9,   magMin:5, magMax:25, turret:30, unlock:0, disp:0.75,  barrel:.66, weight:6.3,
    desc:'芬蘭製精準步槍。6.5 Creedmoor 後座力小、彈道平直，很適合練習看風。'},
+  {id:'t93',   name:'T93', cal:'7.62×51mm NATO',              bullet:'175gr', v0:790, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.6, sway:1.0,  magMin:4, magMax:16, turret:25, unlock:0, disp:.95, barrel:.62, weight:6.4, tw:'國造',
+   desc:'國軍基層的主力狙擊槍，由 205 廠研製的國造 7.62mm 栓動步槍。'},
   {id:'awp',   name:'AWP', cal:'.308 Win',                     bullet:'175gr', v0:800, bc:.243, mass:.01134, sg:1.6,  sh:.055, kick:3.2, sway:.85,  magMin:5, magMax:25, turret:30, unlock:3, disp:0.6,  barrel:.66, weight:6.5,
    desc:'Accuracy International「北極作戰」系列的警用版（Arctic Warfare Police）。真槍是 .308 口徑；鋁製底盤讓它比 M700 更穩。'},
+  {id:'t93k1', name:'T93K1', cal:'7.62×51mm NATO',             bullet:'175gr', v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5, sway:.93,  magMin:4, magMax:20, turret:30, unlock:5, disp:.8, barrel:.62, weight:6.6, tw:'國造',
+   desc:'T93 的改良型，彈匣容量從 5 發提高到 10 發。'},
   {id:'m2010', name:'M2010 ESR', cal:'.300 Win Mag',           bullet:'215gr', v0:870, bc:.354, mass:.01393, sg:1.8,  sh:.055, kick:4.5, sway:.88,  magMin:5, magMax:25, turret:35, unlock:8, disp:0.7,  barrel:.61, weight:7.5,
    desc:'美軍 M24 的升級版，改用 .300 Win Mag 麥格農口徑，射程從 800 m 提升到約 1,200 m 以上。'},
+  {id:'t108',  name:'T108', cal:'7.62×51mm NATO',              bullet:'175gr', v0:788, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.7, sway:.95,  magMin:4, magMax:20, turret:30, unlock:10, disp:.75, barrel:.6, weight:5.8, tw:'國造',
+   desc:'由 T93 研改而成的輕型狙擊槍，是海軍陸戰隊的新型號。'},
   {id:'awm',   name:'AWM', cal:'.338 Lapua Magnum',            bullet:'300gr', v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5, sway:.82,  magMin:5, magMax:30, turret:40, unlock:15, disp:0.6,  barrel:.69, weight:8.0,
    desc:'Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。'},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
    desc:'為 2,000 m 以上的超長距離而設計，子彈飛到 2,000 m 外仍然超音速。'},
+  {id:'t112',  name:'T112', cal:'12.7×99mm（.50 BMG）',          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:.9, barrel:.74, weight:12, tw:'國造',
+   desc:'205 廠自行研發的 12.7mm 栓動式重型狙擊槍，10 發彈匣、有效射程約 2,000 m。栓動比半自動的 M82A1／M107A1 更精準。'},
+  {id:'m107',  name:'Barrett M107A1', cal:'12.7mm（.50 BMG）', bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.5, sway:.78,  magMin:5, magMax:30, turret:45, unlock:40, disp:1.3, barrel:.74, weight:12.9, tw:'國軍使用',
+   desc:'國軍特定單位使用的 12.7mm 重型狙擊槍，2020 年國軍狙擊競賽也有登場。比 M82A1 輕，設計上可以直接加裝消音器。'},
   {id:'m82',   name:'Barrett M82A1', cal:'.50 BMG',            bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:8,   sway:.75,  magMin:5, magMax:30, turret:45, unlock:45, disp:1.5, barrel:.74, weight:14,
    desc:'半自動反器材步槍。最重的子彈、驚人的能量；槍很重所以很穩，但後座力也最大。'},
 ];
@@ -1583,7 +1594,7 @@ function showArmory(inGame, backFn){
     const un = isUnlocked(r0), st = rifleStats(r), on = r.id === cur.id;
     cards += `<div class="gun ${un ? '' : 'locked'} ${on ? 'on' : ''}">
       <canvas width="300" height="86" data-gun="${r.id}"></canvas>
-      <div class="gh"><b>${r.name}</b>${on ? '<span class="tag">使用中</span>' : ''}${r.modded ? '<span class="tag mod">已改裝</span>' : ''}</div>
+      <div class="gh"><b>${r.name}</b>${on ? '<span class="tag">使用中</span>' : ''}${r.modded ? '<span class="tag mod">已改裝</span>' : ''}${r.tw ? `<span class="tag tw">${r.tw}</span>` : ''}</div>
       <div class="muted">${r.cal} · ${r.bullet} · ${r.weight} kg</div>
       ${bar('初速', r.v0 - 600, maxV - 600)}
       ${bar('抗風（彈道係數）', r.bc, maxBC)}
@@ -1678,7 +1689,7 @@ function showWorkshop(inGame, backFn){
   </table><div class="muted" style="font-size:11px;margin-top:6px">綠色＝變好、紅色＝變差。散布是槍本身的精度：1 MOA 約等於 100 m 外 2.9 cm、1,000 m 外 29 cm。</div>`;
   const list = RIFLES.map(r => {
     const un = isUnlocked(r);
-    return `<button class="wsGun ${r.id === id ? 'on' : ''}" ${un ? '' : 'disabled'} data-ws="${r.id}">${un ? '' : '🔒 '}${r.name}<small>${r.cal}${un && isModded(getMods(r.id)) ? ' · 已改裝' : ''}</small></button>`;
+    return `<button class="wsGun ${r.id === id ? 'on' : ''}" ${un ? '' : 'disabled'} data-ws="${r.id}">${un ? '' : '🔒 '}${r.name}<small>${r.tw ? '' : ''}${r.cal}${un && isModded(getMods(r.id)) ? ' · 已改裝' : ''}</small></button>`;
   }).join('');
   openOverlay(`<div class="modal wide">
     <h2>武器工房</h2>
