@@ -162,34 +162,46 @@
   body.mobile #app{height:100vh;height:100dvh}
   body.mobile #scope,body.mobile #mCtl button{touch-action:none}
   body.mobile #hint{display:none}
-  body.mobile #topinfo{font-size:10px;left:8px;top:4px;line-height:1.35;max-width:calc(50% - 150px)}
+  /* 安全區：避開 iPhone 鏡頭／動態島、圓角和下方橫條 */
+  body.mobile{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+  body.mobile.fakeRot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+  body.mobile.fakeRot.flip{--sl:env(safe-area-inset-bottom,0px);--sr:env(safe-area-inset-top,0px);--st:env(safe-area-inset-left,0px);--sb:env(safe-area-inset-right,0px)}
+  body.mobile #topinfo{font-size:10px;left:calc(8px + var(--sl));top:calc(6px + var(--st));line-height:1.35;width:168px}
   body.mobile #topinfo b{font-size:12px}
   body.mobile #hud{position:static;height:0;padding:0}
-  body.mobile #windCard{position:absolute;left:6px;top:74px;transform:scale(.62);transform-origin:top left}
-  body.mobile #dialCard{position:absolute;left:6px;top:142px;grid-template-columns:auto auto;gap:1px 6px;padding:5px 8px;font-size:11px}
+  body.mobile #windCard{position:absolute;left:calc(6px + var(--sl));top:calc(80px + var(--st));padding:4px 5px}
+  body.mobile #windCard canvas{width:160px;height:60px}
+  body.mobile #windTxt{display:none}
+  body.mobile #dialCard{position:absolute;left:calc(6px + var(--sl));top:calc(154px + var(--st));grid-template-columns:auto auto;gap:0 6px;padding:4px 8px;font-size:11px}
   body.mobile #dialCard button,body.mobile #dialCard span:empty{display:none}
   body.mobile #dialCard .val{min-width:0;font-size:13px;text-align:left}
-  body.mobile #statusCard{position:absolute;right:8px;top:46px;margin:0;min-width:0;padding:4px 10px;transform:scale(.72);transform-origin:top right}
-  body.mobile #trajCard{right:auto;left:4px;top:4px;transform:scale(.56);transform-origin:top left;z-index:6}
-  body.mobile #tutCard{bottom:6px;width:min(420px,48%);padding:6px 10px}
+  body.mobile #statusCard{position:absolute;right:calc(8px + var(--sr));top:calc(46px + var(--st));margin:0;min-width:0;padding:4px 10px;white-space:nowrap;transform:scale(.68);transform-origin:top right}
+  body.mobile #trajCard{right:auto;left:calc(4px + var(--sl));top:calc(4px + var(--st));transform:scale(.5);transform-origin:top left;z-index:6}
+  body.mobile #trajCard .lg{display:none}
+  body.mobile #trajCard .th b,body.mobile #trajCard .th span{font-size:20px}
+  body.mobile #trajCard .th button{font-size:26px;line-height:52px;padding:0 20px}
+  body.mobile #tutCard{bottom:calc(6px + var(--sb));width:min(400px,46%);padding:6px 10px;box-sizing:border-box}
   body.mobile #tutCard .now{font-size:12px;margin:3px 0}
-  body.mobile #toast{top:6px;font-size:13px}
+  body.mobile #toast{top:calc(6px + var(--st));font-size:13px;white-space:normal;width:max-content;max-width:min(400px,46%);box-sizing:border-box;text-align:center;z-index:7}
   body.mobile #mCtl{display:block}
   #mCtl button{position:absolute;background:rgba(20,26,33,.72);border:1px solid #3a4652;color:var(--text);border-radius:10px;font-size:13px;padding:0}
   #mCtl button.on{background:var(--amber);color:#14100a}
-  #mTop{position:absolute;right:8px;top:6px;display:flex;gap:6px}
-  #mTop button{position:static;padding:6px 10px}
-  #mPad{position:absolute;right:8px;bottom:96px;display:grid;grid-template-columns:repeat(3,44px);grid-auto-rows:40px;gap:5px}
+  #mTop{position:absolute;right:calc(8px + var(--sr));top:calc(6px + var(--st));display:flex;gap:5px}
+  #mTop button{position:static;height:36px;min-width:38px;padding:0 8px;white-space:nowrap}
+  #mPad{position:absolute;right:calc(8px + var(--sr));bottom:calc(80px + var(--sb));display:grid;grid-template-columns:repeat(3,46px);grid-auto-rows:38px;gap:5px}
   #mPad button{position:static;font-size:12px}
   #mPad button[data-m=e1],#mPad button[data-m=e-1],#mPad button[data-m=w1],#mPad button[data-m=w-1]{font-size:18px}
-  #mFire{right:14px;bottom:10px;width:142px;height:78px;border-radius:40px !important;background:rgba(226,96,79,.85) !important;border-color:#f08b7b !important;font-size:20px !important;font-weight:800}
-  #mBreath{left:12px;bottom:10px;width:88px;height:88px;border-radius:50% !important;font-size:17px !important;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #mFire{right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));width:148px;height:66px;border-radius:33px !important;background:rgba(226,96,79,.85) !important;border-color:#f08b7b !important;font-size:20px !important;font-weight:800}
+  #mBreath{left:calc(10px + var(--sl));bottom:calc(8px + var(--sb));width:82px;height:82px;border-radius:50% !important;font-size:17px !important;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center}
   #mBreath small{font-size:10px;color:var(--dim);font-weight:400}
   #mBreath.on small{color:#14100a}
-  body.mobile #panel{position:fixed;right:0;top:0;bottom:0;width:min(400px,88vw);z-index:8;display:flex;box-shadow:-6px 0 20px #0008}
+  body.mobile #overlay{padding:var(--st) var(--sr) var(--sb) var(--sl);box-sizing:border-box}
+  body.mobile .menuBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  body.mobile #mTut{grid-column:1/-1}
+  body.mobile #panel{position:fixed;right:0;top:0;bottom:0;width:min(calc(400px + var(--sr)),92%);box-sizing:border-box;padding:var(--st) var(--sr) var(--sb) 0;z-index:8;display:flex;box-shadow:-6px 0 20px #0008}
   body.mobile #panel.hidden{transform:translateX(105%)}
   .mClose{flex:none !important;padding:0 14px !important;color:var(--text) !important}
-  body.mobile .modal{padding:14px 16px;width:96%;max-height:94vh}
+  body.mobile .modal{padding:14px 16px;width:96%;max-height:96%;box-sizing:border-box}
   body.mobile .modal h1{font-size:22px}
   body.mobile .titleGrid{margin-top:10px;gap:10px}
   body.mobile button.big{padding:8px 10px}
@@ -235,7 +247,7 @@
       <div id="trajSum"></div>
     </div>
     <div id="hud">
-      <div class="card" id="windCard"><canvas id="windCv" width="250" height="96"></canvas><div id="windTxt"></div></div>
+      <div class="card" id="windCard"><canvas id="windCv" width="256" height="96"></canvas><div id="windTxt"></div></div>
       <div class="card" id="dialCard">
         <span class="lbl">高低</span><button data-d="e-1">−</button><span class="val" id="dialE"></span><button data-d="e1">＋</button>
         <span class="lbl">風偏</span><button data-d="w-1">◀</button><span class="val" id="dialW"></span><button data-d="w1">▶</button>
@@ -1164,6 +1176,17 @@ function boxCheck(s, e, w){
   if(!aimedAt(s)) return '開槍時十字要對準靶心（黑點）';
   return true;
 }
+// 歸零教學的判定：離靶心 8 cm 內過關，沒過就直接說該怎麼做
+function zeroShot(s){
+  if(!s.atT) return '沒打到靶紙，十字對準靶心再試一次';
+  const {y, z} = s.atT;
+  if(Math.hypot(y, z) <= .08) return true;
+  if(!aimedAt(s)) return '開槍時十字沒有對準靶心：屏息，等十字停在黑點上再開槍';
+  const e = clk(-y / S.dist), w = clk(-z / S.dist), t = [];
+  if(e) t.push((e > 0 ? '往上' : '往下') + `調 ${Math.abs(e)} 格`);
+  if(w) t.push((w > 0 ? '往右' : '往左') + `調 ${Math.abs(w)} 格`);
+  return `還差一點：${t.join('、')}，再開一槍`;
+}
 const TUTORIALS = [
  {name: '基本操作', dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
   desc: '先熟悉瞄準鏡：移動、放大、對準、屏息、開槍。100 m 的鋼板不用調任何刻度，十字對準就會打中。',
@@ -1182,10 +1205,16 @@ const TUTORIALS = [
    {text: () => '瞄準靶心（中間的黑點），開一槍', shot: s => (s.atT && s.hit) || '要打在靶紙上，再試一次'},
    {text: () => `看彈孔離靶心幾格（每格 10 cm＝1 MIL＝${clk(MIL)} 格）。「結果」分頁也會告訴你。用 W/S、A/D 把轉輪往反方向調過去`,
     frame: () => Math.abs(S.off.p + dialE * clickRad()) <= 3 * clickRad() && Math.abs(S.off.y + dialW * clickRad()) <= 3 * clickRad()},
-   {text: () => '十字重新對準靶心，再開一槍：應該打在靶心 6 cm 內', shot: s => (s.atT && Math.hypot(s.atT.y, s.atT.z) <= .06) || '還差一點，看「結果」分頁的修正建議再微調'},
+   {text: () => '十字重新對準靶心，再開一槍：應該打在靶心 8 cm 內', shot: s => zeroShot(s)},
    {text: () => '按 Z：把轉輪轉回 0，但瞄準點不變（真的瞄準鏡是鬆開轉輪蓋、重新對到 0）。以後所有刻度都從這裡算起',
-    frame: () => dialE === 0 && dialW === 0 && Math.hypot(S.off.p, S.off.y) <= 3 * clickRad()},
-   {text: () => '最後打一槍確認：轉輪在 0，也會打在靶心', shot: s => (s.atT && Math.hypot(s.atT.y, s.atT.z) <= .06) || '沒在 6 cm 內，屏息後再瞄準靶心試一次'},
+    frame: () => {
+      if(dialE !== 0 || dialW !== 0) return false;
+      if(Math.abs(S.off.p) <= .0006 && Math.abs(S.off.y) <= .0006) return true;
+      // 轉輪是 0 但其實沒調準（例如手動轉回 0）：退回調整那一步，不要卡住
+      tutStep = 1; tutT = 0; renderTutCard(); showToast('瞄準鏡還沒調準，再照彈孔調一次轉輪', 'miss');
+      return false;
+    }},
+   {text: () => '最後打一槍確認：轉輪在 0，也會打在靶心', shot: s => zeroShot(s)},
   ],
   done: '瞄準鏡歸零完成！現在這把槍在 100 m 時，十字中心就是彈著點。'},
  {name: '箱型測試', dist: 100, plateR: .5, target: 'paper', box: true,
@@ -1418,7 +1447,7 @@ function drawWindCard(){
   c.clearRect(0, 0, w, h);
   const names = ['近', '中', '遠'];
   for(let i = 0; i < 3; i++){
-    const wn = windNow(i), ox = 14 + i * 80;
+    const wn = windNow(i), ox = 10 + i * 80;
     c.fillStyle = '#8b96a3'; c.font = '12px "Microsoft JhengHei",sans-serif';
     c.fillText(names[i], ox, 92);
     drawFlag(c, ox + 18, 14, 11, wn, T + i * 3, 4.6);
@@ -1477,7 +1506,7 @@ function azName(a){ const n = ['北','東北','東','東南','南','西南','西
 function refreshTop(){
   if(!S) return;
   const lat = S.lat >= 0 ? `北緯 ${S.lat}°` : `南緯 ${-S.lat}°`;
-  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · 目標 ${S.dist.toLocaleString()} m · 鋼板直徑 ${Math.round(S.plateR * 200)} cm<br>` +
+  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · 目標 ${S.dist.toLocaleString()} m · ${S.target === 'paper' ? '靶紙寬' : '鋼板直徑'} ${Math.round(S.plateR * 200)} cm<br>` +
     `${lat} · 射向 ${azName(S.az)}（${S.az}°） · ${S.temp}°C · 海拔 ${S.alt} m` + (S.fxCor ? '' : ' · <span style="color:#e2604f">地球已停止轉動</span>');
 }
 let toastTimer = 0;
@@ -2452,7 +2481,7 @@ if(MOBILE){
   const ctl = document.createElement('div');
   ctl.id = 'mCtl';
   ctl.innerHTML = `
-    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="畫面上下顛倒時按這個">⟲ 翻轉</button><button id="mMenuB">☰ 選單</button><button id="mPanelB">📋 表</button></div>
+    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="畫面上下顛倒時按這個">⟲</button><button id="mMenuB" aria-label="選單">☰</button><button id="mPanelB">📋 表</button></div>
     <div id="mPad">
       <button data-m="mag+">倍率＋</button><button data-m="e1">▲</button><button data-m="range">測距</button>
       <button data-m="w-1">◀</button><button data-m="zero">歸零</button><button data-m="w1">▶</button>
@@ -2463,6 +2492,7 @@ if(MOBILE){
   $('#main').appendChild(ctl);
   const rot = document.createElement('div');
   rot.id = 'rotateTip';
+  if(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) $('#mFsB').style.display = 'none';   // 已經沒有網址列
   rot.innerHTML = '<div>📱↻</div><p>請把手機<b>橫過來</b>玩</p><p class="muted" style="font-size:13px;max-width:300px">手機橫了畫面卻沒轉？可能是「自動旋轉／直向鎖定」關著。<br>也可以讓遊戲自己把畫面轉過來：</p><button class="primary" id="rotOn">畫面轉成橫向</button><button id="rotNo">保持直式</button>';
   document.body.appendChild(rot);
   $('#rotNo').onclick = () => rot.classList.add('off');
@@ -2542,7 +2572,7 @@ function toggleFS(){
   }catch(e){ showToast('無法進入全螢幕', 'miss'); }
 }
 // 手機自動旋轉關著時：遊戲自己把整個畫面轉 90°
-function fakeRotOn(){ return MOBILE && prefs.fakeRot && innerHeight > innerWidth; }
+function fakeRotOn(){ return !!(MOBILE && prefs.fakeRot && innerHeight > innerWidth); }   // 一定要是 true/false，undefined 會讓 classList.toggle 亂切
 function applyRot(){
   const on = fakeRotOn(), b = document.body;
   b.classList.toggle('fakeRot', on); b.classList.toggle('flip', on && !!prefs.rotFlip);
