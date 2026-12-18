@@ -2,6 +2,12 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="狙擊彈道">
+<meta name="theme-color" content="#07090b">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>遠距狙擊彈道模擬器</title>
 <style>
@@ -189,7 +195,14 @@
   body.mobile button.big{padding:8px 10px}
   #rotateTip{position:fixed;inset:0;z-index:30;background:#07090b;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:18px;text-align:center}
   #rotateTip div{font-size:52px}
-  @media (orientation:portrait){ body.mobile #rotateTip:not(.off){display:flex} }
+  @media (orientation:portrait){ body.mobile:not(.fakeRot) #rotateTip:not(.off){display:flex} }
+  #rotateTip{padding:0 22px;box-sizing:border-box}
+  #rotateTip button{min-width:180px;padding:9px 14px;margin-top:4px}
+  #mFlipB{display:none}
+  body.fakeRot #mFlipB{display:block}
+  body.mobile.fakeRot{position:fixed;left:0;top:0;margin:0;overflow:hidden;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
+  body.mobile.fakeRot.flip{transform:rotate(-90deg) translateX(-100%)}
+  body.mobile.fakeRot #app{height:100%}
   @media (max-width:900px){ .armory{grid-template-columns:1fr 1fr} .titleGrid{grid-template-columns:1fr} }
   .hitRow{display:flex;gap:8px;justify-content:center;margin:8px 0}
   .hd{display:flex;flex-direction:column;align-items:center;width:52px;padding:6px 0;border-radius:8px;font-size:20px;font-weight:800}
@@ -2010,6 +2023,7 @@ function showMenu(){
         <button class="big" id="mArmory">倉庫（換槍）</button>
         <button class="big" id="mWork">武器工房（改槍）${total < WORKSHOP_UNLOCK ? `<small class="muted">　🔒 ★${WORKSHOP_UNLOCK} 開放</small>` : ""}</button>
         <button class="big" id="mLb">排行榜</button>
+        <button class="big" id="mFs">${isFS() ? '離開全螢幕' : '全螢幕'}</button>
         <button class="big" id="mHelp">操作說明</button>
         ${S ? '<button class="big" id="mBack">回到射擊</button>' : ''}
       </div>
@@ -2032,6 +2046,7 @@ function showMenu(){
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
   $('#mLb').onclick = () => showLeaderboard();
+  $('#mFs').onclick = () => { toggleFS(); setTimeout(showMenu, 400); };
   const bk = $('#mBack'); if(bk) bk.onclick = closeOverlay;
 }
 
@@ -2437,7 +2452,7 @@ if(MOBILE){
   const ctl = document.createElement('div');
   ctl.id = 'mCtl';
   ctl.innerHTML = `
-    <div id="mTop"><button id="mMenuB">☰ 選單</button><button id="mPanelB">📋 表</button></div>
+    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="畫面上下顛倒時按這個">⟲ 翻轉</button><button id="mMenuB">☰ 選單</button><button id="mPanelB">📋 表</button></div>
     <div id="mPad">
       <button data-m="mag+">倍率＋</button><button data-m="e1">▲</button><button data-m="range">測距</button>
       <button data-m="w-1">◀</button><button data-m="zero">歸零</button><button data-m="w1">▶</button>
@@ -2448,9 +2463,10 @@ if(MOBILE){
   $('#main').appendChild(ctl);
   const rot = document.createElement('div');
   rot.id = 'rotateTip';
-  rot.innerHTML = '<div>📱↻</div><p>請把手機<b>橫過來</b>玩</p><button>直接玩</button>';
+  rot.innerHTML = '<div>📱↻</div><p>請把手機<b>橫過來</b>玩</p><p class="muted" style="font-size:13px;max-width:300px">手機橫了畫面卻沒轉？可能是「自動旋轉／直向鎖定」關著。<br>也可以讓遊戲自己把畫面轉過來：</p><button class="primary" id="rotOn">畫面轉成橫向</button><button id="rotNo">保持直式</button>';
   document.body.appendChild(rot);
-  rot.querySelector('button').onclick = () => rot.classList.add('off');
+  $('#rotNo').onclick = () => rot.classList.add('off');
+  $('#rotOn').onclick = () => { prefs.fakeRot = true; prefs.rotFlip = false; persist(); applyRot(); };
   // 側欄抽屜加一個關閉鈕
   const x = document.createElement('button'); x.textContent = '✕'; x.className = 'mClose';
   x.onclick = () => $('#panel').classList.add('hidden');
@@ -2486,6 +2502,10 @@ if(MOBILE){
   const brOff = () => { holding = false; brB.classList.remove('on'); };
   brB.addEventListener('touchend', brOff); brB.addEventListener('touchcancel', brOff);
   $('#mMenuB').onclick = () => showMenu();
+  $('#mFsB').onclick = toggleFS;
+  $('#mFlipB').onclick = () => { prefs.rotFlip = !prefs.rotFlip; persist(); applyRot(); };
+  window.addEventListener('resize', applyRot);
+  applyRot();
   $('#mPanelB').onclick = () => { const p = $('#panel'); p.classList.toggle('hidden'); if(!p.classList.contains('hidden') && curTab === 'mission') setTab('table'); };
 
   // 手指拖動畫面瞄準（像拖地圖：目標跟著手指走）
@@ -2498,7 +2518,8 @@ if(MOBILE){
     e.preventDefault(); if(!S) return;
     for(const t of e.changedTouches){
       if(t.identifier !== tid) continue;
-      const dx = t.clientX - tx, dy = t.clientY - ty; tx = t.clientX; ty = t.clientY;
+      let dx = t.clientX - tx, dy = t.clientY - ty; tx = t.clientX; ty = t.clientY;
+      if(fakeRotOn()){ const sx = dx, sy = dy; if(prefs.rotFlip){ dx = -sy; dy = sx; } else { dx = sy; dy = -sx; } }
       const k = -.75 * prefs.sens / geom().ppr;
       aim.y += dx * k; aim.p -= dy * k;
       aimMoved += Math.abs(dx * k) + Math.abs(dy * k);
@@ -2506,6 +2527,27 @@ if(MOBILE){
   }, {passive: false});
   const tEnd = e => { for(const t of e.changedTouches) if(t.identifier === tid) tid = null; };
   cv.addEventListener('touchend', tEnd); cv.addEventListener('touchcancel', tEnd);
+}
+// 全螢幕（iPhone 的 Safari 不支援，要用「加入主畫面」）
+function isFS(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFS(){
+  const d = document.documentElement;
+  if(isFS()){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const req = d.requestFullscreen || d.webkitRequestFullscreen;
+  if(!req){ showToast('這個瀏覽器不支援全螢幕。iPhone：按「分享 → 加入主畫面」，從主畫面打開就是全螢幕', 'miss'); return; }
+  try{
+    const p = req.call(d, {navigationUI: 'hide'});
+    if(p && p.then) p.then(() => { if(MOBILE && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); })
+      .catch(() => showToast('無法進入全螢幕', 'miss'));
+  }catch(e){ showToast('無法進入全螢幕', 'miss'); }
+}
+// 手機自動旋轉關著時：遊戲自己把整個畫面轉 90°
+function fakeRotOn(){ return MOBILE && prefs.fakeRot && innerHeight > innerWidth; }
+function applyRot(){
+  const on = fakeRotOn(), b = document.body;
+  b.classList.toggle('fakeRot', on); b.classList.toggle('flip', on && !!prefs.rotFlip);
+  b.style.width = on ? innerHeight + 'px' : ''; b.style.height = on ? innerWidth + 'px' : '';
+  resize();
 }
 // 教學文字裡的按鍵，換成手機上的按鈕名稱
 const M_KEY = {W: '▲', S: '▼', A: '◀', D: '▶', Z: '「歸零」', R: '「測距」', T: '「📋 表」'};

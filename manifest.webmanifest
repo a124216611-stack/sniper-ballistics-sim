@@ -1,0 +1,9 @@
+{
+  "name": "遠距狙擊彈道模擬器",
+  "short_name": "狙擊彈道",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07090b",
+  "theme_color": "#07090b"
+}
