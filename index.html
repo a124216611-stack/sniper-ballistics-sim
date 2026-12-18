@@ -81,6 +81,9 @@
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
   .big{font-size:20px;font-weight:800}
   .hit{color:var(--green)} .miss{color:var(--red)}
+  .lbT{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px} .lbT th{color:var(--dim);font-weight:400;text-align:left;border-bottom:1px solid var(--line);padding:5px 6px}
+  .lbT td{padding:5px 6px;border-bottom:1px solid #161c22} .lbT tr.me td{background:#2a2210;color:var(--amber)}
+  #lbBody{max-height:56vh;overflow:auto}
   .log div{display:flex;justify-content:space-between;border-bottom:1px solid #1c232b;padding:2px 0}
   #overlay{position:fixed;inset:0;background:rgba(4,6,8,.86);display:flex;align-items:center;justify-content:center;z-index:10}
   #overlay.hidden{display:none}
@@ -394,7 +397,7 @@ const SAVE_KEY = 'sniper-ballistics-v1';
 let save = {progress:{}, prefs:{}, free:null};
 try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }catch(e){}
 const prefs = Object.assign({unit:'MIL', vol:20, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
-function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} if(typeof lbSync === 'function') lbSync(); }
 
 function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; return n; }
 function isUnlocked(r){ return starsTotal() >= r.unlock; }
@@ -1732,6 +1735,216 @@ function closeOverlay(noLock){
 }
 
 // 主選單
+// ================================================================
+//  排行榜（Firebase Firestore，用 REST API，不需要額外套件）
+//  ── 設定碼：把 Firebase 給的 apiKey 和 projectId 填進來 ──
+// ================================================================
+const FIREBASE = {apiKey: 'AIzaSyDf6ZUoiEXZ12P0ADuf9ZsULbGyIBxBsMk', projectId: 'sniper-sim-2ae88'};
+const LB_KEY = 'sniper-ballistics-lb';
+const lbOn = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
+let lb = {name: '', secret: '', pending: '', prevPending: '', sent: null, skip: false};
+try{ Object.assign(lb, JSON.parse(localStorage.getItem(LB_KEY) || '{}')); }catch(e){}
+function lbPersist(){ try{ localStorage.setItem(LB_KEY, JSON.stringify(lb)); }catch(e){} }
+const escH = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const FS = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
+function tutDone(){ return TUTORIALS.filter((_, i) => (save.tut || {})[i]).length; }
+function cleanName(n){ return String(n || '').trim().replace(/\s+/g, ' '); }
+function nameProblem(n){
+  if(n.length < 2) return 'ID 至少 2 個字';
+  if(n.length > 16) return 'ID 最多 16 個字';
+  if(/[\/\\.#$\[\]`<>]/.test(n)) return 'ID 不能有 / \\ . # $ [ ] ` < > 這些符號';
+  return '';
+}
+
+// 防冒用：只有知道私密碼的人能更新這個 ID。資料庫只存私密碼的 SHA-256 指紋（h），
+// 每次更新都出示目前的私密碼（s），再換一組新的，所以舊的私密碼被看到也沒用。
+// 有些環境（例如沒有 https）沒有 crypto.subtle，用這個備援
+function sha256js(m){
+  const K = [], H = [];
+  let n = 2, c = 0;
+  const fr = x => (x - Math.floor(x)) * 4294967296 | 0;
+  while(c < 64){ let p = true; for(let i = 2; i * i <= n; i++) if(n % i === 0){ p = false; break; }
+    if(p){ if(c < 8) H[c] = fr(Math.pow(n, 1 / 2)); K[c] = fr(Math.pow(n, 1 / 3)); c++; } n++; }
+  const l = m.length, L = ((l + 9 + 63) >> 6) << 6, d = new Uint8Array(L);
+  d.set(m); d[l] = 0x80; const bits = l * 8;
+  d[L - 4] = bits >>> 24; d[L - 3] = bits >>> 16 & 255; d[L - 2] = bits >>> 8 & 255; d[L - 1] = bits & 255;
+  const w = new Int32Array(64), r = (x, k) => x >>> k | x << (32 - k);
+  for(let o = 0; o < L; o += 64){
+    for(let i = 0; i < 16; i++) w[i] = d[o + i * 4] << 24 | d[o + i * 4 + 1] << 16 | d[o + i * 4 + 2] << 8 | d[o + i * 4 + 3];
+    for(let i = 16; i < 64; i++){ const a = w[i - 15], b = w[i - 2];
+      w[i] = (r(a, 7) ^ r(a, 18) ^ a >>> 3) + w[i - 16] + (r(b, 17) ^ r(b, 19) ^ b >>> 10) + w[i - 7] | 0; }
+    let [A, B, C, D, E, F, G, Hh] = H;
+    for(let i = 0; i < 64; i++){
+      const t1 = Hh + (r(E, 6) ^ r(E, 11) ^ r(E, 25)) + (E & F ^ ~E & G) + K[i] + w[i] | 0;
+      const t2 = (r(A, 2) ^ r(A, 13) ^ r(A, 22)) + (A & B ^ A & C ^ B & C) | 0;
+      Hh = G; G = F; F = E; E = D + t1 | 0; D = C; C = B; B = A; A = t1 + t2 | 0;
+    }
+    H[0] = H[0] + A | 0; H[1] = H[1] + B | 0; H[2] = H[2] + C | 0; H[3] = H[3] + D | 0;
+    H[4] = H[4] + E | 0; H[5] = H[5] + F | 0; H[6] = H[6] + G | 0; H[7] = H[7] + Hh | 0;
+  }
+  const out = new Uint8Array(32); H.forEach((h, i) => { out[i * 4] = h >>> 24; out[i * 4 + 1] = h >>> 16 & 255; out[i * 4 + 2] = h >>> 8 & 255; out[i * 4 + 3] = h & 255; });
+  return out;
+}
+async function sha64(t){
+  const u = new TextEncoder().encode(t);
+  const b = (window.crypto && crypto.subtle) ? new Uint8Array(await crypto.subtle.digest('SHA-256', u)) : sha256js(u);
+  let s = ''; for(const x of b) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_');   // 規則用的是網址安全的 base64
+}
+function newSecret(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, x => x.toString(16).padStart(2, '0')).join(''); }
+const docPath = p => `projects/${FIREBASE.projectId}/databases/(default)/documents/${p}`;
+const nameKey = n => n.toLowerCase();
+async function lbCommit(writes){
+  const r = await fetch(`${FS()}:commit?key=${FIREBASE.apiKey}`,
+    {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({writes})});
+  if(!r.ok){ const j = await r.json().catch(() => ({})); const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = (j.error && j.error.status) || ''; throw e; }
+}
+// 寫一筆成績。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
+async function lbWrite(name, {create = false, hide = false} = {}){
+  const next = newSecret();
+  lb.pending = next; lbPersist();             // 萬一送出後斷線，下次還能用這組證明
+  const fields = {
+    name: {stringValue: name},
+    stars: {integerValue: String(hide ? -1 : starsTotal())},
+    tut: {integerValue: String(hide ? 0 : tutDone())},
+    h: {stringValue: await sha64(next)},
+  };
+  const tries = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean);
+  let err;
+  for(const s of tries){
+    try{
+      await lbCommit([{update: {name: docPath('board/' + nameKey(name)), fields: {...fields, s: {stringValue: s}}},
+        updateTransforms: [{fieldPath: 'updated', setToServerValue: 'REQUEST_TIME'}],
+        currentDocument: create ? {exists: false} : {exists: true}}]);
+      lb.secret = next; lb.pending = ''; lb.prevPending = ''; lbPersist();
+      return;
+    }catch(e){ err = e; if(create || e.status !== 'PERMISSION_DENIED') break; }
+  }
+  lb.prevPending = lb.pending; lb.pending = ''; lbPersist();
+  throw err;
+}
+// 設定或更改 ID
+async function lbSetName(name){
+  const same = lb.name && nameKey(lb.name) === nameKey(name) && lb.secret;
+  if(same){ await lbWrite(name); lb.name = name; }
+  else{
+    const oldName = lb.name, oldSecret = lb.secret;
+    try{ await lbWrite(name, {create: true}); }
+    catch(e){
+      if(e.status === 'FAILED_PRECONDITION' || e.status === 'ALREADY_EXISTS' || e.status === 'NOT_FOUND') throw new Error('這個 ID 已經有人用了，換一個吧');
+      throw e;
+    }
+    const newSecretNow = lb.secret;
+    // 把舊 ID 從排行榜藏起來
+    if(oldName && oldSecret){
+      lb.secret = oldSecret;
+      try{ await lbWrite(oldName, {hide: true}); }catch(e){}
+      lb.secret = newSecretNow;
+    }
+    lb.name = name;
+  }
+  lb.skip = false; lb.sent = {stars: starsTotal(), tut: tutDone()}; lbPersist();
+}
+// 星星或教學有變就上傳（等 6 秒合併，避免連續送）
+let lbTimer = 0;
+function lbSync(){
+  if(!lbOn() || !lb.name || !lb.secret) return;
+  const now = {stars: starsTotal(), tut: tutDone()};
+  if(lb.sent && lb.sent.stars === now.stars && lb.sent.tut === now.tut) return;
+  clearTimeout(lbTimer);
+  lbTimer = setTimeout(async () => {
+    try{ await lbWrite(lb.name); lb.sent = now; lbPersist(); }
+    catch(e){ console.warn('排行榜上傳失敗', e.message); }
+  }, 6000);
+}
+function fsVal(v){ return v.integerValue != null ? +v.integerValue : v.stringValue != null ? v.stringValue : v.timestampValue || null; }
+async function lbTop(n = 50){
+  const r = await fetch(`${FS()}:runQuery?key=${FIREBASE.apiKey}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({structuredQuery: {from: [{collectionId: 'board'}],
+      where: {fieldFilter: {field: {fieldPath: 'stars'}, op: 'GREATER_THAN_OR_EQUAL', value: {integerValue: '0'}}}, orderBy: [{field: {fieldPath: 'stars'}, direction: 'DESCENDING'}], limit: n}})});
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  const rows = (await r.json()).filter(x => x.document).map(x => {
+    const f = x.document.fields, o = {};
+    for(const k in f) o[k] = fsVal(f[k]);
+    return o;
+  });
+  // 同星數：教學完成多的在前，再比誰先達到
+  rows.sort((a, b) => b.stars - a.stars || b.tut - a.tut || String(a.updated).localeCompare(String(b.updated)));
+  return rows;
+}
+async function lbMyRank(stars){
+  const r = await fetch(`${FS()}:runAggregationQuery?key=${FIREBASE.apiKey}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({structuredAggregationQuery: {aggregations: [{alias: 'n', count: {}}], structuredQuery: {from: [{collectionId: 'board'}],
+      where: {fieldFilter: {field: {fieldPath: 'stars'}, op: 'GREATER_THAN', value: {integerValue: String(stars)}}}}}})});
+  if(!r.ok) return null;
+  const j = await r.json();
+  return +(j[0].result.aggregateFields.n.integerValue) + 1;
+}
+
+// 輸入 ID 的畫面
+function showIdPrompt(backFn){
+  const first = !lb.name;
+  openOverlay(`<div class="modal" style="max-width:440px">
+    <h2>${first ? '輸入你的 ID' : '更改 ID'}</h2>
+    <p class="muted">排行榜會用這個名字顯示你的星星數。2～16 個字，中英文都可以，不能和別人重複。</p>
+    <input id="idIn" maxlength="16" value="${escH(lb.name)}" placeholder="例如：鷹眼" autocomplete="off"
+      style="width:100%;font-size:18px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--txt)">
+    <p id="idErr" class="miss" style="min-height:20px;margin:6px 0"></p>
+    <div class="btns"><button class="primary" id="idOk">確定</button>
+      <button id="idSkip">${first ? '略過（不上排行榜）' : '取消'}</button></div></div>`);
+  const inp = $('#idIn'), err = $('#idErr'), ok = $('#idOk');
+  setTimeout(() => inp.focus(), 50);
+  const go = async () => {
+    const n = cleanName(inp.value), p = nameProblem(n);
+    if(p){ err.textContent = p; return; }
+    if(!lbOn()){ lb.name = n; lbPersist(); (backFn || showMenu)(); return; }
+    ok.disabled = true; err.textContent = '連線中…';
+    try{ await lbSetName(n); showToast(`ID 設定為「${n}」`); (backFn || showMenu)(); }
+    catch(e){ err.textContent = e.message.includes('已經有人') ? e.message : '連線失敗：' + e.message; ok.disabled = false; }
+  };
+  ok.onclick = go;
+  inp.onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') go(); };
+  $('#idSkip').onclick = () => { if(first){ lb.skip = true; lbPersist(); } (backFn || showMenu)(); };
+}
+
+// 排行榜畫面
+async function showLeaderboard(backFn){
+  const back = backFn || showMenu;
+  openOverlay(`<div class="modal" style="max-width:560px">
+    <h2>排行榜</h2>
+    <div id="lbBody"><p class="muted">${lbOn() ? '讀取中…' : '排行榜還沒設定好（缺少 Firebase 設定）。'}</p></div>
+    <div class="btns"><button id="lbBack">返回</button><button id="lbName">${lb.name ? `更改 ID（${escH(lb.name)}）` : '設定 ID'}</button>
+      ${lbOn() ? '<button id="lbRe">重新整理</button>' : ''}</div></div>`);
+  $('#lbBack').onclick = back;
+  $('#lbName').onclick = () => showIdPrompt(() => showLeaderboard(backFn));
+  if(!lbOn()) return;
+  $('#lbRe').onclick = () => showLeaderboard(backFn);
+  try{
+    const rows = await lbTop(50);
+    const body = $('#lbBody'); if(!body) return;
+    const me = starsTotal();
+    let h = `<table class="lbT"><tr><th>名次</th><th>ID</th><th>★ 星星</th><th>教學</th></tr>`;
+    let rank = 0, prev = null;
+    rows.forEach((r, i) => {
+      if(r.stars !== prev){ rank = i + 1; prev = r.stars; }
+      const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>（你）</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td></tr>`;
+    });
+    h += '</table>';
+    if(!rows.length) h = '<p class="muted">還沒有人上榜，成為第一個吧！</p>';
+    if(lb.name && !rows.some(r => nameKey(r.name) === nameKey(lb.name))){
+      const rk = await lbMyRank(me);
+      if(rk) h += `<p style="margin-top:10px">你：<b>${escH(lb.name)}</b>　★ ${me}　第 <b>${rk}</b> 名</p>`;
+    }
+    if(!lb.name) h += `<p class="muted" style="margin-top:10px">設定 ID 之後，你的星星就會出現在這裡。</p>`;
+    body.innerHTML = h;
+  }catch(e){
+    const body = $('#lbBody'); if(body) body.innerHTML = `<p class="miss">讀取失敗：${escH(e.message)}</p>`;
+  }
+}
+// 第一次進遊戲：請玩家輸入 ID
+function lbFirstRun(){ if(!lb.name && !lb.skip) showIdPrompt(); else lbSync(); }
+
 function showMenu(){
   const r = equipped();
   const total = starsTotal(), max = LEVELS.length * 3;
@@ -1747,6 +1960,7 @@ function showMenu(){
         <button class="big" id="mFree">自由練習</button>
         <button class="big" id="mArmory">倉庫（換槍）</button>
         <button class="big" id="mWork">武器工房（改槍）${total < WORKSHOP_UNLOCK ? `<small class="muted">　🔒 ★${WORKSHOP_UNLOCK} 開放</small>` : ""}</button>
+        <button class="big" id="mLb">排行榜</button>
         <button class="big" id="mHelp">操作說明</button>
         ${S ? '<button class="big" id="mBack">回到射擊</button>' : ''}
       </div>
@@ -1755,6 +1969,7 @@ function showMenu(){
         <canvas id="eqCv" width="340" height="96"></canvas>
         <div class="rn">${r.name}</div>
         <div class="muted">${r.cal} · ${r.bullet} · 初速 ${r.v0} m/s</div>
+        <div class="muted" style="margin-top:6px">${lb.name ? `ID：<b style="color:var(--text)">${escH(lb.name)}</b>` : '還沒設定 ID'}</div>
         <div class="starLine">★ ${total} / ${max}　<span class="muted">已解鎖 ${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} 把槍</span></div>
       </div>
     </div>
@@ -1767,6 +1982,7 @@ function showMenu(){
   $('#mArmory').onclick = () => showArmory(false);
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
+  $('#mLb').onclick = () => showLeaderboard();
   const bk = $('#mBack'); if(bk) bk.onclick = closeOverlay;
 }
 
@@ -2165,6 +2381,7 @@ $('#trajX').onclick = () => { trajHidden = true; };
 if(window.innerWidth < 1000) $('#panel').classList.add('hidden');
 resize();
 showMenu();
+lbFirstRun();
 requestAnimationFrame(frame);
 </script>
 </body>
