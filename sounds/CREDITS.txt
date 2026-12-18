@@ -1,0 +1,14 @@
+槍聲音效來源
+================
+
+The Free Firearm Sound Library（Prepared SFX Library）
+作者：Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney
+授權：CC0 1.0（公眾領域，不需要標註，這裡註明以表感謝）
+https://creativecommons.org/publicdomain/zero/1.0/
+取得自：https://opengameart.org/content/the-free-firearm-sound-library
+
+本遊戲使用的片段（剪短、轉成單聲道 32 kHz）：
+- shot_medium_1/2.wav     ← Tikka Model T3 .30-06（W_29P.wav）
+- shot_magnum_1/2.wav     ← Arisaka .30-06（E_18P.wav），音高略降
+- shot_heavy_1/2.wav      ← Mosin Nagant 7.62x54（M_26P.wav），音高降低
+- shot_suppressed_1.wav   ← Savage Model 10 .300 Blackout（T_27P.wav），加低通濾波

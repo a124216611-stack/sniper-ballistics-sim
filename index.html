@@ -536,6 +536,7 @@ function buildScenario(src, idx){
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.dist / 90);
   rangeRead = null; ended = false;
+  preloadSfx();
   refreshAll();
 }
 
@@ -673,30 +674,68 @@ function proj(g, view, x, y, z){
   return {sx: g.cx + (z / x - view.y) * g.ppr, sy: g.cy - (y / x - view.p) * g.ppr, m: g.ppr / x};
 }
 
+// 風向袋（機場那種紅白條紋錐形袋）。px,py = 桿頂的畫面位置，m = 每公尺幾像素
+// 跟真的風向袋一樣：約 7.5 m/s 完全吹直；風越小越下垂，5 段條紋大約每段代表 1.5 m/s
 function drawFlag(c, px, py, m, wind, t, poleH){
-  // 旗桿
-  c.strokeStyle = '#3b3b3b'; c.lineWidth = Math.max(1, .07 * m);
-  c.beginPath(); c.moveTo(px, py); c.lineTo(px, py + poleH * m); c.stroke();
+  const lw = Math.max(1, .08 * m);
+  // 桿子
+  const pg = c.createLinearGradient(px - lw, 0, px + lw, 0);
+  pg.addColorStop(0, '#5b6168'); pg.addColorStop(.5, '#9aa1a8'); pg.addColorStop(1, '#4a5056');
+  c.fillStyle = pg; c.fillRect(px - lw / 2, py - .1 * m, lw, poleH * m + .1 * m);
+  c.fillStyle = '#3a3f45'; c.fillRect(px - lw, py - .16 * m, lw * 2, .12 * m);   // 桿頂蓋
   const spd = wind.spd;
-  const lat = wind.wz, lon = wind.wx;
-  const a = Math.min(1, spd / 7) * 1.38 + .06;               // 與垂直方向夾角
-  const dir = spd > .01 ? Math.sign(lat || 1e-6) : 1;
-  const fore = spd > .01 ? Math.max(.18, Math.sqrt(lat * lat + .1 * lon * lon) / spd) : 1;
-  const ex = Math.sin(a) * dir * fore, ey = Math.cos(a);
-  const el = Math.hypot(ex, ey) || 1;
-  let qx = -ey / el, qy = ex / el; if(qy < 0){ qx = -qx; qy = -qy; }
-  const L = 1.5 * m, Wd = .75 * m, fr = 4 + spd * 1.6;
-  const top = [], bot = [];
-  for(let s = 0; s <= 8; s++){
-    const u = s / 8, wv = Math.sin(u * 6 - t * fr) * .09 * u * m * (.3 + Math.min(1, spd / 4));
-    const bx = px + ex * L * u + qx * wv, by = py + ey * L * u + qy * wv;
-    top.push([bx, by]); bot.push([bx + qx * Wd * (1 - u * .1), by + qy * Wd * (1 - u * .1)]);
+  const f = Math.min(1, spd / 7.5);                       // 鼓起程度
+  const hx = spd > .01 ? wind.wz / spd : 0;               // 往右的分量（畫面 x）
+  const hd = spd > .01 ? wind.wx / spd : 0;               // 往目標方向的分量（深度）
+  const N = 10, L = 2.0 * m, r0 = .32 * m, r1 = .13 * m;
+  const droop = (Math.pow(1 - f, 1.4) * 80 + 4) * D2R;   // 往下垂的角度
+  const flut = (.04 + .1 * Math.min(1, spd / 4) * (1 - f * .6));
+  const fr = 3 + spd * 1.3;
+  // 算出每一節的中心
+  const pts = [[px + (hx >= 0 ? 1 : -1) * lw * .6, py + .12 * m]];
+  for(let i = 1; i <= N; i++){
+    const u = i / N;
+    const bend = (1 - f) * u * 25 * D2R;                  // 風小時尾端垂更多
+    const wig = Math.sin(t * fr - u * 5) * flut * u;
+    const a = droop + bend + wig;
+    const hor = Math.cos(a), ver = Math.sin(a);
+    const seg = L / N;
+    const prev = pts[i - 1];
+    // 水平部分投影：只看得到左右分量；前後分量會讓它看起來變短
+    const dx = (spd > .05 ? hx : .15) * hor * seg + Math.sin(t * 1.7 + u * 3) * .02 * seg * (1 - f);
+    const dy = ver * seg;
+    pts.push([prev[0] + dx, prev[1] + dy]);
   }
-  c.fillStyle = '#e8622c';
-  c.beginPath(); c.moveTo(top[0][0], top[0][1]);
-  for(const p of top) c.lineTo(p[0], p[1]);
-  for(let s = bot.length - 1; s >= 0; s--) c.lineTo(bot[s][0], bot[s][1]);
-  c.closePath(); c.fill();
+  // 畫：遠的先畫（往目標方向吹時，尾巴比較遠）
+  const order = [...Array(N).keys()];
+  if(hd > 0) order.reverse();
+  const red = '#e0472b', white = '#f1efe8';
+  for(const i of order){
+    const A = pts[i], B = pts[i + 1];
+    const ra = r0 + (r1 - r0) * (i / N), rb = r0 + (r1 - r0) * ((i + 1) / N);
+    const sq = .55 + .45 * f;                               // 風小時袋子比較扁
+    let nx = -(B[1] - A[1]), ny = B[0] - A[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    const stripe = Math.floor(i / 2) % 2 === 0;
+    c.fillStyle = stripe ? red : white;
+    c.beginPath();
+    c.moveTo(A[0] + nx * ra * sq, A[1] + ny * ra * sq); c.lineTo(B[0] + nx * rb * sq, B[1] + ny * rb * sq);
+    c.lineTo(B[0] - nx * rb * sq, B[1] - ny * rb * sq); c.lineTo(A[0] - nx * ra * sq, A[1] - ny * ra * sq);
+    c.closePath(); c.fill();
+    // 陰影：下半邊暗一點，看起來是圓筒
+    c.fillStyle = 'rgba(0,0,0,.18)';
+    const sgn = ny > 0 ? 1 : -1;
+    c.beginPath();
+    c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]);
+    c.lineTo(B[0] + nx * rb * sq * sgn, B[1] + ny * rb * sq * sgn); c.lineTo(A[0] + nx * ra * sq * sgn, A[1] + ny * ra * sq * sgn);
+    c.closePath(); c.fill();
+  }
+  // 袋口的金屬圈
+  if(m > 3){
+    const A = pts[0], B = pts[1];
+    const ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
+    c.strokeStyle = '#2f3338'; c.lineWidth = Math.max(1, .05 * m);
+    c.beginPath(); c.ellipse(A[0], A[1], Math.max(.5, r0 * (.25 + .6 * Math.abs(hd))), r0 * (.55 + .45 * f), ang, 0, Math.PI * 2); c.stroke();
+  }
 }
 
 function drawScene(view, g){
@@ -1032,7 +1071,30 @@ let AC = null;
 function ensureAudio(){
   try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume(); }catch(e){}
 }
+// 真實槍聲（CC0：The Free Firearm Sound Library）。依口徑分中型／麥格農／重型，裝消音器用消音版
+const SFX = {
+  medium:     ['shot_medium_1', 'shot_medium_2'],
+  magnum:     ['shot_magnum_1', 'shot_magnum_2'],
+  heavy:      ['shot_heavy_1', 'shot_heavy_2'],
+  suppressed: ['shot_suppressed_1'],
+};
+const sfxCache = {};
+function sfxEl(name){
+  if(!sfxCache[name]){ const a = new Audio(`sounds/${name}.wav`); a.preload = 'auto'; sfxCache[name] = a; }
+  return sfxCache[name];
+}
+function sfxKind(g){ return g.quiet ? 'suppressed' : g.mass >= .02 ? 'heavy' : g.mass >= .0139 ? 'magnum' : 'medium'; }
+function preloadSfx(){ if(S) for(const n of SFX[sfxKind(S.gun)]) sfxEl(n); }
+let sfxAlt = 0;
 function playShot(){
+  const v = prefs.vol / 100; if(v <= 0 || !S) return;
+  const kind = sfxKind(S.gun), list = SFX[kind];
+  const a = sfxEl(list[sfxAlt++ % list.length]).cloneNode();
+  a.volume = Math.min(1, v * (kind === 'suppressed' ? .55 : kind === 'heavy' ? .8 : .7));
+  const p = a.play();
+  if(p && p.catch) p.catch(playShotSynth);   // 檔案讀不到時，改用合成的槍聲
+}
+function playShotSynth(){
   const v = prefs.vol / 100; if(!AC || v <= 0) return;
   const len = .7, buf = AC.createBuffer(1, Math.floor(AC.sampleRate * len), AC.sampleRate), d = buf.getChannelData(0);
   for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
@@ -1098,7 +1160,7 @@ function drawWindCard(){
     const wn = windNow(i), ox = 14 + i * 80;
     c.fillStyle = '#8b96a3'; c.font = '12px "Microsoft JhengHei",sans-serif';
     c.fillText(names[i], ox, 92);
-    drawFlag(c, ox + 18, 12, 20, wn, T + i * 3, 3.5);
+    drawFlag(c, ox + 18, 14, 11, wn, T + i * 3, 4.6);
     if(S.showWind){
       // 俯視箭頭：上方 = 目標方向
       const cx = ox + 62, cy = 32, L = 13;
@@ -1739,6 +1801,8 @@ function showHelp(){
     <h4 style="color:var(--amber)">打中遠距離目標的步驟</h4>
     <p>① 按 R 測距 → ② 打開彈道表，查這個距離要上調幾格 → ③ 看風旗或風速，算風偏要調幾格 → ④ 用 W/S、A/D 調好，十字放回鋼板 → ⑤ 按住 Shift 屏息，開槍。<br>
     打偏了看彈道動畫和「結果」分頁，它會告訴你下一發要調幾格。</p>
+    <h4 style="color:var(--amber)">致謝</h4>
+    <p class="muted" style="font-size:12px">槍聲：The Free Firearm Sound Library（Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney），CC0 公眾領域授權。</p>
     <div class="btns"><button id="hBack">返回</button></div>
   </div>`);
   $('#hBack').onclick = showMenu;

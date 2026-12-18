@@ -51,3 +51,8 @@
 | T | 彈道表 |
 | V | 彈道動畫開關 |
 | P | 側欄開關 |
+
+## 素材與致謝
+
+- 槍聲：[The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library)（Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney），CC0 公眾領域授權。詳見 `sounds/CREDITS.txt`。
+- 風向袋、槍身剪影、地形都是程式即時畫出來的，沒有使用外部圖片。
