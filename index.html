@@ -138,6 +138,10 @@
   .gun button{margin-top:auto}
   button:disabled{opacity:.6;cursor:default}
   @media (max-width:900px){ .armory{grid-template-columns:1fr 1fr} .titleGrid{grid-template-columns:1fr} }
+  .hitRow{display:flex;gap:8px;justify-content:center;margin:8px 0}
+  .hd{display:flex;flex-direction:column;align-items:center;width:52px;padding:6px 0;border-radius:8px;font-size:20px;font-weight:800}
+  .hd small{font-size:11px;font-weight:400;color:var(--dim)}
+  .hd.h{background:#13241a;color:var(--green)} .hd.m{background:#2a1513;color:var(--red)}
   .stars{font-size:34px;color:var(--amber);letter-spacing:6px}
   .earth{border-color:#3a6;background:#13241a}
   .earth.off{border-color:var(--red);background:#2a1513}
@@ -1023,22 +1027,27 @@ function onImpact(){
   showToast(resultLine(s), s.hit ? 'hit' : 'miss');
   setTab('result');
   refreshHUD(); refreshTop();
-  if(levelIdx >= 0){
-    if(s.hit){
-      ended = true;
-      const stars = shotsUsed <= 1 ? 3 : shotsUsed <= 2 ? 2 : 1;
+  // 關卡：5 發全部打完才結算星星
+  if(levelIdx >= 0 && shotsUsed >= S.rounds){
+    ended = true;
+    const hits = levelHits();
+    const stars = starsFor(hits);
+    if(stars > 0){
       const prev = save.progress[levelIdx] || 0;
       const before = starsTotal();
       if(stars > prev){ save.progress[levelIdx] = stars; persist(); }
       const after = starsTotal();
       newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
-      setTimeout(() => showLevelEnd(true, stars), 2200);
-    } else if(shotsUsed >= S.rounds){
-      ended = true;
-      setTimeout(() => showLevelEnd(false, 0), 2200);
     }
+    setTimeout(() => showLevelEnd(stars > 0, stars, hits), 2600);
   }
 }
+
+// 星星：5 發裡命中 1～2 發 ★、3 發 ★★、4～5 發 ★★★
+function levelHits(){ return shots.filter(x => x.hit).length; }
+function shotDots(){ return shots.slice().reverse().map(x => `<span class="hd ${x.hit ? 'h' : 'm'}" title="${resultLine(x)}">${x.hit ? '✔' : '✘'}<small>第 ${x.n} 發</small></span>`).join(''); }
+function starsFor(h){ return h >= 4 ? 3 : h >= 3 ? 2 : h >= 1 ? 1 : 0; }
+const STAR_RULE = '每關打完 5 發才結算：命中 1～2 發 ★、3 發 ★★、4 發以上 ★★★。';
 
 function cm(m){ const a = Math.abs(m); return a >= 1 ? a.toFixed(2) + ' m' : Math.round(a * 100) + ' cm'; }
 function resultLine(s){
@@ -1205,10 +1214,10 @@ function updateStatus(){
     sub = `${Math.round(b.x).toLocaleString()} m · ${Math.round(b.v || 0)} m/s`;
   } else if(shot){
     line = `第 ${shot.n} 發 · ${shot.hit ? '命中' : '未命中'}`; big = (shot.atT ? shot.atT.t : shot.impact.t).toFixed(2) + ' s';
-    sub = `剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+    sub = `${levelIdx >= 0 ? `命中 ${levelHits()} / ${shotsUsed}　|　` : ""}剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
   } else {
     line = `目標 ${S.dist.toLocaleString()} m`; big = '準備';
-    sub = `剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+    sub = `${levelIdx >= 0 ? `命中 ${levelHits()} / ${shotsUsed}　|　` : ""}剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
   }
   $('#stLine').textContent = line; $('#stBig').textContent = big; $('#stSub').textContent = sub;
 }
@@ -1543,7 +1552,7 @@ function showMenu(){
         <div class="starLine">★ ${total} / ${max}　<span class="muted">已解鎖 ${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} 把槍</span></div>
       </div>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:18px">每關 5 發子彈，第 1 發命中 ★★★、第 2 發 ★★、之後 ★。星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。</p>
+    <p class="muted" style="font-size:12px;margin-top:18px">${STAR_RULE}星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。</p>
   </div>`);
   drawRifle($('#eqCv'), effGun(r.id));
   $('#mLevels').onclick = showLevels;
@@ -1837,12 +1846,12 @@ function showBrief(i){
   $('#bBack').onclick = showLevels;
 }
 let newUnlocks = [];
-function showLevelEnd(ok, stars){
+function showLevelEnd(ok, stars, hits){
   if(document.pointerLockElement) document.exitPointerLock();
   const hasNext = levelIdx + 1 < LEVELS.length;
   overlay.innerHTML = `<div class="modal" style="text-align:center;max-width:460px">
-    <h2>${ok ? '任務完成' : '彈藥用盡'}</h2>
-    ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>用了 ${shotsUsed} 發命中 ${S.dist.toLocaleString()} m 的目標。</p>` : '<p>5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。</p>'}
+    <h2>${ok ? '任務完成' : '任務失敗'}</h2>
+    ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>5 發命中 <b>${hits}</b> 發（${S.dist.toLocaleString()} m）。</p><div class="hitRow">${shotDots()}</div><p class="muted" style="font-size:12px">${STAR_RULE}</p>` : `<p>5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。</p><div class="hitRow">${shotDots()}</div>`}
     ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">🔓 解鎖新槍：${newUnlocks.map(r => `${r.name}（${r.cal}）`).join('、')}！到倉庫裝備看看。</p>` : ''}
     <div class="btns" style="justify-content:center">
       ${ok && hasNext ? '<button class="primary" id="eNext">下一關</button>' : ''}
