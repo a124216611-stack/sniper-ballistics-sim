@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遠距狙擊彈道模擬器</title>
+<style>
+  :root{
+    --bg:#07090b; --panel:#0f1318; --line:#232b34; --text:#dfe5ea; --dim:#8b96a3;
+    --amber:#f2b23a; --blue:#6fa8dc; --green:#7cc47a; --red:#e2604f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:"Microsoft JhengHei","Noto Sans TC","PingFang TC",system-ui,sans-serif;overflow:hidden}
+  button{font:inherit;color:inherit;background:#1a2129;border:1px solid #2c3742;border-radius:6px;padding:6px 10px;cursor:pointer}
+  button:hover{background:#232c36}
+  button.primary{background:var(--amber);color:#14100a;border-color:var(--amber);font-weight:700}
+  button.primary:hover{filter:brightness(1.08)}
+  select,input{font:inherit;color:var(--text);background:#151b22;border:1px solid #2c3742;border-radius:5px;padding:3px 6px}
+  input[type=number]{width:72px}
+  #app{display:flex;height:100vh}
+  #main{position:relative;flex:1;min-width:0}
+  #scope{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;display:block}
+  #topinfo{position:absolute;left:16px;top:12px;font-size:13px;color:var(--dim);line-height:1.5;pointer-events:none;text-shadow:0 1px 2px #000}
+  #topinfo b{color:var(--text);font-size:15px}
+  #hint{position:absolute;left:16px;top:84px;font-size:12px;color:var(--dim);line-height:1.9;pointer-events:none;max-width:330px;text-shadow:0 1px 2px #000}
+  #hint kbd{background:#1a2129;border:1px solid #2c3742;border-radius:3px;padding:0 4px;color:var(--text);font-family:inherit}
+  #hud{position:absolute;left:0;right:0;bottom:0;height:124px;display:flex;align-items:flex-end;gap:14px;padding:10px 14px;
+    background:linear-gradient(180deg,transparent,rgba(7,9,11,.92) 35%);pointer-events:none}
+  #hud > *{pointer-events:auto}
+  .card{background:rgba(16,20,25,.92);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  #windCard{display:flex;gap:8px;align-items:center}
+  #windCard canvas{display:block}
+  #windTxt{font-size:12px;color:var(--dim);width:92px;line-height:1.45}
+  #windTxt b{color:var(--text);font-size:13px}
+  #dialCard{display:grid;grid-template-columns:auto auto auto auto;gap:4px 8px;align-items:center;font-size:13px}
+  #dialCard .lbl{color:var(--dim)}
+  #dialCard .val{min-width:118px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+  #dialCard button{padding:2px 9px}
+  #statusCard{margin-left:auto;min-width:230px;text-align:right}
+  #stLine{font-size:12px;color:var(--dim);letter-spacing:.06em}
+  #stBig{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  #stSub{font-size:12px;color:var(--dim)}
+  #toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;
+    background:rgba(12,15,19,.92);border:1px solid var(--line);font-size:16px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+  #toast.show{opacity:1}
+  #trajCard{position:absolute;right:14px;top:78px;width:326px;padding:8px 12px 10px;font-size:12px;z-index:3}
+  #trajCard.hidden{display:none}
+  #trajCard .th{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  #trajCard .th b{font-size:13px}
+  #trajCard .th span{flex:1;text-align:right;color:var(--amber);font-variant-numeric:tabular-nums}
+  #trajCard .th button{padding:0 7px;line-height:20px}
+  #trajCard canvas{display:block;border-radius:4px}
+  #trajCard .cap{color:var(--dim);margin:4px 0 2px}
+  #trajCard .lg{color:var(--dim);margin-top:5px}
+  #trajSum{margin-top:4px;line-height:1.5}
+  #panel{width:390px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  #panel.hidden{display:none}
+  #tabs{display:flex;border-bottom:1px solid var(--line)}
+  #tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:10px 0;color:var(--dim);border-bottom:2px solid transparent}
+  #tabs button.on{color:var(--text);border-bottom-color:var(--amber)}
+  #tabBody{flex:1;overflow:auto;padding:14px;font-size:13px;line-height:1.6}
+  #tabBody h3{margin:4px 0 8px;font-size:15px}
+  #tabBody h4{margin:14px 0 6px;font-size:13px;color:var(--amber)}
+  .muted{color:var(--dim)}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}
+  .row label{min-width:78px;color:var(--dim)}
+  table.dope{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  table.dope th,table.dope td{padding:3px 3px;text-align:right;border-bottom:1px solid #1c232b;white-space:nowrap}
+  table.dope th{color:var(--dim);font-weight:400;position:sticky;top:-14px;background:var(--panel)}
+  table.dope tr.tg td{background:#2a2312;color:var(--amber)}
+  .comp{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1c232b}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .big{font-size:20px;font-weight:800}
+  .hit{color:var(--green)} .miss{color:var(--red)}
+  .log div{display:flex;justify-content:space-between;border-bottom:1px solid #1c232b;padding:2px 0}
+  #overlay{position:fixed;inset:0;background:rgba(4,6,8,.86);display:flex;align-items:center;justify-content:center;z-index:10}
+  #overlay.hidden{display:none}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px 30px;max-width:760px;width:92%;max-height:90vh;overflow:auto}
+  .modal h1{margin:0 0 4px;font-size:30px;letter-spacing:.04em}
+  .modal h2{margin:0 0 10px;font-size:22px}
+  .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  .lv{text-align:left;padding:10px;border-radius:8px;line-height:1.4}
+  .lv .n{font-size:12px;color:var(--dim)} .lv .t{font-weight:700} .lv .s{color:var(--amber);font-size:13px}
+  .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+  .keys kbd{background:#1a2129;border:1px solid #2c3742;border-radius:4px;padding:1px 6px;font-family:inherit;white-space:nowrap}
+  .stars{font-size:34px;color:var(--amber);letter-spacing:6px}
+  .earth{border-color:#3a6;background:#13241a}
+  .earth.off{border-color:var(--red);background:#2a1513}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="main">
+    <canvas id="scope"></canvas>
+    <div id="topinfo"></div>
+    <div id="hint">
+      <kbd>點畫面</kbd> 鎖定滑鼠瞄準 · <kbd>左鍵</kbd>/<kbd>空白</kbd> 開槍 · <kbd>Shift</kbd> 屏息<br>
+      <kbd>W</kbd><kbd>S</kbd> 高低刻度 · <kbd>A</kbd><kbd>D</kbd> 風偏刻度 · <kbd>Z</kbd> 刻度歸零<br>
+      <kbd>滾輪</kbd>/<kbd>Q</kbd><kbd>E</kbd> 倍率 · <kbd>R</kbd> 雷射測距 · <kbd>T</kbd> 彈道表 · <kbd>V</kbd> 彈道動畫 · <kbd>P</kbd> 側欄 · <kbd>Esc</kbd> 放開滑鼠
+    </div>
+    <div id="toast"></div>
+    <div id="trajCard" class="card hidden">
+      <div class="th"><b>彈道動畫</b><span id="trajInfo"></span><button id="trajX" title="關閉（V 鍵可切換）">✕</button></div>
+      <div class="cap">從上往下看（左右放大）</div>
+      <canvas id="trTop" width="300" height="280"></canvas>
+      <div class="cap">側面看（高度）</div>
+      <canvas id="trSide" width="300" height="104"></canvas>
+      <div class="lg"><span class="dot" style="background:#6fa8dc"></span>重力＋空阻 <span class="dot" style="background:#7cc47a"></span>＋風 <span class="dot" style="background:#f2b23a"></span>實際</div>
+      <div id="trajSum"></div>
+    </div>
+    <div id="hud">
+      <div class="card" id="windCard"><canvas id="windCv" width="250" height="96"></canvas><div id="windTxt"></div></div>
+      <div class="card" id="dialCard">
+        <span class="lbl">高低</span><button data-d="e-1">−</button><span class="val" id="dialE"></span><button data-d="e1">＋</button>
+        <span class="lbl">風偏</span><button data-d="w-1">◀</button><span class="val" id="dialW"></span><button data-d="w1">▶</button>
+        <span class="lbl">倍率</span><span></span><span class="val" id="magV"></span><button data-d="z">歸零</button>
+      </div>
+      <div class="card" id="statusCard"><div id="stLine"></div><div id="stBig"></div><div id="stSub"></div></div>
+    </div>
+  </div>
+  <div id="panel">
+    <div id="tabs">
+      <button data-t="mission" class="on">任務</button>
+      <button data-t="result">結果</button>
+      <button data-t="table">彈道表</button>
+      <button data-t="settings">設定</button>
+    </div>
+    <div id="tabBody"></div>
+  </div>
+</div>
+<div id="overlay"></div>
+
+<script>
+"use strict";
+// ================================================================
+//  常數與資料
+// ================================================================
+const G = 9.80665, D2R = Math.PI / 180, OMEGA = 7.2921159e-5, EYE = 1.2;
+const MIL = 0.001, MOA = Math.PI / 10800;
+
+// G7 標準阻力係數表 (Mach, Cd)
+const G7 = [[0,.1198],[.05,.1197],[.1,.1196],[.15,.1194],[.2,.1193],[.25,.1194],[.3,.1194],[.35,.1194],[.4,.1193],[.45,.1193],
+[.5,.1194],[.55,.1193],[.6,.1194],[.65,.1197],[.7,.1202],[.725,.1207],[.75,.1215],[.775,.1226],[.8,.1242],[.825,.1266],[.85,.1306],
+[.875,.1368],[.9,.1464],[.925,.166],[.95,.2054],[.975,.2993],[1,.3803],[1.025,.4015],[1.05,.4043],[1.075,.4034],[1.1,.4014],
+[1.125,.3987],[1.15,.3955],[1.2,.3884],[1.25,.381],[1.3,.3732],[1.35,.3657],[1.4,.358],[1.5,.344],[1.55,.3376],[1.6,.3315],
+[1.65,.326],[1.7,.3209],[1.75,.316],[1.8,.3117],[1.85,.3078],[1.9,.3042],[1.95,.301],[2,.298],[2.1,.2922],[2.2,.2864],
+[2.3,.2807],[2.4,.2752],[2.5,.2697],[2.6,.2643],[2.7,.2588],[2.8,.2533],[2.9,.2479],[3,.2424]];
+
+const CARTS = {
+  '308': {name:'.308 Win · 175gr',      v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5},
+  '65':  {name:'6.5 Creedmoor · 140gr', v0:825, bc:.305, mass:.00907, sg:1.8,  sh:.05,  kick:2.5},
+  '338': {name:'.338 Lapua · 300gr',    v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5},
+  '375': {name:'.375 CheyTac · 350gr',  v0:900, bc:.47,  mass:.02268, sg:2.2,  sh:.065, kick:6.5},
+  '50':  {name:'.50 BMG · 750gr',       v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:8},
+};
+
+// 風：[風速 m/s, 從幾點鐘方向吹來]（12 = 從目標吹向你，3 = 從右邊，6 = 從背後，9 = 從左邊）
+const LEVELS = [
+ {name:'300 公尺暖身', cart:'308', dist:300, plateR:.25, winds:[[.5,3],[.8,3],[.6,3]], gust:true, showWind:true, lat:24, az:90, temp:25, alt:50,
+  desc:'先認識「下墜」。這把槍在 100 公尺歸零，打 300 公尺子彈會掉下來。打開右邊的「彈道表」，查 300 m 那一行要上調幾格，按 W 調好再開槍。'},
+ {name:'側風', cart:'308', dist:600, plateR:.3, winds:[[4,3],[4,3],[4,3]], gust:false, showWind:true, lat:24, az:0, temp:22, alt:100,
+  desc:'右邊（3 點鐘）吹來 4 m/s 的風，會把子彈往左推。彈道表有「每 1 m/s 側風」要調幾格，乘以 4 就是要往右（D 鍵）調的量。'},
+ {name:'三段風', cart:'65', dist:850, plateR:.3, winds:[[2,2],[5,3],[3,4]], gust:true, showWind:true, lat:35, az:200, temp:18, alt:300,
+  desc:'近、中、遠三段的風各不相同，而且會陣陣變化。中段和近段的風影響比較大，因為子彈在那裡被推歪後，還要飛很遠。看準風小一點的時候開槍。'},
+ {name:'看旗判風', cart:'338', dist:1100, plateR:.4, winds:[[3,9],[4,8],[2,10]], gust:true, showWind:false, lat:40, az:120, temp:15, alt:400,
+  desc:'這關不顯示風速，只能看風旗。旗子垂下＝幾乎沒風；斜飄＝中等；接近水平＝很強。旗子往哪飄，子彈就往哪偏。瞄準鏡往左右轉可以看到場上的旗。'},
+ {name:'頂風', cart:'338', dist:1400, plateR:.45, winds:[[6,12],[5,1],[4,11]], gust:true, showWind:true, lat:45, az:30, temp:8, alt:200,
+  desc:'迎面吹來（12 點鐘）的風幾乎不會讓子彈左右偏，但會讓子彈變慢，掉得比彈道表多一點。注意 1 點和 11 點的風還是有一點側向分量。'},
+ {name:'看不見的力', cart:'50', dist:1800, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:62, az:0, temp:5, alt:100,
+  desc:'完全沒有風，但子彈還是會偏右：<br>① 子彈右旋，飛久了會慢慢往右偏（旋轉偏移）。<br>② 子彈飛了好幾秒，地球在底下轉（科氏力）。北半球往北打，兩個都往右推。<br>彈道表有這兩欄可以查。'},
+ {name:'往東打', cart:'50', dist:2000, plateR:.5, winds:[[1,3],[1.5,3],[1,3]], gust:true, showWind:true, lat:5, az:90, temp:30, alt:20,
+  desc:'在赤道附近往東打。地球自轉不只讓子彈左右偏，往東打時子彈會「變輕」、打得比較高（艾特沃斯效應），往西打則偏低。看看彈道表的「地球↕」欄。'},
+ {name:'極限 2.5 公里', cart:'375', dist:2500, plateR:.6, winds:[[3,8],[4,9],[2.5,7]], gust:true, showWind:false, lat:52, az:315, temp:-5, alt:1200,
+  desc:'所有效應一次來：低溫、高海拔、三段風（不顯示數字）、旋轉偏移、地球自轉。祝好運。'},
+];
+
+const CLOCK_NAMES = {12:'12 點（迎面）',1:'1 點',2:'2 點',3:'3 點（右側）',4:'4 點',5:'5 點',6:'6 點（背後）',7:'7 點',8:'8 點',9:'9 點（左側）',10:'10 點',11:'11 點'};
+
+// ================================================================
+//  儲存
+// ================================================================
+const SAVE_KEY = 'sniper-ballistics-v1';
+let save = {progress:{}, prefs:{}, free:null};
+try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }catch(e){}
+const prefs = Object.assign({unit:'MIL', vol:20, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
+function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+
+const defaultFree = {cart:'50', dist:2219, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true,
+  lat:62, az:0, temp:15, alt:0, fxWind:true, fxSpin:true, fxCor:true};
+const free = Object.assign({}, defaultFree, save.free || {});
+
+// ================================================================
+//  物理
+// ================================================================
+function cdG7(m){
+  if(m <= 0) return G7[0][1];
+  if(m >= 3) return G7[G7.length-1][1];
+  let lo = 0, hi = G7.length - 1;
+  while(hi - lo > 1){ const mid = (lo + hi) >> 1; if(G7[mid][0] <= m) lo = mid; else hi = mid; }
+  const a = G7[lo], b = G7[hi];
+  return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
+}
+function atmosphere(tempC, altM){
+  const P = 101325 * Math.pow(1 - 2.25577e-5 * altM, 5.25588);
+  const T = tempC + 273.15;
+  return {rho: P / (287.05 * T), a: Math.sqrt(1.4 * 287.05 * T), P};
+}
+const STD_ATM = atmosphere(15, 0);
+function spinDrift(t, sg){ return .0254 * 1.25 * (sg + 1.2) * Math.pow(t, 1.83); }
+
+// 座標：x 往目標、y 往上、z 往右；原點是瞄準鏡（眼睛）
+// winds: 三段風 [{wx,wz}]；cor: {lat, az} 或 null
+function simulate(o){
+  const c = o.cart, k = o.atm.rho * Math.PI / (8 * c.bc * 703.0696), dt = o.dt || .001;
+  let x = 0, y = -c.sh, z = 0, t = 0;
+  let vx = c.v0 * Math.cos(o.elev) * Math.cos(o.yaw), vy = c.v0 * Math.sin(o.elev), vz = c.v0 * Math.cos(o.elev) * Math.sin(o.yaw);
+  let Ox = 0, Oy = 0, Oz = 0;
+  if(o.cor){
+    const la = o.cor.lat * D2R, az = o.cor.az * D2R;
+    Ox = OMEGA * Math.cos(la) * Math.cos(az); Oy = OMEGA * Math.sin(la); Oz = -OMEGA * Math.cos(la) * Math.sin(az);
+  }
+  const path = [{t, x, y, z, v: c.v0}];
+  let rec = .01, at = null, ground = false;
+  const D = o.D || 1000;
+  while(t < 16){
+    let wx = 0, wz = 0;
+    if(o.winds){ const w = o.winds[x < D/3 ? 0 : x < 2*D/3 ? 1 : 2]; wx = w.wx; wz = w.wz; }
+    const rx = vx - wx, ry = vy, rz = vz - wz;
+    const vr = Math.sqrt(rx*rx + ry*ry + rz*rz);
+    const f = k * cdG7(vr / o.atm.a) * vr;
+    let ax = -f * rx, ay = -f * ry - G, az = -f * rz;
+    if(o.cor){
+      ax += -2 * (Oy * vz - Oz * vy);
+      ay += -2 * (Oz * vx - Ox * vz);
+      az += -2 * (Ox * vy - Oy * vx);
+    }
+    const px = x, py = y, pz = z, pt = t;
+    vx += ax * dt; vy += ay * dt; vz += az * dt;
+    x += vx * dt; y += vy * dt; z += vz * dt; t += dt;
+    if(o.targetX && !at && x >= o.targetX){
+      const u = (o.targetX - px) / (x - px);
+      at = {t: pt + (t - pt) * u, y: py + (y - py) * u, z: pz + (z - pz) * u, v: Math.sqrt(vx*vx + vy*vy + vz*vz)};
+    }
+    if(t >= rec){ path.push({t, x, y, z, v: Math.sqrt(vx*vx + vy*vy + vz*vz)}); rec += .01; }
+    if(o.ground && x > 3 && y <= groundY(x)){ ground = true; break; }
+    if(x >= o.maxX) break;
+  }
+  path.push({t, x, y, z, v: Math.sqrt(vx*vx + vy*vy + vz*vz)});
+  return {path, at, end: {t, x, y, z}, ground};
+}
+function sampleX(path, X){
+  for(let i = 1; i < path.length; i++){
+    if(path[i].x >= X){
+      const a = path[i-1], b = path[i], u = (X - a.x) / (b.x - a.x || 1);
+      return {t: a.t + (b.t - a.t)*u, y: a.y + (b.y - a.y)*u, z: a.z + (b.z - a.z)*u, v: a.v + (b.v - a.v)*u};
+    }
+  }
+  return null;
+}
+function sampleT(path, T){
+  if(T <= 0) return path[0];
+  for(let i = 1; i < path.length; i++){
+    if(path[i].t >= T){
+      const a = path[i-1], b = path[i], u = (T - a.t) / (b.t - a.t || 1);
+      return {t: T, x: a.x + (b.x - a.x)*u, y: a.y + (b.y - a.y)*u, z: a.z + (b.z - a.z)*u, v: a.v + (b.v - a.v)*u};
+    }
+  }
+  return path[path.length-1];
+}
+const zeroCache = {};
+function zeroAngle(key){
+  if(zeroCache[key] != null) return zeroCache[key];
+  const cart = CARTS[key];
+  let lo = -.002, hi = .02;
+  for(let i = 0; i < 40; i++){
+    const mid = (lo + hi) / 2;
+    const r = simulate({cart, atm: STD_ATM, elev: mid, yaw: 0, winds: null, cor: null, targetX: 100, maxX: 101, dt: .0005});
+    if(r.at.y > 0) hi = mid; else lo = mid;
+  }
+  return zeroCache[key] = (lo + hi) / 2;
+}
+
+// ================================================================
+//  場景
+// ================================================================
+let S = null;          // 目前場景
+let levelIdx = -1;     // -1 = 自由練習
+let hill = {h0: 400, slope: .28, top: 110};
+let props = [];        // 草叢、旗子
+let plateHits = [];
+let lastImpact = null;
+let effects = [];
+let plateSwing = -10;
+
+function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x - hill.h0), hill.top); }
+
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function buildScenario(src, idx){
+  levelIdx = idx;
+  S = {
+    name: idx >= 0 ? `第 ${idx+1} 關 · ${src.name}` : '自由練習',
+    desc: src.desc || '',
+    cart: src.cart, dist: src.dist, plateR: src.plateR,
+    winds: src.winds.map(w => ({spd: w[0], clock: w[1]})),
+    gust: src.gust, showWind: src.showWind,
+    lat: src.lat, az: src.az, temp: src.temp, alt: src.alt,
+    fxWind: src.fxWind !== false, fxSpin: src.fxSpin !== false, fxCor: src.fxCor !== false,
+    rounds: idx >= 0 ? 5 : Infinity,
+  };
+  S.atm = atmosphere(S.temp, S.alt);
+  S.zero = zeroAngle(S.cart);
+  hill = {h0: S.dist + 40, slope: .28, top: 110};
+  // 場景物件
+  const r = rng(Math.round(S.dist * 7 + S.lat * 13 + 99));
+  props = [];
+  for(let i = 0; i < 160; i++){
+    const x = Math.max(80, S.dist * .15) + r() * (S.dist * .85 + 30);
+    const z = (r() - .5) * 2 * Math.max(6, x * .03);
+    if(Math.abs(z) < 2 && Math.abs(x - S.dist) < 20) continue;
+    props.push({type: 'bush', x, z, w: .6 + r() * 1.6, h: .3 + r() * .5, shade: r()});
+  }
+  for(let i = 0; i < 3; i++){
+    const x = S.dist * (i * 2 + 1) / 6;
+    const side = i % 2 ? 1 : -1;
+    props.push({type: 'flag', zone: i, x, z: side * Math.max(3, x * .006), h: 4});
+  }
+  props.push({type: 'target', x: S.dist, z: 0});
+  props.sort((a, b) => b.x - a.x);
+  plateHits = []; lastImpact = null; effects = []; plateSwing = -10;
+  shots = []; shotsUsed = 0; shot = null; state = 'ready';
+  aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = Math.min(24, Math.max(6, S.dist / 90));
+  rangeRead = null; ended = false;
+  refreshAll();
+}
+
+// 陣風：平滑雜訊
+function n1(a){ return (Math.sin(a) * .55 + Math.sin(a * 1.73 + 1.3) * .3 + Math.sin(a * 3.11 + .7) * .15); }
+function windNow(i){
+  const w = S.winds[i];
+  let spd = w.spd, dir = (w.clock % 12) * 30;
+  if(S.gust && spd > .05){ spd *= 1 + .3 * n1(T * .35 + i * 7.1); dir += 14 * n1(T * .21 + i * 13.7 + 50); }
+  spd = Math.max(0, spd);
+  const a = dir * D2R;
+  return {spd, dir, wx: -spd * Math.cos(a), wz: -spd * Math.sin(a)};
+}
+
+// ================================================================
+//  狀態
+// ================================================================
+let T = 0, lastNow = performance.now();
+let aim = {y: 0, p: 0};          // 槍的朝向（滑鼠控制，含刻度前）
+let dialE = 0, dialW = 0;        // 刻度格數
+let mag = 12;
+let state = 'ready';             // ready | flight | cycling
+let shot = null, shots = [], shotsUsed = 0;
+let recoilT = 99, recoilAmt = 0;
+let breath = 1, holding = false, swayAmp = .0003;
+let rangeRead = null;
+let ended = false;
+const keys = {};
+
+function clickRad(){ return prefs.unit === 'MIL' ? .1 * MIL : .25 * MOA; }
+function unitRad(){ return prefs.unit === 'MIL' ? MIL : MOA; }
+function fmtAng(rad, d = 1){ return (rad / unitRad()).toFixed(d) + ' ' + prefs.unit; }
+
+function sway(){
+  const a = swayAmp;
+  const hb = Math.pow(Math.max(0, Math.sin(T * 7.5)), 12) * .00004;
+  return {y: a * (Math.sin(T * .9) * .8 + Math.sin(T * 2.3 + 1) * .25), p: a * (Math.sin(T * 1.8 + .5) * .6 + Math.sin(T * .7) * .4) + hb};
+}
+function recoilP(){
+  const t = recoilT;
+  if(t > 1.2) return 0;
+  return recoilAmt * MIL * (t < .05 ? t / .05 : Math.exp(-(t - .05) * 6));
+}
+function viewDir(withRecoil = true){
+  const s = sway();
+  return {y: aim.y + s.y - dialW * clickRad(), p: aim.p + s.p - dialE * clickRad() + (withRecoil ? recoilP() : 0)};
+}
+
+// ================================================================
+//  畫面
+// ================================================================
+const cv = document.getElementById('scope'), ctx = cv.getContext('2d');
+const tc = document.createElement('canvas'), tctx = tc.getContext('2d');
+let W = 0, H = 0, DPR = 1, timg = null, tbuf = null;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+}
+window.addEventListener('resize', resize);
+
+function geom(){
+  const R = Math.max(120, Math.min(W * .5 - 20, (H - 130) * .5 - 8));
+  const cx = W / 2, cy = Math.max(R + 8, (H - 124) / 2 + 4);
+  const fov = .42 / mag;                 // 視野（弧度，直徑）
+  const ppr = 2 * R / fov;               // 每弧度像素
+  return {R, cx, cy, ppr, half: fov / 2};
+}
+
+// 雜訊
+function h2(x, y){ let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vn(x, y){
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1);
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+const OCT = [[.45, .32], [2.5, .3], [14, .26], [70, .22]];
+
+function renderTerrain(view, g){
+  const N = Math.max(120, Math.round(2 * g.R * prefs.quality));
+  if(tc.width !== N){ tc.width = tc.height = N; timg = tctx.createImageData(N, N); tbuf = new Uint32Array(timg.data.buffer); }
+  tbuf.fill(0);
+  const rpp = 2 * g.half / N, hr = N / 2;
+  const mirage = Math.max(0, S.temp) / 30 * .000012;
+  for(let j = 0; j < N; j++){
+    const dy = j + .5 - hr;
+    const span = Math.sqrt(Math.max(0, hr * hr - dy * dy));
+    const i0 = Math.max(0, Math.floor(hr - span)), i1 = Math.min(N, Math.ceil(hr + span));
+    let th = view.p + g.half - (j + .5) * rpp;
+    th += mirage * Math.sin(T * 9 + j * .35) * Math.min(1, mag / 15);
+    // 這一列射線打到哪裡
+    let x = Infinity, kind = 0; // 1 平地 2 山坡
+    if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0){ x = x1; kind = 1; } }
+    let x2 = Infinity;
+    if(!kind && th < hill.slope){ x2 = (EYE + hill.slope * hill.h0) / (hill.slope - th); }
+    for(let i = i0; i < i1; i++){
+      const ph = view.y - g.half + (i + .5) * rpp;
+      let r, gg, b, X = x, k = kind;
+      if(!k && x2 < Infinity){
+        const ridge = hill.top * (.72 + .18 * Math.sin(ph * 7 + 1) + .1 * Math.sin(ph * 23 + 2));
+        if(hill.slope * (x2 - hill.h0) <= ridge){ X = x2; k = 2; }
+      }
+      if(k){
+        const lat = ph * X, fp = X * rpp;
+        let v = .5;
+        for(let o = 0; o < 4; o++){
+          const s = OCT[o][0], w = 1 - fp / (s * .8);
+          if(w > 0) v += (vn(lat / s + o * 17, X / s) - .5) * OCT[o][1] * Math.min(1, w) * 2;
+        }
+        v = Math.max(0, Math.min(1, v));
+        if(k === 1){ r = 58 + v * 76; gg = 72 + v * 66; b = 40 + v * 44; }
+        else { r = 84 + v * 72; gg = 88 + v * 62; b = 56 + v * 44; }
+        const fog = 1 - Math.exp(-X / 6500);
+        r += (170 - r) * fog; gg += (180 - gg) * fog; b += (184 - b) * fog;
+      } else {
+        const mt = .05 + .022 * Math.sin(ph * 4 + .5) + .01 * Math.sin(ph * 13 + 2);
+        if(th < mt){
+          const v = vn(ph * 300, th * 300);
+          r = 128 + v * 14; gg = 142 + v * 14; b = 160 + v * 12;
+        } else {
+          const u = Math.min(1, th / .18);
+          r = 182 - 80 * u; gg = 194 - 62 * u; b = 202 - 30 * u;
+          const cl = vn(ph * 40 + T * .02, th * 120);
+          if(cl > .62){ const c = (cl - .62) * 1.6; r += (235 - r) * c; gg += (238 - gg) * c; b += (240 - b) * c; }
+        }
+      }
+      tbuf[j * N + i] = (255 << 24) | ((b & 255) << 16) | ((gg & 255) << 8) | (r & 255);
+    }
+  }
+  tctx.putImageData(timg, 0, 0);
+}
+
+function proj(g, view, x, y, z){
+  return {sx: g.cx + (z / x - view.y) * g.ppr, sy: g.cy - (y / x - view.p) * g.ppr, m: g.ppr / x};
+}
+
+function drawFlag(c, px, py, m, wind, t, poleH){
+  // 旗桿
+  c.strokeStyle = '#3b3b3b'; c.lineWidth = Math.max(1, .07 * m);
+  c.beginPath(); c.moveTo(px, py); c.lineTo(px, py + poleH * m); c.stroke();
+  const spd = wind.spd;
+  const lat = wind.wz, lon = wind.wx;
+  const a = Math.min(1, spd / 7) * 1.38 + .06;               // 與垂直方向夾角
+  const dir = spd > .01 ? Math.sign(lat || 1e-6) : 1;
+  const fore = spd > .01 ? Math.max(.18, Math.sqrt(lat * lat + .1 * lon * lon) / spd) : 1;
+  const ex = Math.sin(a) * dir * fore, ey = Math.cos(a);
+  const el = Math.hypot(ex, ey) || 1;
+  let qx = -ey / el, qy = ex / el; if(qy < 0){ qx = -qx; qy = -qy; }
+  const L = 1.5 * m, Wd = .75 * m, fr = 4 + spd * 1.6;
+  const top = [], bot = [];
+  for(let s = 0; s <= 8; s++){
+    const u = s / 8, wv = Math.sin(u * 6 - t * fr) * .09 * u * m * (.3 + Math.min(1, spd / 4));
+    const bx = px + ex * L * u + qx * wv, by = py + ey * L * u + qy * wv;
+    top.push([bx, by]); bot.push([bx + qx * Wd * (1 - u * .1), by + qy * Wd * (1 - u * .1)]);
+  }
+  c.fillStyle = '#e8622c';
+  c.beginPath(); c.moveTo(top[0][0], top[0][1]);
+  for(const p of top) c.lineTo(p[0], p[1]);
+  for(let s = bot.length - 1; s >= 0; s--) c.lineTo(bot[s][0], bot[s][1]);
+  c.closePath(); c.fill();
+}
+
+function drawScene(view, g){
+  renderTerrain(view, g);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tc, g.cx - g.R, g.cy - g.R, g.R * 2, g.R * 2);
+  const margin = g.half * 1.2;
+  for(const p of props){
+    const ang = p.z / p.x;
+    if(Math.abs(ang - view.y) > margin + 4 / p.x) continue;
+    if(p.type === 'bush'){
+      const gy = groundY(p.x);
+      const q = proj(g, view, p.x, gy, p.z);
+      const w = p.w * q.m, h = p.h * q.m;
+      if(w < .6) continue;
+      const fog = 1 - Math.exp(-p.x / 6500);
+      const r0 = 40 + p.shade * 20, g0 = 52 + p.shade * 22, b0 = 30;
+      ctx.fillStyle = `rgb(${r0 + (170 - r0) * fog | 0},${g0 + (180 - g0) * fog | 0},${b0 + (184 - b0) * fog | 0})`;
+      // 一叢草：幾個重疊的小圓
+      ctx.beginPath();
+      for(let k = 0; k < 4; k++){
+        const ox = (k - 1.5) / 1.5 * w * .32, rr = h * (.42 + ((p.shade * 7 + k * 3.3) % 1) * .25);
+        ctx.moveTo(q.sx + ox + rr, q.sy - rr * .9);
+        ctx.arc(q.sx + ox, q.sy - rr * .9, rr, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    } else if(p.type === 'flag'){
+      const gy = groundY(p.x);
+      const q = proj(g, view, p.x, gy + p.h, p.z);
+      drawFlag(ctx, q.sx, q.sy, q.m, windNow(p.zone), T + p.zone * 3, p.h);
+    } else if(p.type === 'target'){
+      drawTarget(g, view);
+    }
+  }
+  // 效果
+  for(const e of effects){
+    const age = T - e.t0;
+    if(e.x < 5) continue;
+    const q = proj(g, view, e.x, e.y, e.z);
+    if(e.type === 'dust'){
+      if(age > 2.4) continue;
+      const rr = (.3 + age * 1.1) * q.m;
+      ctx.fillStyle = `rgba(150,128,96,${.75 * (1 - age / 2.4)})`;
+      ctx.beginPath(); ctx.ellipse(q.sx, q.sy - rr * .4, Math.max(2, rr), Math.max(2, rr * .8), 0, 0, Math.PI * 2); ctx.fill();
+    } else if(e.type === 'spark'){
+      if(age > .35) continue;
+      const rr = Math.max(4, (.5 + age * 2) * q.m);
+      const gr = ctx.createRadialGradient(q.sx, q.sy, 0, q.sx, q.sy, rr);
+      gr.addColorStop(0, `rgba(255,250,210,${1 - age / .35})`); gr.addColorStop(1, 'rgba(255,190,80,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.sx, q.sy, rr, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // 上一發落點
+  if(prefs.showLast && lastImpact && state !== 'flight'){
+    const q = proj(g, view, lastImpact.x, lastImpact.y, lastImpact.z);
+    ctx.strokeStyle = 'rgba(242,178,58,.9)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(q.sx, q.sy, 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(242,178,58,.95)'; ctx.font = '12px sans-serif';
+    ctx.fillText('上一發', q.sx + 9, q.sy - 6);
+  }
+  // 子彈
+  let outInfo = null;
+  if(state === 'flight' && shot){
+    const ft = (T - shot.t0) * prefs.timeScale;
+    const pts = [];
+    for(let k = 0; k <= 10; k++){
+      const tt = ft - k * .012;
+      if(tt < 0) break;
+      const b = sampleT(shot.act.path, tt);
+      if(b.x < 40) break;
+      const sd = S.fxSpin ? spinDrift(tt, CARTS[S.cart].sg) : 0;
+      pts.push(proj(g, view, b.x, b.y, b.z + sd));
+    }
+    if(pts.length){
+      const h0 = pts[0];
+      const d = Math.hypot(h0.sx - g.cx, h0.sy - g.cy);
+      if(d < g.R - 6){
+        ctx.lineCap = 'round';
+        for(let k = 1; k < pts.length; k++){
+          ctx.strokeStyle = `rgba(230,236,240,${.55 * (1 - k / pts.length)})`;
+          ctx.lineWidth = Math.max(1.5, 3 - k * .2);
+          ctx.beginPath(); ctx.moveTo(pts[k-1].sx, pts[k-1].sy); ctx.lineTo(pts[k].sx, pts[k].sy); ctx.stroke();
+        }
+        ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.arc(h0.sx, h0.sy, 2.4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const b = sampleT(shot.act.path, ft);
+        outInfo = {ang: Math.atan2(h0.sy - g.cy, h0.sx - g.cx), x: b.x};
+      }
+    }
+  }
+  ctx.restore();
+  drawReticle(g);
+  // 鏡框
+  ctx.save();
+  ctx.fillStyle = '#050607';
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2, true); ctx.fill('evenodd');
+  const vg = ctx.createRadialGradient(g.cx, g.cy, g.R * .82, g.cx, g.cy, g.R);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.75)');
+  ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#1d2228'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#2f363e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R + 10, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // 子彈在視野外的提示
+  if(outInfo){
+    const ax = g.cx + Math.cos(outInfo.ang) * (g.R - 22), ay = g.cy + Math.sin(outInfo.ang) * (g.R - 22);
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(outInfo.ang);
+    ctx.fillStyle = '#f2b23a'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#f2b23a'; ctx.font = 'bold 13px "Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
+    const ly = Math.sin(outInfo.ang) < 0 ? ay + 26 : ay - 18;
+    ctx.fillText(`子彈在視野外 · ${Math.round(outInfo.x).toLocaleString()} m`, ax, ly);
+    ctx.textAlign = 'left';
+  }
+  // 測距
+  if(rangeRead && T - rangeRead.t < 5){
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    const txt = rangeRead.d ? `測距  ${Math.round(rangeRead.d).toLocaleString()} m` : '測距  ---';
+    ctx.font = 'bold 14px "Microsoft JhengHei",sans-serif';
+    const tw = ctx.measureText(txt).width;
+    ctx.fillRect(g.cx + 30, g.cy - 40, tw + 14, 24);
+    ctx.fillStyle = '#ff6a4d'; ctx.fillText(txt, g.cx + 37, g.cy - 23);
+  }
+}
+
+function drawTarget(g, view){
+  const D = S.dist, r = S.plateR;
+  const gy = groundY(D - 1);
+  // 支架
+  const pL = proj(g, view, D, -r * .6, -r * .9), pR = proj(g, view, D, -r * .6, r * .9);
+  const gL = proj(g, view, D, gy, -r * 1.1), gR = proj(g, view, D, gy, r * 1.1);
+  const top = proj(g, view, D, r * 1.15, 0);
+  ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(1, .05 * top.m);
+  ctx.beginPath(); ctx.moveTo(pL.sx, pL.sy); ctx.lineTo(gL.sx, gL.sy); ctx.moveTo(pR.sx, pR.sy); ctx.lineTo(gR.sx, gR.sy);
+  const bar = proj(g, view, D, r * 1.15, -r * 1.1), bar2 = proj(g, view, D, r * 1.15, r * 1.1);
+  ctx.moveTo(bar.sx, bar.sy); ctx.lineTo(bar2.sx, bar2.sy);
+  ctx.moveTo(bar.sx, bar.sy); ctx.lineTo(gL.sx, gL.sy); ctx.moveTo(bar2.sx, bar2.sy); ctx.lineTo(gR.sx, gR.sy);
+  ctx.stroke();
+  // 鋼板（命中會擺動）
+  const st = T - plateSwing;
+  const swing = st < 4 ? Math.exp(-st * 1.4) * Math.sin(st * 11) * .9 : 0;
+  const c = proj(g, view, D, 0, 0);
+  const rp = r * c.m, ry = rp * Math.abs(Math.cos(swing));
+  ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(1, .03 * c.m);
+  ctx.beginPath(); ctx.moveTo(c.sx, top.sy); ctx.lineTo(c.sx, c.sy - ry); ctx.stroke();
+  ctx.fillStyle = '#ecebe4';
+  ctx.beginPath(); ctx.ellipse(c.sx, c.sy + (rp - ry) * 0, Math.max(1, rp), Math.max(1, ry), 0, 0, Math.PI * 2); ctx.fill();
+  if(rp > 6){
+    ctx.fillStyle = '#e8622c'; ctx.beginPath(); ctx.ellipse(c.sx, c.sy, rp * .22, ry * .22, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#5a5a58';
+  for(const h of plateHits){
+    ctx.beginPath(); ctx.arc(c.sx + h.z * c.m, c.sy - h.y * c.m * Math.abs(Math.cos(swing)), Math.max(1.2, .035 * c.m), 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawReticle(g){
+  const u = unitRad(), pu = g.ppr * u;       // 每單位像素
+  const isMil = prefs.unit === 'MIL';
+  const minor = isMil ? .5 : 1, major = isMil ? 1 : 2, lab = isMil ? 5 : 10, ext = isMil ? 10 : 30;
+  const {cx, cy, R} = g;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+  ctx.strokeStyle = '#0b0b0b'; ctx.fillStyle = '#0b0b0b';
+  // 粗柱
+  const thick = Math.max(3, R * .012), inner = ext * pu;
+  ctx.lineWidth = thick;
+  ctx.beginPath();
+  if(inner < R){
+    ctx.moveTo(cx - R, cy); ctx.lineTo(cx - inner, cy); ctx.moveTo(cx + inner, cy); ctx.lineTo(cx + R, cy);
+    ctx.moveTo(cx, cy + inner); ctx.lineTo(cx, cy + R); ctx.moveTo(cx, cy - inner); ctx.lineTo(cx, cy - R);
+  }
+  ctx.stroke();
+  // 細線
+  const len = Math.min(inner, R);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(cx - len, cy); ctx.lineTo(cx + len, cy); ctx.moveTo(cx, cy - len); ctx.lineTo(cx, cy + len); ctx.stroke();
+  // 刻度
+  ctx.font = `${Math.max(10, Math.min(13, pu * major * .9))}px sans-serif`;
+  const drawTicks = (step, size) => {
+    if(step * pu < 5) return;
+    ctx.beginPath();
+    for(let v = step; v <= ext + 1e-6; v += step){
+      const d = v * pu; if(d > R) break;
+      ctx.moveTo(cx + d, cy - size); ctx.lineTo(cx + d, cy + size); ctx.moveTo(cx - d, cy - size); ctx.lineTo(cx - d, cy + size);
+      ctx.moveTo(cx - size, cy + d); ctx.lineTo(cx + size, cy + d); ctx.moveTo(cx - size, cy - d); ctx.lineTo(cx + size, cy - d);
+    }
+    ctx.stroke();
+  };
+  drawTicks(minor, 3); drawTicks(major, 6);
+  if(lab * pu > 18){
+    for(let v = lab; v <= ext; v += lab){
+      const d = v * pu; if(d > R - 10) break;
+      ctx.fillText(String(v), cx + 8, cy + d + 4); ctx.fillText(String(v), cx + d - 4, cy - 10);
+    }
+  }
+  // 聖誕樹式的修正點
+  if(major * 2 * pu > 10){
+    for(let row = 2; row <= ext; row += 2){
+      const d = row * major * pu; if(d > R * .9) break;
+      const n = Math.floor(row / 2);
+      for(let k = -n; k <= n; k++){
+        if(k === 0) continue;
+        const dx = k * major * 2 * pu;
+        if(Math.abs(dx) > len) continue;
+        ctx.beginPath(); ctx.arc(cx + dx, cy + d, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // 中心
+  ctx.strokeStyle = '#c2221a'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#111'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(prefs.unit, cx + R * .5, cy + R * .78);
+  ctx.textAlign = 'left';
+  ctx.restore();
+}
+
+// ================================================================
+//  開槍
+// ================================================================
+function windSnapshot(){ return [0, 1, 2].map(windNow); }
+
+function fire(){
+  if(!S || ended || state !== 'ready') return;
+  if(shotsUsed >= S.rounds) return;
+  ensureAudio(); playShot();
+  const cart = CARTS[S.cart];
+  const v = viewDir(false);
+  const elev = S.zero + v.p + dialE * clickRad();
+  const yaw = v.y + dialW * clickRad();
+  const winds = S.fxWind ? windSnapshot() : null;
+  const cor = S.fxCor ? {lat: S.lat, az: S.az} : null;
+  const common = {cart, atm: S.atm, elev, yaw, D: S.dist, targetX: S.dist, maxX: S.dist + 3000, ground: true, dt: .0005};
+  const act = simulate({...common, winds, cor});
+  const base = simulate({...common, winds: null, cor: null});
+  const wOnly = winds ? simulate({...common, winds, cor: null}) : base;
+  const cOnly = cor ? simulate({...common, winds: null, cor}) : base;
+  const sd = t => S.fxSpin ? spinDrift(t, cart.sg) : 0;
+  let hit = false, impact, atT = null, short = false;
+  if(act.at){
+    atT = {t: act.at.t, y: act.at.y, z: act.at.z + sd(act.at.t), v: act.at.v};
+    hit = atT.y * atT.y + atT.z * atT.z <= S.plateR * S.plateR;
+  }
+  if(hit) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
+  else { const e = act.end; impact = {x: e.x, y: e.y, z: e.z + sd(e.t), t: e.t}; if(!act.at) short = true; }
+  const comps = (act.at && base.at) ? {
+    base: {y: base.at.y, z: base.at.z},
+    wind: {y: wOnly.at.y - base.at.y, z: wOnly.at.z - base.at.z},
+    cor: {y: cOnly.at.y - base.at.y, z: cOnly.at.z - base.at.z},
+    spin: {y: 0, z: sd(act.at.t)},
+  } : null;
+  const boreY = S.dist * Math.tan(elev) - cart.sh;
+  shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor,
+    elev, yaw, dialE, dialW, unit: prefs.unit, t0: T, n: shotsUsed + 1,
+    drop: base.at ? boreY - base.at.y : null, boreY};
+  shotsUsed++;
+  state = 'flight';
+  trajHidden = false; trajDrawnDone = null;
+  recoilT = 0; recoilAmt = cart.kick;
+  holding = false;
+  refreshHUD();
+}
+
+function onImpact(){
+  const s = shot;
+  state = 'cycling';
+  setTimeout(() => { if(state === 'cycling') state = 'ready'; refreshHUD(); }, 900);
+  const p = s.impact;
+  if(s.hit){
+    effects.push({type: 'spark', x: p.x - .5, y: p.y, z: p.z, t0: T});
+    plateHits.push({y: p.y, z: p.z});
+    plateSwing = T;
+    const delay = S.dist / 343;
+    setTimeout(playDing, delay * 1000);
+  } else {
+    effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});
+  }
+  lastImpact = {x: p.x, y: p.y, z: p.z};
+  shots.unshift(s);
+  showToast(resultLine(s), s.hit ? 'hit' : 'miss');
+  setTab('result');
+  refreshHUD(); refreshTop();
+  if(levelIdx >= 0){
+    if(s.hit){
+      ended = true;
+      const stars = shotsUsed <= 1 ? 3 : shotsUsed <= 2 ? 2 : 1;
+      const prev = save.progress[levelIdx] || 0;
+      if(stars > prev){ save.progress[levelIdx] = stars; persist(); }
+      setTimeout(() => showLevelEnd(true, stars), 2200);
+    } else if(shotsUsed >= S.rounds){
+      ended = true;
+      setTimeout(() => showLevelEnd(false, 0), 2200);
+    }
+  }
+}
+
+function cm(m){ const a = Math.abs(m); return a >= 1 ? a.toFixed(2) + ' m' : Math.round(a * 100) + ' cm'; }
+function resultLine(s){
+  if(s.hit) return `命中！飛行 ${s.impact.t.toFixed(2)} 秒`;
+  if(s.short) return `打到地上，落在目標前 ${Math.round(S.dist - s.impact.x)} m`;
+  const a = s.atT, parts = [];
+  if(Math.abs(a.y) >= .005) parts.push((a.y > 0 ? '偏高 ' : '偏低 ') + cm(a.y));
+  if(Math.abs(a.z) >= .005) parts.push((a.z > 0 ? '偏右 ' : '偏左 ') + cm(a.z));
+  return '未命中 · ' + parts.join('、');
+}
+
+function laserRange(){
+  const v = viewDir();
+  const r = S.plateR / S.dist;
+  if(Math.hypot(v.y, v.p) <= r * 1.05) return S.dist;
+  const th = v.p;
+  if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0) return x1; }
+  if(th < hill.slope){
+    const x2 = (EYE + hill.slope * hill.h0) / (hill.slope - th);
+    const ridge = hill.top * (.72 + .18 * Math.sin(v.y * 7 + 1) + .1 * Math.sin(v.y * 23 + 2));
+    if(hill.slope * (x2 - hill.h0) <= ridge && x2 < 6000) return x2;
+  }
+  return null;
+}
+
+// ================================================================
+//  聲音（預設很小聲）
+// ================================================================
+let AC = null;
+function ensureAudio(){
+  try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume(); }catch(e){}
+}
+function playShot(){
+  const v = prefs.vol / 100; if(!AC || v <= 0) return;
+  const len = .7, buf = AC.createBuffer(1, Math.floor(AC.sampleRate * len), AC.sampleRate), d = buf.getChannelData(0);
+  for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
+  const gn = AC.createGain(); gn.gain.value = .45 * v;
+  src.connect(lp); lp.connect(gn); gn.connect(AC.destination); src.start();
+}
+function playDing(){
+  const v = prefs.vol / 100; if(!AC || v <= 0) return;
+  const t = AC.currentTime;
+  for(const [f, a] of [[1320, .18], [2870, .07]]){
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.frequency.value = f; gn.gain.setValueAtTime(a * v, t); gn.gain.exponentialRampToValueAtTime(.0001, t + 1.4);
+    o.connect(gn); gn.connect(AC.destination); o.start(t); o.stop(t + 1.5);
+  }
+}
+
+// ================================================================
+//  主迴圈
+// ================================================================
+function frame(now){
+  const dt = Math.min(.05, (now - lastNow) / 1000); lastNow = now; T += dt;
+  recoilT += dt;
+  // 屏息
+  if(holding && state !== 'flight'){ breath = Math.max(0, breath - dt / 7); }
+  else breath = Math.min(1, breath + dt / 4);
+  const target = holding ? (breath > 0 ? .00005 : .0007) : .0003;
+  swayAmp += (target - swayAmp) * Math.min(1, dt * 4);
+  // 方向鍵微調
+  const g = geom();
+  const step = (keys.ShiftLeft || keys.ShiftRight ? .25 : 1) * 60 / g.ppr * dt;
+  if(keys.ArrowLeft) aim.y -= step; if(keys.ArrowRight) aim.y += step;
+  if(keys.ArrowUp) aim.p += step; if(keys.ArrowDown) aim.p -= step;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, W, H);
+  if(S){
+    const view = viewDir();
+    drawScene(view, g);
+    if(state === 'flight' && shot){
+      const ft = (T - shot.t0) * prefs.timeScale;
+      if(ft >= shot.impact.t) onImpact();
+    }
+    updateStatus();
+    drawWindCard();
+    updateTraj();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================================================================
+//  HUD
+// ================================================================
+const $ = s => document.querySelector(s);
+const windCv = $('#windCv'), wctx = windCv.getContext('2d');
+
+function drawWindCard(){
+  const c = wctx, w = windCv.width, h = windCv.height;
+  c.clearRect(0, 0, w, h);
+  const names = ['近', '中', '遠'];
+  for(let i = 0; i < 3; i++){
+    const wn = windNow(i), ox = 14 + i * 80;
+    c.fillStyle = '#8b96a3'; c.font = '12px "Microsoft JhengHei",sans-serif';
+    c.fillText(names[i], ox, 92);
+    drawFlag(c, ox + 18, 12, 20, wn, T + i * 3, 3.5);
+    if(S.showWind){
+      // 俯視箭頭：上方 = 目標方向
+      const cx = ox + 62, cy = 32, L = 13;
+      c.strokeStyle = '#3a4450'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, 15, 0, Math.PI * 2); c.stroke();
+      if(wn.spd > .05){
+        // 風吹往的方向（畫面上方 = 目標）
+        const dx = wn.wz / wn.spd, dy = -wn.wx / wn.spd;
+        const tx = cx - dx * L, ty = cy - dy * L, hx = cx + dx * L, hy = cy + dy * L;
+        c.strokeStyle = '#f2b23a'; c.fillStyle = '#f2b23a'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(tx, ty); c.lineTo(hx, hy); c.stroke();
+        const an = Math.atan2(dy, dx);
+        c.beginPath(); c.moveTo(hx + 2 * Math.cos(an), hy + 2 * Math.sin(an)); c.lineTo(hx - 6 * Math.cos(an - .5), hy - 6 * Math.sin(an - .5)); c.lineTo(hx - 6 * Math.cos(an + .5), hy - 6 * Math.sin(an + .5)); c.closePath(); c.fill();
+      }
+      c.fillStyle = '#dfe5ea'; c.font = 'bold 12px sans-serif';
+      c.fillText(wn.spd.toFixed(1), ox + 50, 66);
+      c.fillStyle = '#8b96a3'; c.font = '10px sans-serif'; c.fillText('m/s', ox + 52, 78);
+    }
+  }
+}
+
+function dialText(clicks, posWord, negWord){
+  if(clicks === 0) return '0';
+  const word = clicks > 0 ? posWord : negWord;
+  return `${word} ${Math.abs(clicks)} 格 · ${(Math.abs(clicks) * clickRad() / unitRad()).toFixed(prefs.unit === 'MIL' ? 1 : 2)}`;
+}
+function refreshHUD(){
+  if(!S) return;
+  $('#dialE').textContent = dialText(dialE, '▲ 上', '▼ 下');
+  $('#dialW').textContent = dialText(dialW, '右', '左');
+  $('#magV').textContent = mag.toFixed(1) + '×';
+  const wt = $('#windTxt');
+  if(S.showWind) wt.innerHTML = `<b>風速</b><br>近 / 中 / 遠<br>上方 = 目標方向<br><span style="color:#f2b23a">箭頭 = 風吹往</span>`;
+  else wt.innerHTML = `<b>看旗判風</b><br>這關不顯示風速，觀察旗子飄的方向和角度`;
+}
+function updateStatus(){
+  const left = S.rounds === Infinity ? '∞' : (S.rounds - shotsUsed);
+  let line, big, sub;
+  if(state === 'flight' && shot){
+    const ft = Math.min((T - shot.t0) * prefs.timeScale, shot.impact.t);
+    line = `第 ${shot.n} 發 · 飛行中`; big = ft.toFixed(2) + ' s';
+    const b = sampleT(shot.act.path, ft);
+    sub = `${Math.round(b.x).toLocaleString()} m · ${Math.round(b.v || 0)} m/s`;
+  } else if(shot){
+    line = `第 ${shot.n} 發 · ${shot.hit ? '命中' : '未命中'}`; big = (shot.atT ? shot.atT.t : shot.impact.t).toFixed(2) + ' s';
+    sub = `剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+  } else {
+    line = `目標 ${S.dist.toLocaleString()} m`; big = '準備';
+    sub = `剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+  }
+  $('#stLine').textContent = line; $('#stBig').textContent = big; $('#stSub').textContent = sub;
+}
+function azName(a){ const n = ['北','東北','東','東南','南','西南','西','西北']; return n[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
+function refreshTop(){
+  if(!S) return;
+  const lat = S.lat >= 0 ? `北緯 ${S.lat}°` : `南緯 ${-S.lat}°`;
+  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${CARTS[S.cart].name} · 目標 ${S.dist.toLocaleString()} m · 鋼板直徑 ${Math.round(S.plateR * 200)} cm<br>` +
+    `${lat} · 射向 ${azName(S.az)}（${S.az}°） · ${S.temp}°C · 海拔 ${S.alt} m` + (S.fxCor ? '' : ' · <span style="color:#e2604f">地球已停止轉動</span>');
+}
+let toastTimer = 0;
+function showToast(txt, cls){
+  const t = $('#toast'); t.textContent = txt; t.className = 'show ' + (cls || '');
+  t.style.color = cls === 'hit' ? 'var(--green)' : cls === 'miss' ? 'var(--red)' : 'var(--text)';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 3500);
+}
+
+// ================================================================
+//  側欄
+// ================================================================
+let curTab = 'mission';
+function setTab(t){
+  curTab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  renderTab();
+}
+function renderTab(){
+  const body = $('#tabBody');
+  if(!S){ body.innerHTML = ''; return; }
+  if(curTab === 'mission') body.innerHTML = missionHTML();
+  else if(curTab === 'result') { body.innerHTML = resultHTML(); drawCharts(); }
+  else if(curTab === 'table') body.innerHTML = tableHTML();
+  else if(curTab === 'settings'){ body.innerHTML = settingsHTML(); bindSettings(); }
+}
+function refreshAll(){ refreshHUD(); refreshTop(); renderTab(); }
+
+function missionHTML(){
+  let h = `<h3>${S.name}</h3>`;
+  if(S.desc) h += `<p>${S.desc}</p>`;
+  h += `<h4>操作</h4><div class="keys">
+    <kbd>點畫面</kbd><span>鎖定滑鼠，移動瞄準（Esc 放開）</span>
+    <kbd>左鍵 / 空白</kbd><span>開槍</span>
+    <kbd>Shift / 右鍵</kbd><span>按住屏息，晃動變很小（最多約 7 秒）</span>
+    <kbd>W / S</kbd><span>高低刻度上 / 下 1 格</span>
+    <kbd>A / D</kbd><span>風偏刻度左 / 右 1 格</span>
+    <kbd>Z</kbd><span>刻度歸零</span>
+    <kbd>滾輪 / Q E</kbd><span>倍率</span>
+    <kbd>R</kbd><span>雷射測距（十字中心）</span>
+    <kbd>V</kbd><span>顯示 / 隱藏彈道動畫</span>
+    <kbd>方向鍵</kbd><span>微調瞄準</span></div>`;
+  h += `<h4>重點</h4><p class="muted">調刻度會讓<b>畫面</b>移動（槍沒有動，是瞄準線動了），調完要把十字重新放回鋼板上再開槍。也可以不調刻度，直接用十字下方的刻度點「抬高瞄準」。</p>`;
+  if(shots.length){
+    h += `<h4>射擊紀錄</h4><div class="log">`;
+    for(const s of shots) h += `<div><span>第 ${s.n} 發</span><span class="${s.hit ? 'hit' : 'miss'}">${s.hit ? '命中' : resultLine(s).replace('未命中 · ', '')}</span></div>`;
+    h += `</div>`;
+  }
+  h += `<div class="btns"><button id="btnMenu">回選單</button><button id="btnRestart">重新開始這一關</button></div>`;
+  setTimeout(() => {
+    const m = $('#btnMenu'), r = $('#btnRestart');
+    if(m) m.onclick = showMenu;
+    if(r) r.onclick = () => levelIdx >= 0 ? startLevel(levelIdx) : startFree();
+  });
+  return h;
+}
+
+function fmtClicks(rad){ const n = Math.round(rad / clickRad()); return n; }
+function resultHTML(){
+  const s = shots[0];
+  if(!s) return `<p class="muted">開第一槍之後，這裡會顯示彈道軌跡和偏差分析。</p>`;
+  let h = `<div class="big ${s.hit ? 'hit' : 'miss'}">${s.hit ? '命中' : '未命中'}</div><div>${resultLine(s)}</div>`;
+  if(s.atT){
+    h += `<div class="muted">飛行 ${s.atT.t.toFixed(2)} s · 到達速度 ${Math.round(s.atT.v)} m/s（${s.atT.v < STD_ATM.a ? '已低於音速' : '仍超音速'}） · 能量 ${Math.round(.5 * CARTS[S.cart].mass * s.atT.v * s.atT.v).toLocaleString()} J</div>`;
+  }
+  h += `<h4>側面看（高度）</h4><canvas id="chSide" width="356" height="150"></canvas>`;
+  h += `<h4>從上往下看（左右，放大顯示）</h4><canvas id="chTop" width="356" height="250"></canvas>`;
+  h += `<div class="muted" style="font-size:12px"><span class="dot" style="background:#6fa8dc"></span>只算重力＋空氣阻力　<span class="dot" style="background:#7cc47a"></span>＋風　<span class="dot" style="background:#f2b23a"></span>實際（＋旋轉＋地球自轉）</div>`;
+  if(s.comps){
+    const c = s.comps, D = S.dist;
+    const row = (name, col, v) => `<div class="comp"><span><span class="dot" style="background:${col}"></span>${name}</span><span>${lr(v.z)}${Math.abs(v.y) >= .005 ? '，' + ud(v.y) : ''}</span></div>`;
+    h += `<h4>為什麼偏？（在 ${D.toLocaleString()} m 處）</h4>`;
+    if(s.drop != null) h += `<div class="comp"><span>重力下墜（相對槍管）</span><span>${cm(s.drop)}（${fmtAng(s.drop / D)}）</span></div>`;
+    h += row('瞄準與刻度（不計風、旋轉、自轉）', '#6fa8dc', c.base);
+    if(s.winds) h += row('風偏', '#7cc47a', c.wind);
+    if(S.fxSpin) h += row('旋轉偏移', '#e2a1e8', c.spin);
+    if(s.cor) h += row('地球自轉（科氏力）', '#f2b23a', c.cor);
+    const a = s.atT;
+    const ce = -a.y / D, cw = -a.z / D;
+    if(!s.hit){
+      const ne = fmtClicks(ce), nw = fmtClicks(cw);
+      h += `<h4>下一發怎麼修正</h4><p>高低 <b>${ne === 0 ? '不用動' : (ne > 0 ? '上調 ' : '下調 ') + Math.abs(ne) + ' 格'}</b>、風偏 <b>${nw === 0 ? '不用動' : (nw > 0 ? '右調 ' : '左調 ') + Math.abs(nw) + ' 格'}</b><br>
+        <span class="muted">（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回鋼板上。）</span></p>`;
+    }
+  } else if(s.short){
+    h += `<p class="muted">子彈還沒飛到目標就落地了，仰角太低。看彈道表確認要上調幾格。</p>`;
+  }
+  h += `<p class="muted" style="font-size:12px">這發的設定：高低 ${dialText(s.dialE, '上', '下')}、風偏 ${dialText(s.dialW, '右', '左')}（${s.unit}）</p>`;
+  return h;
+}
+function lr(z){ return Math.abs(z) < .005 ? '左右 0' : (z > 0 ? '右 ' : '左 ') + cm(z); }
+function ud(y){ return (y > 0 ? '高 ' : '低 ') + cm(y); }
+
+function drawCharts(){
+  const s = shots[0]; if(!s) return;
+  drawTraj($('#chSide'), $('#chTop'), s, Infinity);
+}
+// 畫彈道圖；ft = 目前飛行時間（Infinity = 全部畫完）
+function drawTraj(sideCv, topCv, s, ft){
+  if(!sideCv || !topCv) return;
+  const cart = CARTS[S.cart];
+  const sd = t => S.fxSpin ? spinDrift(t, cart.sg) : 0;
+  const xMax = Math.max(S.dist * 1.04, Math.min(s.impact.x, S.dist * 1.15));
+  const series = [
+    {p: s.base.path, col: '#6fa8dc', spin: false},
+    ...(s.winds && s.winds.some(w => w.spd > .05) ? [{p: s.wOnly.path, col: '#7cc47a', spin: false}] : []),
+    {p: s.act.path, col: '#f2b23a', spin: true},
+  ];
+  const done = ft >= s.impact.t;
+  // 畫一條線到目前時間，回傳線頭位置
+  const line = (g, se, fx, fy) => {
+    g.strokeStyle = se.col; g.lineWidth = se.col === '#f2b23a' ? 2.4 : 1.6; g.beginPath();
+    let first = true, head = null;
+    for(const q of se.p){
+      if(q.x > xMax || q.t > ft) break;
+      const px = fx(q), py = fy(q);
+      if(first){ g.moveTo(px, py); first = false; } else g.lineTo(px, py);
+      head = [px, py];
+    }
+    g.stroke();
+    if(head && !done){ g.fillStyle = se.col; g.beginPath(); g.arc(head[0], head[1], se.col === '#f2b23a' ? 4 : 2.5, 0, Math.PI * 2); g.fill(); }
+  };
+  // 側面
+  let c = sideCv;
+  let g = c.getContext('2d'), w = c.width, h = c.height, pad = 26;
+  let yMin = -S.plateR * 2, yMax = S.plateR * 2;
+  for(const se of series) for(const q of se.p){ if(q.x > xMax) break; yMin = Math.min(yMin, q.y); yMax = Math.max(yMax, q.y); }
+  const yr = yMax - yMin; yMin -= yr * .08; yMax += yr * .08;
+  const X = x => pad + (x / xMax) * (w - pad - 8), Y = y => 8 + (yMax - y) / (yMax - yMin) * (h - 30);
+  g.fillStyle = '#0b0e12'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#2a333d'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(xMax), Y(0)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#8b96a3'; g.font = '11px sans-serif'; g.fillText('瞄準線', X(0) + 4, Y(0) - 4);
+  g.fillStyle = '#ecebe4'; g.fillRect(X(S.dist) - 2, Y(S.plateR), 4, Math.max(2, Y(-S.plateR) - Y(S.plateR)));
+  for(const se of series) line(g, se, q => X(q.x), q => Y(q.y));
+  g.fillStyle = '#8b96a3';
+  g.fillText(`最高 ${cm(yMax / 1.08)}`, w - 90, 18);
+  g.fillText('0', X(0) - 6, h - 6); g.fillText(`${S.dist.toLocaleString()} m`, X(S.dist) - 30, h - 6);
+  // 俯視（往上 = 往目標）
+  c = topCv; g = c.getContext('2d'); w = c.width; h = c.height;
+  let zMax = S.plateR * 1.5;
+  for(const se of series) for(const q of se.p){ if(q.x > xMax) break; zMax = Math.max(zMax, Math.abs(q.z + (se.spin ? sd(q.t) : 0))); }
+  zMax *= 1.15;
+  const ZX = z => w / 2 + z / zMax * (w / 2 - 20), ZY = x => h - 22 - (x / xMax) * (h - 44);
+  g.fillStyle = '#0b0e12'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#2a333d'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(ZX(0), ZY(0)); g.lineTo(ZX(0), ZY(xMax)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#ecebe4'; g.fillRect(ZX(-S.plateR), ZY(S.dist) - 2, Math.max(3, ZX(S.plateR) - ZX(-S.plateR)), 4);
+  g.fillStyle = '#8b96a3'; g.font = '11px sans-serif';
+  g.fillText(`${S.dist.toLocaleString()} m`, ZX(S.plateR) + 6, ZY(S.dist) + 4);
+  g.fillText('你', ZX(0) - 6, h - 6);
+  g.fillText(`左右範圍 ±${cm(zMax)}（放大顯示）`, 6, 14);
+  for(const se of series) line(g, se, q => ZX(q.z + (se.spin ? sd(q.t) : 0)), q => ZY(q.x));
+  if(s.atT && done){ g.fillStyle = '#f2b23a'; g.beginPath(); g.arc(ZX(s.atT.z), ZY(S.dist), 4, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#f2b23a'; g.beginPath(); g.moveTo(w - 18, 14); g.lineTo(w - 24, 26); g.lineTo(w - 12, 26); g.fill();
+  g.fillStyle = '#8b96a3'; g.fillText('目標', w - 30, 40);
+}
+
+// 射擊後的彈道動畫小視窗
+let trajHidden = false, trajDrawnDone = null;
+function updateTraj(){
+  const card = $('#trajCard');
+  const show = !!(prefs.trajAnim && !trajHidden && shot && S);
+  card.classList.toggle('hidden', !show);
+  if(!show) return;
+  const flying = state === 'flight';
+  if(!flying && trajDrawnDone === shot) return;
+  const ft = flying ? Math.min((T - shot.t0) * prefs.timeScale, shot.impact.t) : Infinity;
+  drawTraj($('#trSide'), $('#trTop'), shot, flying ? ft : Infinity);
+  if(flying){
+    const b = sampleT(shot.act.path, ft);
+    $('#trajInfo').textContent = `${Math.round(b.x).toLocaleString()} m · ${ft.toFixed(2)} s`;
+    $('#trajSum').innerHTML = '<span class="muted">飛行中…</span>';
+    trajDrawnDone = null;
+  } else {
+    trajDrawnDone = shot;
+    $('#trajInfo').textContent = `飛行 ${(shot.atT ? shot.atT.t : shot.impact.t).toFixed(2)} s`;
+    let h = `<b class="${shot.hit ? 'hit' : 'miss'}">${resultLine(shot)}</b>`;
+    const c = shot.comps;
+    if(c){
+      const parts = [];
+      if(shot.winds && Math.abs(c.wind.z) >= .01) parts.push('風 ' + lr(c.wind.z));
+      if(S.fxSpin) parts.push('旋轉 ' + lr(c.spin.z));
+      if(shot.cor) parts.push('地球自轉 ' + lr(c.cor.z) + (Math.abs(c.cor.y) >= .02 ? '、' + ud(c.cor.y) : ''));
+      if(parts.length) h += `<br><span class="muted">${parts.join(' · ')}</span>`;
+      if(S.fxSpin && shot.cor && Math.abs(c.cor.z) >= .05 && Math.sign(c.cor.z) === Math.sign(c.spin.z))
+        h += `<br><span style="color:var(--amber)">旋轉＋地球自轉：兩個都往${c.spin.z > 0 ? '右' : '左'}推</span>`;
+    }
+    $('#trajSum').innerHTML = h;
+  }
+}
+
+// 彈道表
+function tableHTML(){
+  const cart = CARTS[S.cart];
+  const maxX = Math.min(3000, Math.max(1000, Math.ceil((S.dist + 200) / 100) * 100));
+  const common = {cart, atm: S.atm, elev: S.zero, yaw: 0, D: S.dist, maxX: maxX + 5, dt: .001};
+  const base = simulate({...common, winds: null, cor: null});
+  const one = {wx: 0, wz: -1};
+  const wind = simulate({...common, winds: [one, one, one], cor: null});
+  const cor = S.fxCor ? simulate({...common, winds: null, cor: {lat: S.lat, az: S.az}}) : null;
+  const ds = [];
+  for(let d = 100; d <= maxX; d += 100) ds.push(d);
+  if(!ds.includes(S.dist)) ds.push(S.dist);
+  ds.sort((a, b) => a - b);
+  const cr = clickRad();
+  const cl = (rad) => { const n = Math.round(rad / cr); return n; };
+  let h = `<h3>彈道表</h3><p class="muted" style="font-size:12px">${cart.name}，100 m 歸零，${S.temp}°C、海拔 ${S.alt} m。<br>
+    單位：格（${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}）。「上」是高低要往上調；「右」是風偏要往右調。<br>
+    風：每 1 m/s 從<b>右邊</b>吹來的全值側風（左邊來的風就往反方向調）。</p>
+    <table class="dope"><tr><th>距離</th><th>下墜</th><th>高低</th><th>風1m/s</th><th>旋轉</th>${cor ? '<th>地球↔</th><th>地球↕</th>' : ''}<th>秒</th></tr>`;
+  for(const d of ds){
+    const b = sampleX(base.path, d); if(!b) continue;
+    const wv = sampleX(wind.path, d);
+    const e = cl(-b.y / d);
+    const wz = cl(-(wv.z - b.z) / d);
+    const sp = S.fxSpin ? cl(-spinDrift(b.t, cart.sg) / d) : 0;
+    let corTd = '';
+    if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgn(cl(-(c.z - b.z) / d), '右', '左')}</td><td>${sgn(cl(-(c.y - b.y) / d), '上', '下')}</td>`; }
+    h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgn(e, '上', '下')}</td><td>${sgn(wz, '右', '左')}</td><td>${sgn(sp, '右', '左')}</td>${corTd}<td title="速度 ${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
+  }
+  h += `</table><p class="muted" style="font-size:12px">在目標距離（橘色那行）：把「高低」＋「旋轉」＋「地球」加起來再加上風，就是要調的總格數。</p>`;
+  return h;
+}
+function sgn(n, pos, neg){ return n === 0 ? '0' : (n > 0 ? pos : neg) + ' ' + Math.abs(n); }
+
+// 設定
+function settingsHTML(){
+  const lock = levelIdx >= 0;
+  const dis = lock ? 'disabled' : '';
+  const F = lock ? S : free;
+  const clockOpts = sel => Object.keys(CLOCK_NAMES).map(k => `<option value="${k}" ${+k === +sel ? 'selected' : ''}>${CLOCK_NAMES[k]}</option>`).join('');
+  const winds = lock ? S.winds.map(w => [w.spd, w.clock]) : free.winds;
+  let h = `<h3>設定</h3>
+    <h4>顯示與操作</h4>
+    <div class="row"><label>刻度單位</label><select id="sUnit"><option ${prefs.unit === 'MIL' ? 'selected' : ''}>MIL</option><option ${prefs.unit === 'MOA' ? 'selected' : ''}>MOA</option></select></div>
+    <div class="row"><label>子彈時間</label><select id="sTs">${[[1, '正常速度'], [.5, '0.5 倍慢動作'], [.25, '0.25 倍慢動作']].map(o => `<option value="${o[0]}" ${prefs.timeScale == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+    <div class="row"><label>音量</label><input id="sVol" type="range" min="0" max="100" step="5" value="${prefs.vol}"><span id="sVolV">${prefs.vol}%</span></div>
+    <div class="row"><label>滑鼠靈敏度</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.1" value="${prefs.sens}"></div>
+    <div class="row"><label>畫質</label><select id="sQ">${[[.35, '低（較順）'], [.5, '中'], [.75, '高']].map(o => `<option value="${o[0]}" ${prefs.quality == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+    <div class="row"><label>上一發標記</label><input id="sLast" type="checkbox" ${prefs.showLast ? 'checked' : ''}></div>
+    <div class="row"><label>彈道動畫</label><input id="sTraj" type="checkbox" ${prefs.trajAnim ? 'checked' : ''}><span class="muted">每次開槍都顯示（V 鍵臨時開關）</span></div>
+    <h4>射擊環境 ${lock ? '<span class="muted">（關卡模式不能改，到自由練習可以自訂）</span>' : ''}</h4>
+    <div class="row"><label>槍與子彈</label><select id="fCart" ${dis}>${Object.keys(CARTS).map(k => `<option value="${k}" ${F.cart === k ? 'selected' : ''}>${CARTS[k].name}</option>`).join('')}</select></div>
+    <div class="row"><label>距離 (m)</label><input id="fDist" type="number" min="100" max="3000" step="10" value="${F.dist}" ${dis}></div>
+    <div class="row"><label>鋼板直徑</label><select id="fPlate" ${dis}>${[.15, .25, .3, .4, .5, .6, .8].map(r => `<option value="${r}" ${Math.abs(F.plateR - r) < 1e-6 ? 'selected' : ''}>${r * 200} cm</option>`).join('')}</select></div>
+    ${['近段', '中段', '遠段'].map((n, i) => `<div class="row"><label>${n}風</label><input id="fWs${i}" type="number" min="0" max="20" step="0.5" value="${winds[i][0]}" ${dis}> m/s 從 <select id="fWd${i}" ${dis}>${clockOpts(winds[i][1])}</select></div>`).join('')}
+    <div class="row"><label>陣風變化</label><input id="fGust" type="checkbox" ${F.gust ? 'checked' : ''} ${dis}> <label style="min-width:0">顯示風速</label><input id="fShowW" type="checkbox" ${F.showWind ? 'checked' : ''} ${dis}></div>
+    <div class="row"><label>緯度</label><input id="fLat" type="number" min="-89" max="89" step="1" value="${F.lat}" ${dis}><span class="muted">正 = 北半球</span></div>
+    <div class="row"><label>射擊方向</label><input id="fAz" type="number" min="0" max="359" step="5" value="${F.az}" ${dis}><span class="muted">0 北、90 東、180 南、270 西</span></div>
+    <div class="row"><label>氣溫 °C</label><input id="fTemp" type="number" min="-30" max="50" step="1" value="${F.temp}" ${dis}><label style="min-width:0">海拔 m</label><input id="fAlt" type="number" min="0" max="4500" step="50" value="${F.alt}" ${dis}></div>
+    <h4>物理效果</h4>
+    <div class="row"><input id="fxW" type="checkbox" ${F.fxWind ? 'checked' : ''} ${dis}><span>風</span><input id="fxS" type="checkbox" ${F.fxSpin ? 'checked' : ''} ${dis}><span>旋轉偏移</span></div>
+    <div class="row"><button id="fEarth" class="earth ${F.fxCor ? '' : 'off'}" ${dis}>${F.fxCor ? '🌍 地球正常自轉中 —— 點我讓它停止轉動' : '🛑 地球已停止轉動 —— 點我恢復自轉'}</button></div>
+    ${lock ? '' : '<div class="btns"><button class="primary" id="fApply">套用並重新開始</button><button id="fReset">恢復預設</button></div>'}`;
+  return h;
+}
+function bindSettings(){
+  const on = (id, ev, fn) => { const el = $('#' + id); if(el) el.addEventListener(ev, fn); };
+  on('sUnit', 'change', e => {
+    const old = clickRad(); prefs.unit = e.target.value; const nw = clickRad();
+    dialE = Math.round(dialE * old / nw); dialW = Math.round(dialW * old / nw);
+    persist(); refreshHUD();
+  });
+  on('sTs', 'change', e => { prefs.timeScale = +e.target.value; persist(); });
+  on('sVol', 'input', e => { prefs.vol = +e.target.value; $('#sVolV').textContent = prefs.vol + '%'; persist(); });
+  on('sSens', 'input', e => { prefs.sens = +e.target.value; persist(); });
+  on('sQ', 'change', e => { prefs.quality = +e.target.value; persist(); });
+  on('sLast', 'change', e => { prefs.showLast = e.target.checked; persist(); });
+  on('sTraj', 'change', e => { prefs.trajAnim = e.target.checked; trajHidden = false; persist(); });
+  if(levelIdx >= 0) return;
+  const read = () => {
+    free.cart = $('#fCart').value;
+    free.dist = Math.max(100, Math.min(3000, +$('#fDist').value || 1000));
+    free.plateR = +$('#fPlate').value;
+    free.winds = [0, 1, 2].map(i => [Math.max(0, Math.min(20, +$('#fWs' + i).value || 0)), +$('#fWd' + i).value]);
+    free.gust = $('#fGust').checked; free.showWind = $('#fShowW').checked;
+    free.lat = Math.max(-89, Math.min(89, +$('#fLat').value || 0));
+    free.az = ((+$('#fAz').value || 0) % 360 + 360) % 360;
+    free.temp = +$('#fTemp').value || 0; free.alt = Math.max(0, +$('#fAlt').value || 0);
+    free.fxWind = $('#fxW').checked; free.fxSpin = $('#fxS').checked;
+  };
+  on('fEarth', 'click', () => { read(); free.fxCor = !free.fxCor; save.free = free; persist(); startFree(); setTab('settings');
+    showToast(free.fxCor ? '地球恢復自轉了' : '地球停止轉動了 —— 科氏力消失'); });
+  on('fApply', 'click', () => { read(); save.free = free; persist(); startFree(); setTab('settings'); showToast('已套用新設定'); });
+  on('fReset', 'click', () => { Object.assign(free, defaultFree); save.free = free; persist(); startFree(); setTab('settings'); });
+}
+
+// ================================================================
+//  選單 / 關卡
+// ================================================================
+const overlay = $('#overlay');
+function showMenu(){
+  if(document.pointerLockElement) document.exitPointerLock();
+  let lv = '';
+  LEVELS.forEach((L, i) => {
+    const st = save.progress[i] || 0;
+    lv += `<button class="lv" data-lv="${i}"><div class="n">第 ${i + 1} 關 · ${L.dist.toLocaleString()} m</div><div class="t">${L.name}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></button>`;
+  });
+  overlay.innerHTML = `<div class="modal">
+    <h1>遠距狙擊彈道模擬器</h1>
+    <div class="muted">重力、空氣阻力、三段風、旋轉偏移、地球自轉：每一項都用真實公式計算。</div>
+    <h4 style="color:var(--amber);margin-top:18px">關卡</h4>
+    <div class="levels">${lv}</div>
+    <div class="btns"><button class="primary" id="mFree">自由練習（自訂距離、風、緯度…）</button>${S ? '<button id="mBack">回到射擊</button>' : ''}</div>
+    <p class="muted" style="font-size:12px;margin-top:16px">提示：每關 5 發子彈，第 1 發命中 ★★★、第 2 發 ★★、之後 ★。<br>聲音預設 20%，可以在「設定」調整。</p>
+  </div>`;
+  overlay.classList.remove('hidden');
+  overlay.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => showBrief(+b.dataset.lv));
+  $('#mFree').onclick = () => { overlay.classList.add('hidden'); startFree(); };
+  const bk = $('#mBack'); if(bk) bk.onclick = () => overlay.classList.add('hidden');
+}
+function showBrief(i){
+  const L = LEVELS[i];
+  const lat = L.lat >= 0 ? `北緯 ${L.lat}°` : `南緯 ${-L.lat}°`;
+  overlay.innerHTML = `<div class="modal">
+    <div class="muted">第 ${i + 1} 關</div><h2>${L.name}</h2>
+    <p>${L.desc}</p>
+    <div class="keys" style="margin-top:12px">
+      <span class="muted">槍彈</span><span>${CARTS[L.cart].name}</span>
+      <span class="muted">距離</span><span>${L.dist.toLocaleString()} m · 鋼板直徑 ${Math.round(L.plateR * 200)} cm</span>
+      <span class="muted">位置</span><span>${lat} · 射向 ${azName(L.az)}（${L.az}°）</span>
+      <span class="muted">天氣</span><span>${L.temp}°C · 海拔 ${L.alt} m${L.showWind ? '' : ' · 不顯示風速'}</span>
+    </div>
+    <div class="btns"><button class="primary" id="bGo">開始</button><button id="bBack">返回</button></div></div>`;
+  overlay.classList.remove('hidden');
+  $('#bGo').onclick = () => { overlay.classList.add('hidden'); startLevel(i); };
+  $('#bBack').onclick = showMenu;
+}
+function showLevelEnd(ok, stars){
+  if(document.pointerLockElement) document.exitPointerLock();
+  const hasNext = levelIdx + 1 < LEVELS.length;
+  overlay.innerHTML = `<div class="modal" style="text-align:center;max-width:460px">
+    <h2>${ok ? '任務完成' : '彈藥用盡'}</h2>
+    ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>用了 ${shotsUsed} 發命中 ${S.dist.toLocaleString()} m 的目標。</p>` : '<p>5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。</p>'}
+    <div class="btns" style="justify-content:center">
+      ${ok && hasNext ? '<button class="primary" id="eNext">下一關</button>' : ''}
+      <button id="eRetry" ${ok ? '' : 'class="primary"'}>重玩</button>
+      <button id="eView">看結果</button>
+      <button id="eMenu">選單</button></div></div>`;
+  overlay.classList.remove('hidden');
+  const n = $('#eNext'); if(n) n.onclick = () => showBrief(levelIdx + 1);
+  $('#eRetry').onclick = () => { overlay.classList.add('hidden'); startLevel(levelIdx); };
+  $('#eView').onclick = () => { overlay.classList.add('hidden'); setTab('result'); };
+  $('#eMenu').onclick = showMenu;
+}
+function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
+function startFree(){ buildScenario(free, -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
+
+// ================================================================
+//  輸入
+// ================================================================
+cv.addEventListener('mousedown', e => {
+  ensureAudio();
+  if(!overlay.classList.contains('hidden')) return;
+  if(e.button === 2){ holding = true; return; }
+  if(document.pointerLockElement !== cv){
+    try{ const p = cv.requestPointerLock(); if(p && p.catch) p.catch(() => {}); }catch(err){}
+    dragging = true; return;
+  }
+  if(e.button === 0) fire();
+});
+let dragging = false;
+window.addEventListener('mouseup', e => { dragging = false; if(e.button === 2) holding = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('mousemove', e => {
+  if(!S) return;
+  const locked = document.pointerLockElement === cv;
+  if(!locked && !dragging) return;
+  const g = geom();
+  const k = (locked ? .35 : -.9) * prefs.sens / g.ppr;
+  aim.y += e.movementX * k; aim.p -= e.movementY * k;
+});
+cv.addEventListener('wheel', e => { e.preventDefault(); mag = Math.max(4, Math.min(32, mag * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); refreshHUD(); }, {passive: false});
+
+function dial(which, n){
+  if(which === 'e') dialE += n; else dialW += n;
+  refreshHUD();
+}
+window.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  keys[e.code] = true;
+  if(!S || !overlay.classList.contains('hidden')) return;
+  switch(e.code){
+    case 'KeyW': dial('e', 1); break;
+    case 'KeyS': dial('e', -1); break;
+    case 'KeyA': dial('w', -1); break;
+    case 'KeyD': dial('w', 1); break;
+    case 'KeyZ': dialE = 0; dialW = 0; refreshHUD(); break;
+    case 'KeyQ': mag = Math.max(4, mag / 1.15); refreshHUD(); break;
+    case 'KeyE': mag = Math.min(32, mag * 1.15); refreshHUD(); break;
+    case 'KeyR': rangeRead = {t: T, d: laserRange()}; break;
+    case 'KeyV': trajHidden = !trajHidden; trajDrawnDone = null; break;
+    case 'KeyT': setTab('table'); $('#panel').classList.remove('hidden'); break;
+    case 'KeyP': $('#panel').classList.toggle('hidden'); setTimeout(resize, 0); break;
+    case 'Space': e.preventDefault(); ensureAudio(); fire(); break;
+    case 'ShiftLeft': case 'ShiftRight': holding = true; break;
+    case 'ArrowUp': case 'ArrowDown': case 'ArrowLeft': case 'ArrowRight': e.preventDefault(); break;
+  }
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') holding = false;
+});
+document.querySelectorAll('#dialCard button').forEach(b => b.onclick = () => {
+  const d = b.dataset.d;
+  if(d === 'z'){ dialE = 0; dialW = 0; refreshHUD(); return; }
+  dial(d[0], +d.slice(1));
+});
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+$('#trajX').onclick = () => { trajHidden = true; };
+
+// ================================================================
+//  啟動
+// ================================================================
+if(window.innerWidth < 1000) $('#panel').classList.add('hidden');
+resize();
+startFree();
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
