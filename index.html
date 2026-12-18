@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>遠距狙擊彈道模擬器</title>
 <style>
   :root{
@@ -150,6 +150,46 @@
   .gun .gd{line-height:1.5;margin:4px 0 6px;flex:1}
   .gun button{margin-top:auto}
   button:disabled{opacity:.6;cursor:default}
+  /* ===== 手機版 ===== */
+  #mCtl,#rotateTip{display:none}
+  body.mobile{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.mobile #app{height:100vh;height:100dvh}
+  body.mobile #scope,body.mobile #mCtl button{touch-action:none}
+  body.mobile #hint{display:none}
+  body.mobile #topinfo{font-size:10px;left:8px;top:4px;line-height:1.35;max-width:calc(50% - 150px)}
+  body.mobile #topinfo b{font-size:12px}
+  body.mobile #hud{position:static;height:0;padding:0}
+  body.mobile #windCard{position:absolute;left:6px;top:74px;transform:scale(.62);transform-origin:top left}
+  body.mobile #dialCard{position:absolute;left:6px;top:142px;grid-template-columns:auto auto;gap:1px 6px;padding:5px 8px;font-size:11px}
+  body.mobile #dialCard button,body.mobile #dialCard span:empty{display:none}
+  body.mobile #dialCard .val{min-width:0;font-size:13px;text-align:left}
+  body.mobile #statusCard{position:absolute;right:8px;top:46px;margin:0;min-width:0;padding:4px 10px;transform:scale(.72);transform-origin:top right}
+  body.mobile #trajCard{right:auto;left:4px;top:4px;transform:scale(.56);transform-origin:top left;z-index:6}
+  body.mobile #tutCard{bottom:6px;width:min(420px,48%);padding:6px 10px}
+  body.mobile #tutCard .now{font-size:12px;margin:3px 0}
+  body.mobile #toast{top:6px;font-size:13px}
+  body.mobile #mCtl{display:block}
+  #mCtl button{position:absolute;background:rgba(20,26,33,.72);border:1px solid #3a4652;color:var(--text);border-radius:10px;font-size:13px;padding:0}
+  #mCtl button.on{background:var(--amber);color:#14100a}
+  #mTop{position:absolute;right:8px;top:6px;display:flex;gap:6px}
+  #mTop button{position:static;padding:6px 10px}
+  #mPad{position:absolute;right:8px;bottom:96px;display:grid;grid-template-columns:repeat(3,44px);grid-auto-rows:40px;gap:5px}
+  #mPad button{position:static;font-size:12px}
+  #mPad button[data-m=e1],#mPad button[data-m=e-1],#mPad button[data-m=w1],#mPad button[data-m=w-1]{font-size:18px}
+  #mFire{right:14px;bottom:10px;width:142px;height:78px;border-radius:40px !important;background:rgba(226,96,79,.85) !important;border-color:#f08b7b !important;font-size:20px !important;font-weight:800}
+  #mBreath{left:12px;bottom:10px;width:88px;height:88px;border-radius:50% !important;font-size:17px !important;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #mBreath small{font-size:10px;color:var(--dim);font-weight:400}
+  #mBreath.on small{color:#14100a}
+  body.mobile #panel{position:fixed;right:0;top:0;bottom:0;width:min(400px,88vw);z-index:8;display:flex;box-shadow:-6px 0 20px #0008}
+  body.mobile #panel.hidden{transform:translateX(105%)}
+  .mClose{flex:none !important;padding:0 14px !important;color:var(--text) !important}
+  body.mobile .modal{padding:14px 16px;width:96%;max-height:94vh}
+  body.mobile .modal h1{font-size:22px}
+  body.mobile .titleGrid{margin-top:10px;gap:10px}
+  body.mobile button.big{padding:8px 10px}
+  #rotateTip{position:fixed;inset:0;z-index:30;background:#07090b;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:18px;text-align:center}
+  #rotateTip div{font-size:52px}
+  @media (orientation:portrait){ body.mobile #rotateTip:not(.off){display:flex} }
   @media (max-width:900px){ .armory{grid-template-columns:1fr 1fr} .titleGrid{grid-template-columns:1fr} }
   .hitRow{display:flex;gap:8px;justify-content:center;margin:8px 0}
   .hd{display:flex;flex-direction:column;align-items:center;width:52px;padding:6px 0;border-radius:8px;font-size:20px;font-weight:800}
@@ -205,6 +245,8 @@
 
 <script>
 "use strict";
+// 觸控裝置自動切換手機版（網址加 ?mobile 也可以強制）
+const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /[?&]mobile/.test(location.search);
 // ================================================================
 //  常數與資料
 // ================================================================
@@ -621,8 +663,8 @@ function resize(){
 window.addEventListener('resize', resize);
 
 function geom(){
-  const R = Math.max(120, Math.min(W * .5 - 20, (H - 130) * .5 - 8));
-  const cx = W / 2, cy = Math.max(R + 8, (H - 124) / 2 + 4);
+  const R = MOBILE ? Math.max(100, Math.min(W * .5 - 20, H * .5 - 4)) : Math.max(120, Math.min(W * .5 - 20, (H - 130) * .5 - 8));
+  const cx = W / 2, cy = MOBILE ? H / 2 : Math.max(R + 8, (H - 124) / 2 + 4);
   const fov = .42 / mag;                 // 視野（弧度，直徑）
   const ppr = 2 * R / fov;               // 每弧度像素
   return {R, cx, cy, ppr, half: fov / 2};
@@ -1202,7 +1244,7 @@ function renderTutCard(){
   card.classList.remove('hidden');
   const steps = S.tut.steps;
   card.innerHTML = `<div class="tt">${S.name}<span>${Math.min(tutStep, steps.length)} / ${steps.length}</span></div>` +
-    (tutStep < steps.length ? `<div class="now">▶ ${steps[tutStep].text()}</div>` : `<div class="now hit">✔ ${S.tut.done || '教學完成！'}</div>`) +
+    (tutStep < steps.length ? `<div class="now">▶ ${mt(steps[tutStep].text())}</div>` : `<div class="now hit">✔ ${S.tut.done || '教學完成！'}</div>`) +
     `<div class="dots">${steps.map((_, i) => `<i class="${i < tutStep ? 'd' : i === tutStep ? 'c' : ''}"></i>`).join('')}</div>`;
 }
 function tutAllDone(){ return TUTORIALS.every((_, i) => (save.tut || {})[i]); }
@@ -1333,7 +1375,7 @@ function frame(now){
     const view = viewDir();
     drawScene(view, g);
     // 滑鼠沒鎖定時提示（例如按了 Esc 之後）
-    if(document.pointerLockElement !== cv && overlay.classList.contains('hidden') && !dragging){
+    if(!MOBILE && document.pointerLockElement !== cv && overlay.classList.contains('hidden') && !dragging){
       const txt = '點一下畫面，用滑鼠瞄準';
       ctx.font = 'bold 15px "Microsoft JhengHei",sans-serif';
       const tw = ctx.measureText(txt).width, x = g.cx - tw / 2 - 14, y = g.cy + g.R * .42;
@@ -1455,9 +1497,9 @@ function missionHTML(){
   let h = `<h3>${S.name}</h3>`;
   if(S.desc) h += `<p>${S.desc}</p>`;
   if(S.tut){
-    h += `<h4>教學步驟</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${st.text()}</li>`).join('')}</ol>`;
+    h += `<h4>教學步驟</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${mt(st.text())}</li>`).join('')}</ol>`;
   }
-  h += `<h4>操作</h4><div class="keys">
+  if(MOBILE) h += MOBILE_HELP; else h += `<h4>操作</h4><div class="keys">
     <kbd>點畫面</kbd><span>鎖定滑鼠，移動瞄準（Esc 放開）</span>
     <kbd>左鍵 / 空白</kbd><span>開槍</span>
     <kbd>Shift / 右鍵</kbd><span>按住屏息，晃動變很小（最多約 7 秒）</span>
@@ -1726,6 +1768,13 @@ function openOverlay(html){
 }
 // 關掉選單回到遊戲時，直接鎖定滑鼠（按按鈕那一下就算使用者操作，瀏覽器允許鎖定）
 function lockPointer(){
+  if(MOBILE){
+    const d = document.documentElement;
+    if(!document.fullscreenElement && d.requestFullscreen){
+      d.requestFullscreen({navigationUI: 'hide'}).then(() => { if(screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {});
+    }
+    return;
+  }
   if(document.pointerLockElement === cv) return;
   try{ const p = cv.requestPointerLock(); if(p && p.catch) p.catch(() => {}); }catch(e){}
 }
@@ -2380,6 +2429,108 @@ $('#trajX').onclick = () => { trajHidden = true; };
 // ================================================================
 if(window.innerWidth < 1000) $('#panel').classList.add('hidden');
 resize();
+// ================================================================
+//  手機版：手指拖動瞄準、螢幕按鈕、側欄抽屜
+// ================================================================
+if(MOBILE){
+  document.body.classList.add('mobile');
+  const ctl = document.createElement('div');
+  ctl.id = 'mCtl';
+  ctl.innerHTML = `
+    <div id="mTop"><button id="mMenuB">☰ 選單</button><button id="mPanelB">📋 表</button></div>
+    <div id="mPad">
+      <button data-m="mag+">倍率＋</button><button data-m="e1">▲</button><button data-m="range">測距</button>
+      <button data-m="w-1">◀</button><button data-m="zero">歸零</button><button data-m="w1">▶</button>
+      <button data-m="mag-">倍率−</button><button data-m="e-1">▼</button><button data-m="traj">軌跡</button>
+    </div>
+    <button id="mFire">開槍</button>
+    <button id="mBreath">屏息<small>按住</small></button>`;
+  $('#main').appendChild(ctl);
+  const rot = document.createElement('div');
+  rot.id = 'rotateTip';
+  rot.innerHTML = '<div>📱↻</div><p>請把手機<b>橫過來</b>玩</p><button>直接玩</button>';
+  document.body.appendChild(rot);
+  rot.querySelector('button').onclick = () => rot.classList.add('off');
+  // 側欄抽屜加一個關閉鈕
+  const x = document.createElement('button'); x.textContent = '✕'; x.className = 'mClose';
+  x.onclick = () => $('#panel').classList.add('hidden');
+  $('#tabs').appendChild(x);
+  $('#panel').classList.add('hidden');
+
+  const act = {
+    'mag+': () => { mag = clampMag(mag * 1.15); refreshHUD(); },
+    'mag-': () => { mag = clampMag(mag / 1.15); refreshHUD(); },
+    'e1': () => dial('e', 1), 'e-1': () => dial('e', -1), 'w1': () => dial('w', 1), 'w-1': () => dial('w', -1),
+    'zero': () => zeroDial(),
+    'range': () => { rangeRead = {t: T, d: laserRange()}; },
+    'traj': () => { trajHidden = !trajHidden; trajDrawnDone = null; },
+  };
+  const repeatable = new Set(['mag+', 'mag-', 'e1', 'e-1', 'w1', 'w-1']);
+  // 按住會連續調整
+  ctl.querySelectorAll('#mPad button').forEach(b => {
+    const k = b.dataset.m; let t1 = 0, t2 = 0;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); b.classList.remove('on'); };
+    b.addEventListener('touchstart', e => {
+      e.preventDefault(); if(!S || !overlay.classList.contains('hidden')) return;
+      ensureAudio(); b.classList.add('on'); act[k]();
+      if(repeatable.has(k)) t1 = setTimeout(() => { t2 = setInterval(act[k], 90); }, 400);
+    }, {passive: false});
+    b.addEventListener('touchend', stop); b.addEventListener('touchcancel', stop);
+    b.addEventListener('click', () => { if(S) act[k](); });       // 滑鼠測試用
+  });
+  const fireB = $('#mFire'), brB = $('#mBreath');
+  fireB.addEventListener('touchstart', e => { e.preventDefault(); if(!S || !overlay.classList.contains('hidden')) return; ensureAudio(); fire(); fireB.classList.add('on'); }, {passive: false});
+  fireB.addEventListener('touchend', () => fireB.classList.remove('on'));
+  fireB.addEventListener('click', () => { if(S) fire(); });
+  brB.addEventListener('touchstart', e => { e.preventDefault(); holding = true; brB.classList.add('on'); }, {passive: false});
+  const brOff = () => { holding = false; brB.classList.remove('on'); };
+  brB.addEventListener('touchend', brOff); brB.addEventListener('touchcancel', brOff);
+  $('#mMenuB').onclick = () => showMenu();
+  $('#mPanelB').onclick = () => { const p = $('#panel'); p.classList.toggle('hidden'); if(!p.classList.contains('hidden') && curTab === 'mission') setTab('table'); };
+
+  // 手指拖動畫面瞄準（像拖地圖：目標跟著手指走）
+  let tid = null, tx = 0, ty = 0;
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault(); ensureAudio();
+    if(tid === null){ const t = e.changedTouches[0]; tid = t.identifier; tx = t.clientX; ty = t.clientY; }
+  }, {passive: false});
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault(); if(!S) return;
+    for(const t of e.changedTouches){
+      if(t.identifier !== tid) continue;
+      const dx = t.clientX - tx, dy = t.clientY - ty; tx = t.clientX; ty = t.clientY;
+      const k = -.75 * prefs.sens / geom().ppr;
+      aim.y += dx * k; aim.p -= dy * k;
+      aimMoved += Math.abs(dx * k) + Math.abs(dy * k);
+    }
+  }, {passive: false});
+  const tEnd = e => { for(const t of e.changedTouches) if(t.identifier === tid) tid = null; };
+  cv.addEventListener('touchend', tEnd); cv.addEventListener('touchcancel', tEnd);
+}
+// 教學文字裡的按鍵，換成手機上的按鈕名稱
+const M_KEY = {W: '▲', S: '▼', A: '◀', D: '▶', Z: '「歸零」', R: '「測距」', T: '「📋 表」'};
+function mt(s){
+  if(!MOBILE) return s;
+  return s.replace('移動滑鼠看看四周（先點一下畫面鎖定滑鼠，按 Esc 可以放開）', '用手指在畫面上拖動，看看四周')
+    .replace('用滑鼠滾輪（或 E 鍵）', '按「倍率＋」')
+    .replace('按住 Shift（或滑鼠右鍵）屏息', '按住左下角「屏息」')
+    .replace('屏息時按左鍵或空白鍵開槍', '屏息時按右下角「開槍」')
+    .replace('（按 P 可以開關側欄）', '（右上角「📋 表」可以開關）')
+    .replace('W/S、A/D', '▲▼、◀▶')
+    .replace('打開右邊的「設定」分頁', '按右上角「📋 表」，打開「設定」分頁')
+    .replace('（T）', '（右上角「📋 表」）')
+    .replace(/([按用]) ?([WSADZRT])(?![A-Za-z])/g, (m, v, k) => `${v} ${M_KEY[k]}`);
+}
+const MOBILE_HELP = `<h4>操作（手機）</h4><div class="keys">
+  <kbd>拖動畫面</kbd><span>瞄準（目標跟著手指走）</span>
+  <kbd>開槍</kbd><span>右下角</span>
+  <kbd>屏息</kbd><span>左下角，按住</span>
+  <kbd>▲▼</kbd><span>高低轉輪（按住連續調）</span>
+  <kbd>◀▶</kbd><span>風偏轉輪</span>
+  <kbd>倍率＋−</kbd><span>放大縮小</span>
+  <kbd>測距</kbd><span>雷射測距</span>
+  <kbd>📋 表</kbd><span>彈道表、結果、設定</span></div>`;
+
 showMenu();
 lbFirstRun();
 requestAnimationFrame(frame);
