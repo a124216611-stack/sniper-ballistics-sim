@@ -1133,6 +1133,7 @@ function fire(){
   if(!S || ended || state !== 'ready') return;
   if(shotsUsed >= S.rounds) return;
   ensureAudio(); playShot();
+  if(!S.tut){ save.guns = save.guns || {}; save.guns[S.gun.id] = (save.guns[S.gun.id] || 0) + 1; persist(); }   // 統計最常用的槍（教學不算）
   // 每一發都有一點點不同：槍本身的散布（MOA）＋ 子彈初速誤差（m/s）
   const dv = randn() * S.gun.vsd;
   const cart = Object.assign({}, S.gun, {v0: S.gun.v0 + dv});
@@ -1962,8 +1963,14 @@ async function lbCommit(writes){
     {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({writes})});
   if(!r.ok){ const j = await r.json().catch(() => ({})); const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = (j.error && j.error.status) || ''; throw e; }
 }
-// 寫一筆成績。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
-async function lbWrite(name, {create = false, hide = false} = {}){
+// 最常用的槍：開過最多發的那一把（同分時維持原本那把）。還沒開過槍 = ''
+function favGun(){
+  const n = save.guns || {}, cur = (lb.sent || {}).gun;
+  return RIFLES.map(r => r.id).filter(id => n[id] > 0).sort((a, b) => n[b] - n[a] || (b === cur) - (a === cur))[0] || '';
+}
+let lbNoGun = false;   // 資料庫規則還不收 gun 欄位時，這次連線就不再送
+// 寫一筆成績，回傳有沒有存到 gun。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
+async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {}){
   const next = newSecret();
   lb.pending = next; lbPersist();             // 萬一送出後斷線，下次還能用這組證明
   const fields = {
@@ -1972,16 +1979,18 @@ async function lbWrite(name, {create = false, hide = false} = {}){
     tut: {integerValue: String(hide ? 0 : tutDone())},
     h: {stringValue: await sha64(next)},
   };
-  const tries = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean);
-  let err;
-  for(const s of tries){
+  const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun();
+  const tries = [...(gun ? keys.map(s => [s, {gun: {stringValue: gun}}]) : []), ...(gunOnly ? [] : keys.map(s => [s, {}]))];
+  let err = new Error('no secret');
+  for(const [s, extra] of tries){
     try{
-      await lbCommit([{update: {name: docPath('board/' + nameKey(name)), fields: {...fields, s: {stringValue: s}}},
+      await lbCommit([{update: {name: docPath('board/' + nameKey(name)), fields: {...fields, ...extra, s: {stringValue: s}}},
         updateTransforms: [{fieldPath: 'updated', setToServerValue: 'REQUEST_TIME'}],
         currentDocument: create ? {exists: false} : {exists: true}}]);
       lb.secret = next; lb.pending = ''; lb.prevPending = ''; lbPersist();
-      return;
-    }catch(e){ err = e; if(create || e.status !== 'PERMISSION_DENIED') break; }
+      if(gun && !extra.gun) lbNoGun = true;
+      return extra.gun ? gun : '';
+    }catch(e){ err = e; if(e.status !== 'PERMISSION_DENIED') break; }
   }
   lb.prevPending = lb.pending; lb.pending = ''; lbPersist();
   throw err;
@@ -1989,10 +1998,11 @@ async function lbWrite(name, {create = false, hide = false} = {}){
 // 設定或更改 ID
 async function lbSetName(name){
   const same = lb.name && nameKey(lb.name) === nameKey(name) && lb.secret;
-  if(same){ await lbWrite(name); lb.name = name; }
+  let gun;
+  if(same){ gun = await lbWrite(name); lb.name = name; }
   else{
     const oldName = lb.name, oldSecret = lb.secret;
-    try{ await lbWrite(name, {create: true}); }
+    try{ gun = await lbWrite(name, {create: true}); }
     catch(e){
       if(e.status === 'FAILED_PRECONDITION' || e.status === 'ALREADY_EXISTS' || e.status === 'NOT_FOUND') throw Object.assign(new Error(TR('這個 ID 已經有人用了，換一個吧', 'That ID is taken. Try another one')), {taken: true});
       throw e;
@@ -2006,18 +2016,19 @@ async function lbSetName(name){
     }
     lb.name = name;
   }
-  lb.skip = false; lb.sent = {stars: starsTotal(), tut: tutDone()}; lbPersist();
+  lb.skip = false; lb.sent = {stars: starsTotal(), tut: tutDone(), gun}; lbPersist();
 }
-// 星星或教學有變就上傳（等 6 秒合併，避免連續送）
+// 星星、教學或最常用的槍有變就上傳（等 6 秒合併，避免連續送）
 let lbTimer = 0;
 function lbSync(){
   if(!lbOn() || !lb.name || !lb.secret) return;
   const now = {stars: starsTotal(), tut: tutDone()};
-  if(lb.sent && lb.sent.stars === now.stars && lb.sent.tut === now.tut) return;
+  const same = lb.sent && lb.sent.stars === now.stars && lb.sent.tut === now.tut;
+  if(same && (lbNoGun || !favGun() || lb.sent.gun === favGun())) return;
   clearTimeout(lbTimer);
   lbTimer = setTimeout(async () => {
-    try{ await lbWrite(lb.name); lb.sent = now; lbPersist(); }
-    catch(e){ console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
+    try{ now.gun = await lbWrite(lb.name, {gunOnly: same}); lb.sent = now; lbPersist(); }
+    catch(e){ if(same && e.status === 'PERMISSION_DENIED'){ lbNoGun = true; return; } console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
   }, 6000);
 }
 function fsVal(v){ return v.integerValue != null ? +v.integerValue : v.stringValue != null ? v.stringValue : v.timestampValue || null; }
@@ -2073,7 +2084,7 @@ function showIdPrompt(backFn){
 // 排行榜畫面
 async function showLeaderboard(backFn){
   const back = backFn || showMenu;
-  openOverlay(`<div class="modal" style="max-width:560px">
+  openOverlay(`<div class="modal" style="max-width:680px">
     <h2>${TR(`排行榜</h2>`, `Leaderboard</h2>`)}
     <div id="lbBody"><p class="muted">${lbOn() ? TR('讀取中…', 'Loading…') : TR('排行榜還沒設定好（缺少 Firebase 設定）。', 'The leaderboard is not set up (missing Firebase settings). ')}</p></div>
     <div class="btns"><button id="lbBack">${TR(`返回`, `Back`)}</button><button id="lbName">${lb.name ? TR(`更改 ID（${escH(lb.name)}）`, `Change ID (${escH(lb.name)})`) : TR('設定 ID', 'Set ID')}</button>
@@ -2086,12 +2097,12 @@ async function showLeaderboard(backFn){
     const rows = await lbTop(50);
     const body = $('#lbBody'); if(!body) return;
     const me = starsTotal();
-    let h = `<table class="lbT"><tr><th>${TR(`名次`, `Rank`)}</th><th>ID</th><th>${TR(`★ 星星`, `★ Stars`)}</th><th>${TR(`教學</th>`, `Tutorials</th>`)}</tr>`;
+    let h = `<table class="lbT"><tr><th>${TR(`名次`, `Rank`)}</th><th>ID</th><th>${TR(`★ 星星`, `★ Stars`)}</th><th>${TR(`教學</th>`, `Tutorials</th>`)}<th>${TR(`最常用的槍`, `Favorite rifle`)}</th></tr>`;
     let rank = 0, prev = null;
     rows.forEach((r, i) => {
       if(r.stars !== prev){ rank = i + 1; prev = r.stars; }
       const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
-      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td></tr>`;
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
     });
     h += '</table>';
     if(!rows.length) h = '<p class="muted">' + TR('還沒有人上榜，成為第一個吧！', 'Nobody is on the board yet. Be the first!') + '</p>';
