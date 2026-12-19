@@ -115,6 +115,11 @@
   .tutList{padding-left:20px;margin:4px 0} .tutList li{margin:3px 0} .tutList li.cur{color:var(--amber);font-weight:700}
   .lv.tut{border-color:#3a6}
   .lv .sg{font-size:11px;color:var(--dim);margin:2px 0}
+  .accBox{display:flex;gap:14px;align-items:center;text-align:left;margin:10px 0} .accBox canvas{width:150px;height:150px;flex:none;border-radius:8px} .accBox>div{flex:1;min-width:0}
+  .accT{width:100%;border-collapse:collapse;font-size:14px} .accT th{color:var(--dim);font-weight:400;font-size:12px;text-align:left;padding:3px 6px 5px 0} .accT td{padding:6px 6px 6px 0;border-top:1px solid var(--line);line-height:1.35;vertical-align:top} .accT small{color:var(--dim)} .accT td:last-child b{color:var(--amber)}
+  .accNew{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#f2b23a;color:#171204;font-size:11px;font-weight:700;white-space:nowrap} .accNote{font-size:12px;margin:6px 0 0} .accT b{white-space:nowrap} #tabBody .accBox{display:block} #tabBody .accBox canvas{width:130px;height:130px;display:block;margin:0 auto 8px}
+  body.mobile .endM h2{margin:0;font-size:19px} body.mobile .endM .stars{font-size:26px;line-height:1.1} body.mobile .endM p{margin:3px 0} body.mobile .endM .accBox{margin:4px 0}
+  body.mobile .hasAcc .hitRow, body.mobile .hasAcc .hitRow + p{display:none}      /* 手機：彈著圖已經標出每一發，省下位置 */
   .lvTabs{display:flex;gap:8px;margin:0 0 10px} .lvTabs button{flex:1;padding:9px 8px;font-weight:700} .lvTabs small{font-weight:400;white-space:nowrap}
   .spWho{display:flex;gap:16px;align-items:center} .spWho canvas{width:200px;flex:none} body.mobile .spWho canvas{width:160px}
   .lvScroll{max-height:62vh;overflow:auto;padding-right:6px;margin-top:8px}
@@ -1741,6 +1746,7 @@ function onImpact(){
     ended = true;
     const hits = levelHits();
     const stars = starsFor(hits);
+    recordAcc();
     if(stars > 0){
       const prev = save.progress[levelIdx] || 0;
       const before = starsTotal();
@@ -1910,6 +1916,37 @@ function zeroDial(){
 }
 
 // 星星：5 發裡命中 1～2 發 ★、3 發 ★★、4～5 發 ★★★
+// 五發精度：平均離靶心多遠、五發散布（最遠的兩發相距多少）。單位 MOA，不同距離才能互相比較
+// 最佳紀錄只存在這台裝置（save.acc），不會上傳排行榜
+function recordAcc(){
+  const p = shots.map(x => x.atT);
+  if(p.length < S.rounds || p.some(x => !x)) return S.acc = {bad: true, best: (save.acc || {})[levelIdx]};
+  const k = S.dist * MOA, two = v => Math.round(v * 100) / 100;
+  let g = 0; for(const a of p) for(const b of p) g = Math.max(g, Math.hypot(a.y - b.y, a.z - b.z));
+  const m = two(p.reduce((n, a) => n + Math.hypot(a.y, a.z), 0) / p.length / k), old = (save.acc || {})[levelIdx];
+  g = two(g / k);
+  const best = {m: old ? Math.min(old.m, m) : m, g: old ? Math.min(old.g, g) : g};
+  save.acc = save.acc || {}; save.acc[levelIdx] = best; persist();
+  return S.acc = {m, g, best, newM: !!old && m < old.m, newG: !!old && g < old.g, first: !old};
+}
+function accHTML(){
+  const a = S.acc; if(!a) return '';
+  const D = S.dist, f = v => `<b>${v.toFixed(2)} MOA</b><br><small>${cm(v * D * MOA)}</small>`, tag = on => on ? `<span class="accNew">${TR('新紀錄', 'New best')}</span>` : '';
+  if(a.bad) return `<p class="muted accNote">${TR('有子彈沒飛到靶就落地，這次不算精度。', 'A round hit the ground before the target, so accuracy was not recorded.')}${a.best ? TR(`最佳：平均偏離 ${a.best.m.toFixed(2)} MOA、散布 ${a.best.g.toFixed(2)} MOA。`, ` Best: average ${a.best.m.toFixed(2)} MOA, group ${a.best.g.toFixed(2)} MOA.`) : ''}</p>`;
+  return `<div class="accBox"><canvas data-acc width="300" height="300"></canvas><div><table class="accT"><tr><th>${TR('五發精度', '5-shot accuracy')}</th><th>${TR('這次', 'This time')}</th><th>${TR('最佳', 'Best')}</th></tr>
+    <tr><td>${TR('平均離靶心', 'Average from center')}${tag(a.newM)}</td><td>${f(a.m)}</td><td>${f(a.best.m)}</td></tr><tr><td>${TR('五發散布', 'Group size')}${tag(a.newG)}</td><td>${f(a.g)}</td><td>${f(a.best.g)}</td></tr></table>
+    <div class="muted accNote">${TR('數字越小越準。最佳紀錄只有你自己看得到。', 'Smaller is better. Only you can see your best.')}</div></div></div>`;
+}
+// 彈著圖：把五發畫在靶上，離太遠時自動縮小
+function drawAcc(el){
+  const c = el.querySelector('[data-acc]'); if(!c) return;
+  const g = c.getContext('2d'), w = c.width, p = shots.slice().reverse().map(x => x.atT), R = Math.max(S.plateR * 1.25, ...p.map(a => Math.max(Math.abs(a.y), Math.abs(a.z)) * 1.12)), k = w / 2 / R, X = z => w / 2 + z * k, Y = y => w / 2 - y * k;
+  const ring = (q, col) => { g.fillStyle = col; g.beginPath(); g.arc(w / 2, w / 2, q, 0, 6.3); g.fill(); };
+  g.fillStyle = '#12171c'; g.fillRect(0, 0, w, w); g.strokeStyle = '#2a333d'; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, w); g.moveTo(0, w / 2); g.lineTo(w, w / 2); g.stroke();
+  ring(Math.max(3, S.plateR * k), '#d9d7cd'); ring(Math.max(1.5, S.plateR * k * .22), '#e8622c');
+  p.forEach((a, i) => { g.fillStyle = Math.hypot(a.y, a.z) <= S.plateR ? '#1f7a34' : '#d0402e'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(a.z), Y(a.y), 11, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText(i + 1, X(a.z), Y(a.y) + 5); });
+}
+const accBest = i => { const a = (save.acc || {})[i]; return a ? TR(`平均偏離 ${a.m.toFixed(2)} · 散布 ${a.g.toFixed(2)} MOA`, `Avg ${a.m.toFixed(2)} · Group ${a.g.toFixed(2)} MOA`) : ''; };
 function levelHits(){ return shots.filter(x => x.hit).length; }
 function shotDots(){ return shots.slice().reverse().map(x => `<span class="hd ${x.hit ? 'h' : 'm'}" title="${resultLine(x)}">${x.hit ? '✔' : '✘'}<small>${TR(`第 ${x.n} 發`, `Shot ${x.n}`)}</small></span>`).join(''); }
 function starsFor(h){ return h >= 4 ? 3 : h >= 3 ? 2 : h >= 1 ? 1 : 0; }
@@ -2144,7 +2181,7 @@ function renderTab(){
   const body = $('#tabBody');
   if(!S){ body.innerHTML = ''; return; }
   if(curTab === 'mission') body.innerHTML = missionHTML();
-  else if(curTab === 'result') { body.innerHTML = (ended && (levelIdx >= 0 || S.sp) ? `<div class="btns endRow">${endBtns()}</div>` : '') + resultHTML(); bindEnd(body); drawCharts(); }
+  else if(curTab === 'result') { body.innerHTML = (ended && (levelIdx >= 0 || S.sp) ? `<div class="btns endRow">${endBtns()}</div>` : '') + (ended ? accHTML() : '') + resultHTML(); bindEnd(body); drawAcc(body); drawCharts(); }
   else if(curTab === 'table') body.innerHTML = tableHTML();
   else if(curTab === 'settings'){ body.innerHTML = settingsHTML(); bindSettings(); }
 }
@@ -2800,7 +2837,7 @@ function showLevels(){
     lv += `<h4 class="chap">${ch}<span>★ ${got} / ${ids.length * 3}</span></h4><div class="levels">`;
     for(const i of ids){
       const L = LEVELS[i], st = save.progress[i] || 0;
-      lv += `<button class="lv" data-lv="${i}"><div class="n">${TR(`第 ${i + 1} 關 · `, `Level ${i + 1} · `)}${L.dist.toLocaleString()} m</div><div class="t">${L.name}</div><div class="sg">${TR(`建議：`, `Suggested: `)}${L.suggest}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></button>`;
+      lv += `<button class="lv" data-lv="${i}"><div class="n">${TR(`第 ${i + 1} 關 · `, `Level ${i + 1} · `)}${L.dist.toLocaleString()} m</div><div class="t">${L.name}</div><div class="sg">${TR(`建議：`, `Suggested: `)}${L.suggest}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div>${accBest(i) ? `<div class="sg">${accBest(i)}</div>` : ''}</button>`;
     }
     lv += '</div>';
   });
@@ -3281,6 +3318,7 @@ function showBrief(i){
       <span class="muted">${TR(`建議口徑`, `Suggested caliber`)}</span><span>${L.suggest}</span>
       <span class="muted">${TR(`你的槍`, `Your rifle`)}</span><span>${TR(`${r.name}（${r.cal}）`, `${r.name} (${r.cal})`)}</span>
       <span class="muted"></span><span>${turretNote(L)}</span>
+      ${accBest(i) ? `<span class="muted">${TR('最佳精度', 'Best accuracy')}</span><span>${accBest(i)}</span>` : ''}
       <span class="muted">${TR(`距離</span>`, `Distance</span>`)}<span>${L.dist.toLocaleString()} m · ${TR(`鋼板直徑`, `Plate size`)} ${Math.round(L.plateR * 200)} cm</span>
       <span class="muted">${TR(`位置`, `Location`)}</span><span>${lat} · ${TR(`射向 ${azName(L.az)}（${L.az}°）`, `Facing ${azName(L.az)} (${L.az}°)`)}</span>
       <span class="muted">${TR(`天氣`, `Weather`)}</span><span>${L.temp}°C · ${TR(`海拔 `, `Alt `)}${L.alt} m${L.showWind ? '' : TR(' · 不顯示風速', ' · no wind numbers')}</span>
@@ -3294,11 +3332,12 @@ let newUnlocks = [];
 function showLevelEnd(ok, stars, hits){
   if(document.pointerLockElement) document.exitPointerLock();
   const hasNext = levelIdx + 1 < LEVELS.length;
-  overlay.innerHTML = `<div class="modal" style="text-align:center;max-width:460px">
+  overlay.innerHTML = `<div class="modal endM${S.acc && !S.acc.bad ? ' hasAcc' : ''}" style="text-align:center;max-width:560px">
     <h2>${ok ? TR('任務完成', 'Mission complete') : TR('任務失敗', 'Mission failed')}</h2>
     ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>${TR(`5 發命中 <b>${hits}</b> 發（${S.dist.toLocaleString()} m）。`, `<b>${hits}</b> of 5 shots hit (${S.dist.toLocaleString()} m). `)}</p><div class="hitRow">${shotDots()}</div><p class="muted" style="font-size:12px">${STAR_RULE}</p>` : `<p>${TR(`5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。`, `All 5 shots missed. Check the breakdown in the Result tab and try again. `)}</p><div class="hitRow">${shotDots()}</div>`}
+    ${accHTML()}
     ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">${TR(`🔓 解鎖新槍：${newUnlocks.map(r => `${r.name}（${r.cal}）`).join('、')}！到倉庫裝備看看。`, `🔓 New rifle unlocked: ${newUnlocks.map(r => `${r.name} (${r.cal})`).join(', ')}! Equip it in the Armory. `)}</p>` : ''}
-    <div class="btns" style="justify-content:center">
+    <div class="btns qzNav" style="justify-content:center">
       ${ok && hasNext ? '<button class="primary" id="eNext">' + TR('下一關', 'Next level') + '</button>' : ''}
       <button id="eRetry" ${ok && hasNext ? '' : 'class="primary"'}>${TR(`↻ 再來一次`, `↻ Try again`)}</button>
       <button id="eView">${TR(`看結果`, `View result`)}</button>
@@ -3306,6 +3345,7 @@ function showLevelEnd(ok, stars, hits){
       <button id="eMenu">${TR(`選單`, `Menu`)}</button></div></div>`;
   newUnlocks = [];
   overlay.classList.remove('hidden');
+  drawAcc(overlay);
   const n = $('#eNext'); if(n) n.onclick = () => showBrief(levelIdx + 1);
   $('#eRetry').onclick = retryLevel;
   $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
