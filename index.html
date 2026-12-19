@@ -115,6 +115,8 @@
   .tutList{padding-left:20px;margin:4px 0} .tutList li{margin:3px 0} .tutList li.cur{color:var(--amber);font-weight:700}
   .lv.tut{border-color:#3a6}
   .lv .sg{font-size:11px;color:var(--dim);margin:2px 0}
+  .lvTabs{display:flex;gap:8px;margin:0 0 10px} .lvTabs button{flex:1;padding:9px 8px;font-weight:700} .lvTabs small{font-weight:400;white-space:nowrap}
+  .spWho{display:flex;gap:16px;align-items:center} .spWho canvas{width:200px;flex:none} body.mobile .spWho canvas{width:160px}
   .lvScroll{max-height:62vh;overflow:auto;padding-right:6px;margin-top:8px}
   .lvScroll .levels{grid-template-columns:repeat(3,1fr);margin:6px 0 14px}
   h4.chap{color:var(--amber);margin:10px 0 2px;display:flex;justify-content:space-between}
@@ -512,7 +514,7 @@ try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }c
 const prefs = Object.assign({unit:'MIL', vol:20, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
 function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} if(typeof lbSync === 'function') lbSync(); }
 
-function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; return n; }
+function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; for(const k in save.sp) n += save.sp[k] ? 1 : 0; return n; }     // 一般任務＋特別任務
 function isUnlocked(r){ return starsTotal() >= r.unlock; }
 function equipped(){
   const r = RIFLES.find(x => x.id === save.equipped);
@@ -633,17 +635,18 @@ function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function buildScenario(src, idx, tIdx = -1){
-  levelIdx = idx; tutIdx = tIdx;
+function buildScenario(src, idx, tIdx = -1, sIdx = -1){
+  levelIdx = idx; tutIdx = tIdx; spIdx = sIdx;
   S = {
-    name: tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
+    name: sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
     desc: src.desc || '',
     cart: equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
     winds: src.winds.map(w => ({spd: w[0], clock: w[1]})),
     gust: src.gust, showWind: src.showWind,
     lat: src.lat, az: src.az, temp: src.temp, alt: src.alt,
     fxWind: src.fxWind !== false, fxSpin: src.fxSpin !== false, fxCor: src.fxCor !== false,
-    rounds: idx >= 0 ? 5 : Infinity,
+    rounds: sIdx >= 0 ? src.rounds : idx >= 0 ? 5 : Infinity,
+    sp: sIdx >= 0 ? src : null, figs: sIdx >= 0 ? src.figs.map(f => Object.assign({}, f)) : [],
     tut: tIdx >= 0 ? src : null, target: src.target || 'plate',
     off: {y: (src.misalign || {}).y || 0, p: (src.misalign || {}).p || 0},   // 瞄準鏡沒歸零時的偏差
   };
@@ -656,7 +659,7 @@ function buildScenario(src, idx, tIdx = -1){
   for(let i = 0; i < 3; i++){
     const x = S.dist * (i * 2 + 1) / 6;
     const side = i % 2 ? 1 : -1;
-    props.push({type: 'flag', zone: i, x, z: side * Math.max(3, x * .006), h: 4});
+    props.push({type: 'flag', zone: i, x, z: S.sp ? spFlagZ(x, side) : side * Math.max(3, x * .006), h: 4});
   }
   props.push({type: 'target', x: S.dist, z: 0});
   props.sort((a, b) => b.x - a.x);
@@ -666,6 +669,7 @@ function buildScenario(src, idx, tIdx = -1){
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.dist / 90);
   rangeRead = null; ended = false;
   tutStep = 0; tutT = 0; aimMoved = 0;
+  spT = 0; spLeft = S.sp ? S.sp.time || 0 : 0;
   if(S.tut) tutPrepare(); else renderTutCard();
   showEndBar(false);
   preloadSfx();
@@ -681,6 +685,214 @@ function windNow(i){
   spd = Math.max(0, spd);
   const a = dir * D2R;
   return {spd, dir, wx: -spd * Math.cos(a), wz: -spd * Math.sin(a)};
+}
+
+// ================================================================
+//  特別任務：人質救援。所有劫匪倒下 = 過關（每關 1 顆星）；打到人質、子彈用完、時間到 = 失敗
+// ================================================================
+// figs：r = bad 劫匪 / hos 人質；z 左右、y 腳離地高度（公尺）
+//   pose：stand 站、kneel 跪、shield 躲在人質後面（held 是前面那位人質）；win 在窗戶裡；ax 來回走的範圍、per 一趟幾秒
+// set：固定的建築 {k, z, dx 在目標後方幾公尺, s 大小}。公寓的窗戶：z = 大樓中心 −7.5 + 3×欄、y = 3.2×樓層
+const SPECIALS = [
+  {name: TR('銀行門口', 'Outside the Bank'), place: TR('城市', 'City'), theme: 'city', dist: 250, winds: [[.5, 3], [.5, 3], [.5, 3]], temp: 24, alt: 30, rounds: 4,
+   desc: TR('劫匪拿著槍站在銀行門口，人質離他三公尺多。先看清楚誰是誰，再開槍。', 'An armed robber stands outside the bank with a hostage a few meters away. Be sure who is who before you fire.'),
+   figs: [{r: 'hos', z: -2.1}, {r: 'bad', z: 1.7}], set: [{k: 'bank', z: 0, dx: 4}, {k: 'police', z: -10.5, dx: -5}, {k: 'car', z: 11, dx: -3}]},
+  {name: TR('街頭挾持', 'Street Standoff'), place: TR('城市', 'City'), theme: 'city', dist: 300, winds: [[1, 9], [1, 9], [1, 9]], temp: 22, alt: 30, rounds: 3,
+   desc: TR('劫匪躲在人質後面，只露出頭和右邊肩膀。瞄準露出來的那一側，離人質越遠越好。', 'The robber hides behind a hostage, showing only his head and one shoulder. Aim at the exposed side, as far from the hostage as you can.'),
+   figs: [{r: 'bad', z: .27, pose: 'shield', ph: .3}, {r: 'hos', z: 0, ph: .3, held: 0}], set: [{k: 'apt', z: 3, dx: 9}, {k: 'police', z: -9, dx: -4}, {k: 'car', z: 8, dx: 4}]},
+  {name: TR('窗邊的劫匪', 'The Man in the Window'), place: TR('城市', 'City'), theme: 'city', dist: 420, winds: [[2, 3], [2, 3], [2, 3]], gust: true, temp: 20, alt: 40, rounds: 4,
+   desc: TR('劫匪在三樓窗戶，隔壁窗戶是人質。目標比你高，但調刻度的方法一樣：照彈道表調好，十字放在他身上。', 'He is in a third-floor window and the hostage is at another one. The target is above you, but nothing changes: dial from the table and put the crosshair on him.'),
+   figs: [{r: 'hos', z: -4.5, y: 6.4, win: 1}, {r: 'bad', z: 1.5, y: 6.4, win: 1}], set: [{k: 'apt', z: 0, dx: 1}, {k: 'police', z: -12, dx: -6}, {k: 'car', z: 6, dx: -5}]},
+  {name: TR('四個窗口', 'Four Windows'), place: TR('城市', 'City'), theme: 'city', dist: 500, winds: [[2, 9], [3, 9], [2, 10]], gust: true, temp: 18, alt: 40, rounds: 5, time: 150,
+   desc: TR('兩個劫匪、兩個人質，分散在四個窗口。有時間限制，先把四個窗戶都看過一遍。', 'Two robbers and two hostages in four windows, and the clock is running. Check all four windows first.'),
+   figs: [{r: 'bad', z: 4.5, y: 3.2, win: 1}, {r: 'bad', z: -4.5, y: 9.6, win: 1}, {r: 'hos', z: -1.5, y: 3.2, win: 1}, {r: 'hos', z: 4.5, y: 9.6, win: 1}], set: [{k: 'brick', z: 0, dx: 1}, {k: 'police', z: 12, dx: -6}, {k: 'police', z: -13, dx: -5}]},
+  {name: TR('深山木屋', 'Mountain Cabin'), place: TR('深山', 'Mountains'), theme: 'valley', dist: 550, winds: [[2, 2], [2, 3], [1, 3]], gust: true, temp: 12, alt: 900, rounds: 5,
+   desc: TR('人質被帶到深山的木屋前，兩個劫匪一左一右看守。人質跪在中間。', 'The hostage was taken to a cabin deep in the mountains. Two robbers stand guard, with the hostage kneeling between them.'),
+   figs: [{r: 'bad', z: -2.9}, {r: 'bad', z: 3.1, ax: .5, per: 14}, {r: 'hos', z: .2, pose: 'kneel'}], set: [{k: 'cabin', z: -1, dx: 5, s: 1.25}, {k: 'logs', z: 7, dx: 2}]},
+  {name: TR('屋頂巡邏', 'Rooftop Patrol'), place: TR('城市', 'City'), theme: 'city', dist: 600, winds: [[3, 3], [3, 3], [3, 2]], gust: true, temp: 16, alt: 60, rounds: 5,
+   desc: TR('一個劫匪在倉庫屋頂來回走，走到兩端會停一下，那是最好的時機。另一個在地面看著人質。', 'One robber walks back and forth on the warehouse roof and pauses at each end: that is your moment. Another watches the hostage on the ground.'),
+   figs: [{r: 'bad', z: 1, y: 8, ax: 4.5, per: 18}, {r: 'bad', z: 4.2}, {r: 'hos', z: 1.9, pose: 'kneel'}], set: [{k: 'warehouse', z: 1, dx: 2}, {k: 'container', z: -12, dx: -5}, {k: 'police', z: 13, dx: -7}]},
+  {name: TR('濃霧林道', 'Foggy Forest Road'), place: TR('深山', 'Mountains'), theme: 'fog', dist: 620, winds: [[2, 9], [3, 9], [2, 8]], gust: true, showWind: false, temp: 7, alt: 1100, rounds: 5,
+   desc: TR('霧很濃，也不顯示風速，只能看風向袋。一個劫匪押著人質，另一個在卡車旁走動。', 'Thick fog and no wind numbers, only windsocks. One robber holds the hostage and another walks near the truck.'),
+   figs: [{r: 'bad', z: -1.73, pose: 'shield', ph: .6}, {r: 'bad', z: 4.6, ax: 1.6, per: 15}, {r: 'hos', z: -2, ph: .6, held: 0}], set: [{k: 'truck', z: 4, dx: 4}]},
+  {name: TR('峽谷營地', 'Canyon Camp'), place: TR('峽谷', 'Canyon'), theme: 'canyon', dist: 750, winds: [[3, 3], [4, 3], [3, 4]], gust: true, temp: 20, alt: 1300, rounds: 6,
+   desc: TR('三個劫匪：一個在瞭望台上，一個在營地巡邏，一個站在人質旁邊。', 'Three robbers: one on the watchtower, one patrolling the camp, and one next to the hostage.'),
+   figs: [{r: 'bad', z: -6.5, y: 4.3}, {r: 'bad', z: 5.6, ax: 2, per: 17}, {r: 'bad', z: -1.2}, {r: 'hos', z: .9, pose: 'kneel'}], set: [{k: 'tower', z: -6.5, dx: 1}, {k: 'tent', z: 1.6, dx: 5}, {k: 'tent', z: 6, dx: 6}, {k: 'barrels', z: -3.6, dx: 3}]},
+  {name: TR('雪山對峙', 'Snow Mountain Standoff'), place: TR('雪山', 'Snow Mountain'), theme: 'snow', dist: 700, winds: [[2, 3], [3, 3], [2, 4]], gust: true, temp: -14, alt: 2400, rounds: 4,
+   desc: TR('劫匪用人質擋在前面，雪地裡風又一陣一陣的。等風跟你調的一樣時再開槍。', 'The robber keeps a hostage in front of him, and the wind gusts across the snow. Wait until the wind matches what you dialed.'),
+   figs: [{r: 'bad', z: .27, pose: 'shield', ph: .1}, {r: 'hos', z: 0, ph: .1, held: 0}], set: [{k: 'cabinS', z: 6.5, dx: 8, s: 1.2}]},
+  {name: TR('沙漠車隊', 'Desert Convoy'), place: TR('沙漠', 'Desert'), theme: 'desert', dist: 850, winds: [[2, 3], [4, 4], [3, 3]], gust: true, temp: 42, alt: 500, rounds: 6,
+   desc: TR('劫匪的車隊停在沙漠裡。三個劫匪、兩個人質站得很近，別急。', 'The convoy has stopped in the desert. Three robbers and two hostages stand close together, so take your time.'),
+   figs: [{r: 'bad', z: -5.2}, {r: 'bad', z: -.2}, {r: 'bad', z: 4.8, ax: 1, per: 16}, {r: 'hos', z: -2.6}, {r: 'hos', z: 2.1, pose: 'kneel'}], set: [{k: 'truck', z: -4, dx: 4, s: 1.2}, {k: 'truck', z: 4.4, dx: 5, s: 1.2}]},
+  {name: TR('暴風雨碉堡', 'Bunker in the Storm'), place: TR('山區', 'Highlands'), theme: 'storm', dist: 900, winds: [[5, 3], [6, 3], [5, 2]], gust: true, temp: 11, alt: 400, rounds: 6,
+   desc: TR('大風大雨。一個劫匪站在碉堡頂上，一個守在下面的人質旁邊。風很強，先看準風速再調。', 'Heavy wind and rain. One robber is on top of the bunker and another guards the hostage below. Read the strong wind before you dial.'),
+   figs: [{r: 'bad', z: -2, y: 3.1}, {r: 'bad', z: 6.2}, {r: 'hos', z: 8.6, pose: 'kneel'}], set: [{k: 'bunker', z: -1, dx: 1, s: 1.3}, {k: 'sandbags', z: -8.5, dx: 2}]},
+  {name: TR('夜間總攻', 'Night Assault'), place: TR('城市夜晚', 'City at Night'), theme: 'night', dist: 650, winds: [[2, 3], [3, 2], [2, 3]], gust: true, temp: 15, alt: 50, rounds: 6, time: 200,
+   desc: TR('最後一關。三個劫匪、三個人質：兩個劫匪在亮著燈的窗口，一個在街上押著人質。有時間限制。', 'The last one. Three robbers, three hostages: two robbers in lit windows and one on the street holding a hostage. The clock is running.'),
+   figs: [{r: 'bad', z: 1.5, y: 6.4, win: 1}, {r: 'bad', z: -4.5, y: 3.2, win: 1}, {r: 'bad', z: 4.77, pose: 'shield', ph: .5}, {r: 'hos', z: 4.5, ph: .5, held: 2}, {r: 'hos', z: -1.5, y: 6.4, win: 1}, {r: 'hos', z: 1.5, y: 3.2, win: 1}], set: [{k: 'aptN', z: 0, dx: 1}, {k: 'police', z: -12, dx: -6}, {k: 'police', z: 12, dx: -5}]},
+];
+let spIdx = -1, spT = 0, spLeft = 0;       // spT：人物動作的時鐘（子彈慢動作時也跟著慢）
+const spDone = () => SPECIALS.filter((_, i) => (save.sp || {})[i]).length;
+const spAlive = role => S.figs.filter(f => f.r === role && f.down == null);
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function spSrc(i){ const M = SPECIALS[i]; return Object.assign({plateR: .25, gust: false, showWind: true, lat: 25, az: 60}, M); }
+function startSpecial(i){ buildScenario(spSrc(i), -1, -1, i); setTab('mission'); }
+
+// 時間 t 的位置；走動的人到兩端會停一下
+function figAt(f, t){
+  let z = f.z + Math.sin(t * .8 + (f.ph || 0) * 20) * (f.pose === 'shield' || f.held != null ? .07 : .02), dir = 0;
+  if(f.down != null) t = f.down;
+  if(f.ax){ const u = (t / f.per + (f.ph || 0)) % 1, s = u < .32 ? u / .32 : u < .5 ? 1 : u < .82 ? 1 - (u - .5) / .32 : 0; z = f.z + (s * 2 - 1) * f.ax; dir = u < .32 ? 1 : u >= .5 && u < .82 ? -1 : 0; }
+  return {z, y: -EYE + (f.y || 0), dir};
+}
+const figH = f => f.pose === 'shield' ? 1.07 : 1;
+// 這個點（公尺）打到誰：從最前面的人開始檢查
+function figHit(y, z, t){
+  for(let i = S.figs.length - 1; i >= 0; i--){
+    const f = S.figs[i]; if(f.down != null) continue;
+    const p = figAt(f, t), h = figH(f), v = (y - p.y) / h, u = Math.abs(z - p.z) / h;
+    if(f.win && (v < 1.02 || v > 2.5 || Math.abs(z - f.z) > .65)) continue;         // 窗框外面是牆
+    const hit = f.pose === 'kneel' ? Math.hypot(u, v - 1.04) <= .12 || (v > .28 && v < .93 && u < .21) || (v >= 0 && v <= .28 && u < .28)
+      : Math.hypot(u, v - 1.62) <= .12 || (v > .85 && v < 1.5 && u < .23) || (v >= 0 && v <= .85 && u < .16);
+    if(hit) return f;
+  }
+  return null;
+}
+// 建議瞄準點（結果分頁的修正量以這個點計算）
+function figAim(f, t){ const p = figAt(f, t), k = f.pose === 'shield'; return {z: p.z + (k ? .13 : 0), y: p.y + (f.pose === 'kneel' ? .62 : f.win ? 1.3 : k ? 1.4 : 1.2)}; }
+// 開槍當下就算好子彈到達時會打到誰
+function spJudge(v, atT, end){
+  const t = spT + (atT ? atT.t : 0), cy = v.p * S.dist, cz = v.y * S.dist;
+  const bad = S.figs.filter(f => f.r === 'bad' && f.down == null).map(f => ({f, a: figAim(f, t)})).sort((a, b) => Math.hypot(a.a.z - cz, a.a.y - cy) - Math.hypot(b.a.z - cz, b.a.y - cy))[0];
+  const fig = atT ? figHit(atT.y, atT.z, t) : null;
+  // 沒打到人：後面有建築就打在牆上
+  const wall = !fig && atT && (S.sp.set || []).filter(q => q.dx > 0).sort((a, b) => a.dx - b.dx).find(q => { const d = SPR.size(q.k), s = q.s || 1; return Math.abs(atT.z - q.z) < d[0] * s * .47 && atT.y > -EYE && atT.y < -EYE + d[1] * s * .9; });
+  return {fig, wall, ref: bad ? bad.a : {y: 0, z: 0}};
+}
+function spImpact(s){
+  const f = s.fig;
+  if(f){ f.down = spT; lastImpact = null; }
+  else effects.push({type: 'dust', x: s.impact.x - .3, y: s.impact.y, z: s.impact.z, t0: T});
+  if(f && f.r === 'hos') spEnd(false, 'hos');
+  else if(!spAlive('bad').length) spEnd(true);
+  else if(shotsUsed >= S.rounds) spEnd(false, 'ammo');
+}
+function spEnd(ok, why){
+  if(ended) return;
+  ended = true; const sc = S;
+  if(ok && !(save.sp || {})[spIdx]){
+    const before = starsTotal(); save.sp = save.sp || {}; save.sp[spIdx] = 1; persist();
+    const after = starsTotal(); newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
+  }
+  setTimeout(() => { if(S === sc) showSpEnd(ok, why); }, 1900);
+}
+function spFrame(dt){
+  if(!S.sp) return;
+  if(!overlay.classList.contains('hidden')) return;
+  spT += dt * (state === 'flight' ? prefs.timeScale : 1);
+  if(S.sp.time && !ended){ spLeft -= dt; if(spLeft <= 0 && state !== 'flight'){ showToast(TR('時間到', "Time's up"), 'miss'); spEnd(false, 'time'); } }
+}
+
+// ---------------- 畫人物 ----------------
+// 單位是公尺，原點在兩腳中間的地面
+function drawFig(c, f, x, y, m, t, dir, held){
+  const bad = f.r === 'bad', kneel = f.pose === 'kneel', h = figH(f), seed = Math.abs(Math.round(f.z * 10));
+  const top = bad ? ['#4b5240', '#2c3126'] : [['#f3eedf', '#bdb59f'], ['#f1cf4e', '#b08f22'], ['#7fbfe6', '#427ea6']][seed % 3], pants = bad ? '#2b2e33' : '#56678a', skin = '#dcae8a', ol = bad && S && S.sp && /night|storm|fog/.test(scn.name) && overlay.classList.contains('hidden') ? 'rgba(205,216,232,.75)' : 'rgba(0,0,0,.45)';      // 暗的場景加淺色輪廓，才看得到人
+  c.save(); c.translate(x, y); c.scale(m * h, m * h); c.lineCap = c.lineJoin = 'round';
+  if(f.down != null){ const k = Math.min(1, (t - f.down) / .5); if(f.win){ if(k >= 1){ c.restore(); return; } c.translate(0, k * 1.6); } else { c.translate(0, -.1 * k); c.rotate((f.z > 0 ? 1 : -1) * k * k * 1.5); } }
+  const limb = (pts, w, col) => { for(const [ww, cc] of [[w + .025, ol], [w, col]]){ c.strokeStyle = cc; c.lineWidth = ww; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); } };
+  const walk = dir && f.down == null ? Math.sin(t * 6) * .16 : 0, dy = kneel ? .58 : 0;
+  if(kneel){ limb([[-.1, -.32], [-.17, -.08], [-.05, -.06]], .15, pants); limb([[.1, -.32], [.17, -.08], [.05, -.06]], .15, pants); }
+  else { limb([[-.08, -.86], [-.1 + walk * .5, -.46], [-.11 + walk, -.07]], .14, pants); limb([[.08, -.86], [.1 - walk * .5, -.46], [.11 - walk, -.07]], .14, pants); c.fillStyle = '#15171a'; for(const q of [-.12 + walk, .12 - walk]){ c.beginPath(); c.ellipse(q, -.035, .1, .05, 0, 0, 6.3); c.fill(); } }
+  c.translate(0, dy);
+  // 身體
+  const gr = c.createLinearGradient(-.22, 0, .22, 0); gr.addColorStop(0, top[0]); gr.addColorStop(1, top[1]);
+  c.fillStyle = gr; c.strokeStyle = ol; c.lineWidth = .025; c.beginPath(); c.roundRect(-.215, -1.49, .43, .66, .1); c.fill(); c.stroke();
+  if(bad){
+    c.fillStyle = '#1e2124'; c.beginPath(); c.roundRect(-.17, -1.4, .34, .42, .04); c.fill(); c.fillStyle = '#3a3f44'; for(const q of [-.13, -.04, .05]) c.fillRect(q, -1.14, .075, .12);
+    if(f.pose === 'shield'){ limb([[.2, -1.38], [.33, -1.2], [.3, -1.5]], .09, top[1]); c.fillStyle = '#0d0e10'; c.fillRect(.27, -1.7, .045, .2); c.fillRect(.27, -1.56, .1, .045); }
+    else {
+      limb([[-.2, -1.39], [-.29, -1.14], [-.08, -1.08]], .095, top[0]); limb([[.2, -1.39], [.3, -1.17], [.16, -1.18]], .095, top[1]);
+      c.strokeStyle = '#0b0c0e'; c.lineWidth = .055; c.beginPath(); c.moveTo(-.3, -.97); c.lineTo(.36, -1.28); c.stroke(); c.lineWidth = .03; c.beginPath(); c.moveTo(.36, -1.28); c.lineTo(.5, -1.345); c.stroke(); c.lineWidth = .06; c.beginPath(); c.moveTo(.03, -1.1); c.lineTo(.07, -.94); c.stroke();
+    }
+    c.fillStyle = '#c8342a'; c.beginPath(); c.roundRect(-.3, -1.32, .1, .08, .02); c.fill();      // 紅色臂章
+  } else if(held){ limb([[-.2, -1.39], [-.27, -1.15], [-.1, -1.32]], .085, top[0]); limb([[.2, -1.39], [.27, -1.15], [.08, -1.3]], .085, top[1]); }
+  else { limb([[-.2, -1.39], [-.27, -1.15], [-.04, -1.0]], .085, top[0]); limb([[.2, -1.39], [.27, -1.15], [.04, -1.0]], .085, top[1]); c.fillStyle = skin; c.beginPath(); c.arc(0, -1.0, .055, 0, 6.3); c.fill(); c.strokeStyle = '#8a6d45'; c.lineWidth = .025; c.beginPath(); c.moveTo(-.07, -1.03); c.lineTo(.07, -1.03); c.stroke(); }
+  // 頭
+  c.fillStyle = bad ? '#16181b' : skin; c.strokeStyle = ol; c.lineWidth = .02; c.beginPath(); c.ellipse(0, -1.62, .1, .125, 0, 0, 6.3); c.fill(); c.stroke();
+  if(bad){ c.fillStyle = skin; c.beginPath(); c.roundRect(-.07, -1.665, .14, .04, .02); c.fill(); c.fillStyle = '#111'; c.fillRect(-.045, -1.655, .025, .02); c.fillRect(.02, -1.655, .025, .02); }
+  else { c.fillStyle = ['#3b2a1f', '#1d1b1c', '#7b4f2a'][seed % 3]; c.beginPath(); c.ellipse(0, -1.665, .108, .095, 0, Math.PI, 6.3); c.fill(); if(seed % 2){ c.fillRect(-.108, -1.67, .035, .17); c.fillRect(.073, -1.67, .035, .17); } c.fillStyle = '#222'; c.fillRect(-.045, -1.635, .022, .018); c.fillRect(.023, -1.635, .022, .018); }
+  if(held){ limb([[.3, -1.43], [.08, -1.4], [-.12, -1.43]], .085, '#3a4033'); c.fillStyle = '#16181b'; c.beginPath(); c.arc(-.14, -1.43, .045, 0, 6.3); c.fill(); }
+  c.restore();
+}
+function drawFigs(g, view){
+  const D = S.dist, m = g.ppr / D;
+  for(const f of S.figs){
+    const p = figAt(f, spT), q = proj(g, view, D, p.y, p.z);
+    if(Math.hypot(q.sx - g.cx, q.sy - g.cy) > g.R + 4 * m) continue;
+    const held = f.held != null && S.figs[f.held].down == null;
+    if(f.win){
+      const w = proj(g, view, D, p.y + 2.5, f.z - .65), ww = 1.3 * m, hh = 1.5 * m;
+      ctx.save(); ctx.beginPath(); ctx.rect(w.sx, w.sy, ww, hh); ctx.clip();
+      const gr = ctx.createLinearGradient(0, w.sy, 0, w.sy + hh), n = scn.name === 'night'; gr.addColorStop(0, n ? '#ffe3a0' : '#a9b3b4'); gr.addColorStop(1, n ? '#c98f45' : '#7a8486'); ctx.fillStyle = gr; ctx.fillRect(w.sx, w.sy, ww, hh);
+      ctx.fillStyle = n ? 'rgba(150,90,40,.5)' : 'rgba(60,70,74,.4)'; ctx.fillRect(w.sx, w.sy, ww * .16, hh); ctx.fillRect(w.sx + ww * .84, w.sy, ww * .16, hh);      // 窗簾
+      drawFig(ctx, f, q.sx, q.sy, m, spT, p.dir, held); ctx.restore();
+      ctx.strokeStyle = '#d8d6cd'; ctx.lineWidth = Math.max(1, .07 * m); ctx.strokeRect(w.sx, w.sy, ww, hh); ctx.fillStyle = '#e6e3da'; ctx.fillRect(w.sx - .1 * m, w.sy + hh, ww + .2 * m, Math.max(1.5, .1 * m));
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(q.sx, q.sy, .34 * m, .05 * m, 0, 0, 6.3); ctx.fill();
+      drawFig(ctx, f, q.sx, q.sy, m, spT, p.dir, held);
+    }
+  }
+}
+
+// 風向袋插在不會蓋住人物的位置（w = 袋子換算到目標距離的寬度）
+function spFlagZ(x, side){
+  const D = S.dist, w = 2.7 * D / x + .8;
+  for(let a = 5; a < 60; a += .5) for(const s of [side, -side]) if(!S.figs.some(f => Math.abs(f.z - s * a) < w + (f.ax || 0))) return s * a * x / D;
+  return side * 60 * x / D;
+}
+// ---------------- 畫面 ----------------
+function spRange(v){           // 雷射測距：十字在人身上或建築上
+  const D = S.dist, z = v.y * D, y = v.p * D;
+  if(S.figs.some(f => { const p = figAt(f, spT); return Math.abs(z - p.z) < .35 && y > p.y && y < p.y + 1.85; })) return D;
+  const w = (S.sp.set || []).find(q => { const d = SPR.size(q.k), s = q.s || 1; return Math.abs(z - q.z) < d[0] * s * .46 && y > -EYE && y < -EYE + d[1] * s * .92; });
+  return w ? D + w.dx : null;
+}
+const spRules = M => `<ul style="margin:6px 0;padding-left:20px;line-height:1.7"><li>${TR('所有劫匪都倒下就過關，拿 <b style="color:var(--amber)">★ 1</b>', 'Stop every robber to pass and earn <b style="color:var(--amber)">★ 1</b>')}</li><li class="miss">${TR('打到人質就失敗', 'Hitting a hostage fails the mission')}</li><li>${TR(`只有 ${M.rounds} 發子彈`, `You only have ${M.rounds} rounds`)}${M.time ? TR(`，限時 ${mmss(M.time)}`, `, with a ${mmss(M.time)} time limit`) : ''}</li></ul>`;
+function showSpBrief(i){
+  const M = spSrc(i), r = equipped(), n = k => M.figs.filter(f => f.r === k).length;
+  openOverlay(`<div class="modal">
+    <div class="muted">${TR(`特別任務 ${i + 1} · ${M.place}`, `Special mission ${i + 1} · ${M.place}`)}</div><h2>${M.name}</h2><p>${M.desc}</p>
+    <div class="spWho"><canvas id="spCv" width="300" height="210"></canvas><div>${spRules(M)}
+      <div class="muted" style="font-size:13px">${TR('劫匪：深色衣服、黑色頭套、紅臂章。人質：淺色衣服、看得到臉。', 'Robbers: dark clothes, black mask, red armband. Hostages: light clothes, face visible.')}</div></div></div>
+    <div class="keys" style="margin-top:10px">
+      <span class="muted">${TR('人數', 'People')}</span><span>${TR(`劫匪 ${n('bad')} 人 · 人質 ${n('hos')} 人`, `${n('bad')} robber${n('bad') > 1 ? 's' : ''} · ${n('hos')} hostage${n('hos') > 1 ? 's' : ''}`)}</span>
+      <span class="muted">${TR('距離', 'Distance')}</span><span>${M.dist} m · ${M.temp}°C · ${TR('海拔 ', 'Alt ')}${M.alt} m${M.showWind ? '' : TR(' · 不顯示風速', ' · no wind numbers')}</span>
+      <span class="muted">${TR('你的槍', 'Your rifle')}</span><span>${r.name}（${r.cal}）</span><span class="muted"></span><span>${turretNote(M)}</span></div>
+    <div class="btns qzNav"><button class="primary" id="bGo">${TR('開始', 'Start')}</button><button id="bArm">${TR('換槍', 'Change rifle')}</button><button id="bBack">${TR('返回', 'Back')}</button></div></div>`);
+  const c = $('#spCv').getContext('2d'); c.fillStyle = '#39424a'; c.beginPath(); c.roundRect(0, 0, 300, 210, 10); c.fill();
+  drawFig(c, {r: 'bad', z: 0}, 85, 182, 92, 0, 0); drawFig(c, {r: 'hos', z: 0}, 215, 182, 92, 0, 0);
+  c.font = 'bold 15px "Microsoft JhengHei",sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff8a78'; c.fillText(TR('劫匪', 'Robber'), 85, 203); c.fillStyle = '#8fe08c'; c.fillText(TR('人質', 'Hostage'), 215, 203);
+  $('#bGo').onclick = () => { closeOverlay(); startSpecial(i); };
+  $('#bArm').onclick = () => showArmory(false, () => showSpBrief(i));
+  $('#bBack').onclick = showLevels;
+}
+function showSpEnd(ok, why){
+  if(document.pointerLockElement) document.exitPointerLock();
+  const next = ok && spIdx + 1 < SPECIALS.length, i = spIdx;
+  const msg = ok ? TR(`劫匪都倒下了，人質平安。用了 ${shotsUsed} 發子彈。`, `All robbers are down and the hostages are safe. You used ${shotsUsed} round${shotsUsed > 1 ? 's' : ''}.`)
+    : why === 'hos' ? TR('你打到人質了。開槍前先確認目標，瞄準離人質遠的那一側。', 'You hit a hostage. Confirm the target before firing and aim at the side away from the hostage.')
+    : why === 'time' ? TR('時間到，劫匪帶著人質跑了。', 'Time ran out and the robbers got away with the hostages.')
+    : TR('子彈用完了，還有劫匪沒倒下。到「結果」看這發偏了多少。', 'You ran out of rounds with robbers still standing. Check the Result tab to see how far off you were.');
+  openOverlay(`<div class="modal" style="text-align:center;max-width:460px">
+    <h2>${ok ? TR('救援成功', 'Rescue successful') : TR('救援失敗', 'Rescue failed')}</h2>${ok ? '<div class="stars">★</div>' : ''}<p>${msg}</p>
+    ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">${TR('🔓 解鎖新槍：', '🔓 New rifle unlocked: ')}${newUnlocks.map(r => r.name).join(TR('、', ', '))}</p>` : ''}
+    <div class="btns" style="justify-content:center">${next ? `<button class="primary" id="eNext">${TR('下一個任務', 'Next mission')}</button>` : ''}<button id="eRetry" class="${next ? '' : 'primary'}">${TR('↻ 再來一次', '↻ Try again')}</button>
+      <button id="eView">${TR('看結果', 'View result')}</button><button id="eList">${TR('任務列表', 'Mission list')}</button></div></div>`);
+  newUnlocks = [];
+  if(next) $('#eNext').onclick = () => showSpBrief(i + 1);
+  $('#eRetry').onclick = retryLevel; $('#eList').onclick = showLevels;
+  $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
 }
 
 // ================================================================
@@ -771,10 +983,13 @@ const THEMES = {
   tropic:  {g: [[70, 104, 42], [136, 154, 74]], h: [[52, 90, 40], [112, 140, 66]], p: [[176, 152, 104], .28], mt: [[66, 112, 98], [128, 164, 172]], sky: [[78, 146, 198], [206, 226, 228]], fd: 5500, top: 15, cloud: .7, trees: ['palm', 'palm2', 'oak', 'palm'], low: ['bush', 'grass', 'bush', 'rock'], things: ['hut', 'crates', 'barrels', 'fence']},
   pampas:  {g: [[112, 116, 62], [170, 164, 98]], h: [[104, 110, 62], [164, 158, 98]], p: [[138, 116, 76], .2], mt: [[104, 124, 142], [150, 170, 192]], sky: [[88, 136, 188], [212, 220, 222]], fd: 9000, top: 11, cloud: .7, trees: ['oak2', 'pine', 'oak'], low: ['straw', 'grass', 'straw', 'rock'], things: ['windmill', 'hay', 'fence', 'pole', 'hut'], snow: .7},
   storm:   {g: [[54, 64, 42], [96, 102, 66]], h: [[54, 64, 46], [98, 102, 72]], p: [[84, 74, 58], .34], mt: [[70, 80, 88], [98, 108, 116]], sky: [[58, 66, 78], [134, 142, 146]], fd: 4200, top: 14, cloud: 1, trees: ['oak', 'dead', 'pine'], low: ['bush', 'grass', 'rock'], things: ['bunker', 'sandbags', 'crates', 'pole'], wx: 'rain'},
+  city:    {g: [[86, 88, 90], [118, 119, 119]], h: [[84, 96, 74], [122, 128, 102]], p: [[74, 76, 79], .3], mt: [[128, 140, 152], [160, 172, 182]], sky: [[106, 146, 186], [212, 220, 224]], fd: 4200, top: 11, cloud: .5, trees: ['oak', 'oak2'], low: ['bush'], things: [], city: ['apt', 'brick', 'office', 'apt']},
+  night:   {g: [[30, 34, 42], [50, 55, 64]], h: [[26, 32, 38], [42, 48, 54]], p: [[24, 27, 33], .3], mt: [[34, 42, 60], [46, 56, 78]], sky: [[10, 14, 28], [44, 54, 80]], fd: 5200, top: 11, cloud: .35, trees: ['oak', 'oak2'], low: ['bush'], things: [], city: ['aptN', 'officeN', 'aptN'], dark: .55},
   dusk:    {g: [[128, 134, 160], [212, 198, 204]], h: [[130, 132, 162], [226, 200, 196]], p: [[92, 84, 92], .25], mt: [[116, 100, 130], [176, 140, 150]], sky: [[78, 92, 142], [246, 188, 140]], fd: 7500, top: 14, cloud: .6, trees: ['pineS', 'dead', 'pineS2'], low: ['rockS', 'rockS', 'bushS'], things: ['cabinS', 'bunker', 'cairn', 'pole'], wx: 'snow', snow: .85},
 };
 const LEVEL_THEME = ['meadow', 'meadow', 'meadow', 'autumn', 'meadow', 'summer', 'valley', 'valley', 'pampas', 'valley', 'autumn', 'autumn', 'snow', 'plateau', 'desert', 'canyon', 'fog', 'snow', 'tundra', 'tundra', 'tropic', 'summer', 'pampas', 'tropic', 'tundra', 'snow', 'storm', 'snow', 'valley', 'dusk'];
 function themeOf(){
+  if(S.sp) return S.sp.theme;
   if(levelIdx >= 0) return LEVEL_THEME[levelIdx] || 'meadow';
   if(S.tut) return 'meadow';
   const t = S.temp, a = S.alt, la = Math.abs(S.lat);      // 自由練習：依氣溫、海拔、緯度決定
@@ -852,6 +1067,18 @@ const SPR = (() => {
     rect(a + w * .08, -h * .4, w * .12, h * .2, '#20262b'); rect(a + w * .08, -h * .4, w * .12, h * .03, '#9aa7b0'); rect(a + w * .34, -h * .42, w * .13, h * .42, '#3a2d22'); rect(b + w * .07, -h * .36, w * .09, h * .17, '#171b1f');
     if(snow) poly([[a - w * .05, e + h * .02], [a + w * .07, -h * .97], [(b + d) / 2, -h * .97], [b - w * .03, e]], 'rgba(236,241,248,.94)'); else rect(a + w * .12, -h, w * .05, h * .13, css(lit(wall, -.3)));
   };
+  // 公寓：6 欄窗戶、每層 3.2 m。特別任務的人物會站在這些窗戶裡，尺寸要一致
+  const flats = (wall, night) => (w, h) => {
+    const m = w / 18; rect(-9 * m, -h, 18 * m, h, css(wall)); for(let i = 0; i < 500; i++) rect((r() * 18 - 9) * m, -r() * h, .5 * m, 1.5, css(lit(wall, (r() - .6) * .3), .5)); rect(6.8 * m, -h, 2.2 * m, h, 'rgba(0,0,0,.1)');
+    rect(-9.2 * m, -h, 18.4 * m, .5 * m, css(lit(wall, -.35)));
+    for(let f = 0; f < 6; f++){ const y = -(3.2 * f + 2.5) * m; rect(-9 * m, -(3.2 * f) * m - .12 * m, 18 * m, .14 * m, css(lit(wall, -.22)));
+      for(let i = 0; i < 6; i++){ const x = (-7.5 + 3 * i - .65) * m, on = night && r() < .22;
+        if(!f && i % 2){ rect(x - .2 * m, -2.5 * m, 1.7 * m, 2.5 * m, night ? '#15181e' : '#4b4036'); continue; }
+        rect(x - .08 * m, y - .08 * m, 1.46 * m, 1.66 * m, night ? '#2b2f3a' : '#d9d5c9'); rect(x, y, 1.3 * m, 1.5 * m, on ? '#e0aa58' : night ? '#171c28' : '#43525c'); if(!night) poly([[x, y], [x + .8 * m, y], [x + .2 * m, y + 1.5 * m], [x, y + 1.5 * m]], 'rgba(190,212,224,.28)'); rect(x + .62 * m, y, .06 * m, 1.5 * m, night ? '#2b2f3a' : '#d9d5c9'); rect(x - .1 * m, y + 1.5 * m, 1.5 * m, .1 * m, css(lit(wall, night ? .1 : .4)));
+        if(!on && !night && r() < .2) rect(x + .1 * m, y + 1.75 * m, 1 * m, .55 * m, '#c9ccc9'); } } };
+  const glass = night => (w, h) => { const q = c.createLinearGradient(-w / 2, 0, w / 2, 0); q.addColorStop(0, night ? '#232a3c' : '#8aa6b8'); q.addColorStop(1, night ? '#161b29' : '#4f6b7e'); c.fillStyle = q; c.fillRect(-w / 2, -h, w, h); for(let y = 0; y < 22; y++) for(let x = 0; x < 9; x++){ const v = r(); c.fillStyle = night ? (v < .16 ? '#d9a85c' : 'rgba(10,14,24,.5)') : `rgba(${v < .4 ? '230,242,248' : '40,62,78'},${.1 + v * .16})`; c.fillRect(-w / 2 + w * (x + .1) / 9, -h * (y + .9) / 22, w * .084, h * .034); } };
+  const auto = (k, cop) => (w, h) => { const b = h * (cop ? .9 : 1); poly([[-w * .47, -b * .2], [-w * .46, -b * .55], [-w * .28, -b * .62], [-w * .17, -b * .97], [w * .16, -b * .97], [w * .29, -b * .62], [w * .46, -b * .54], [w * .47, -b * .2]], css(k)); poly([[-w * .23, -b * .62], [-w * .15, -b * .9], [-w * .01, -b * .9], [-w * .01, -b * .62]], '#27323a'); poly([[w * .02, -b * .62], [w * .02, -b * .9], [w * .14, -b * .9], [w * .24, -b * .62]], '#27323a'); rect(-w * .47, -b * .28, w * .94, b * .09, css(lit(k, -.4)));
+    if(cop){ rect(-w * .46, -b * .5, w * .92, b * .13, '#2456a8'); rect(-w * .08, -h, w * .075, h * .13, '#e23a30'); rect(w * .005, -h, w * .075, h * .13, '#2f6fe0'); } for(const x of [-.29, .29]){ c.fillStyle = '#15171a'; c.beginPath(); c.arc(x * w, -b * .2, b * .2, 0, 6.3); c.fill(); c.fillStyle = '#9aa2a8'; c.beginPath(); c.arc(x * w, -b * .2, b * .1, 0, 6.3); c.fill(); } };
   const bag = (x, y, w, h) => { const q = c.createLinearGradient(0, y - h, 0, y); q.addColorStop(0, '#b3a47e'); q.addColorStop(1, '#6f6347'); c.fillStyle = q; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h * .96, h * .42); c.fill(); };
   const disc = (x, y, q, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, q, 0, 6.3); c.fill(); };
   const D = {
@@ -879,6 +1106,17 @@ const SPR = (() => {
       rect(-w * .47, -h * .24, w * .94, h * .05, css(lit(k, -.4))); for(const x of [-.3, .3]){ disc(x * w, -h * .17, h * .17, '#17181a'); disc(x * w, -h * .17, h * .08, '#6b625a'); }
       for(let i = 0; i < 50; i++) rect(-w * .46 + r() * w * .9, -h * .24 - r() * h * .26, 3, 2, css(lit([170, 100, 56], (r() - .5) * .6), .5)); }],
     fence: [4, 1.2, (w, h) => { for(const x of [-.46, 0, .46]){ rect(x * w - h * .05, -h, h * .1, h, '#6b5a45'); rect(x * w - h * .05, -h, h * .04, h, '#93806a'); } for(const y of [.82, .45]){ line(-w * .5, -h * y, w * .5, -h * y, h * .07, '#7f6d56'); line(-w * .5, -h * y - 1.5, w * .5, -h * y - 1.5, 1.4, '#a5927a'); } }],
+    apt: [18, 20.6, flats([186, 178, 162], 0), 2.6], brick: [18, 20.6, flats([150, 92, 72], 0), 2.6], aptN: [18, 20.6, flats([52, 56, 68], 1), 2.6],
+    office: [15, 30, glass(0), 2], officeN: [15, 30, glass(1), 2],
+    bank: [15, 8.5, (w, h) => { const k = [206, 200, 184], m = w / 15; rect(-7.3 * m, -7 * m, 14.6 * m, 7 * m, css(lit(k, -.18))); poly([[-7.5 * m, -7 * m], [0, -8.5 * m], [7.5 * m, -7 * m]], css(lit(k, .1))); rect(-7.5 * m, -7.1 * m, 15 * m, .7 * m, css(k)); c.fillStyle = '#4a4234'; c.font = 'bold ' + .62 * m + 'px serif'; c.textAlign = 'center'; c.fillText('BANK', 0, -6.55 * m);
+      rect(-1.3 * m, -3.4 * m, 2.6 * m, 3.4 * m, '#2d3a40'); rect(-.05 * m, -3.4 * m, .1 * m, 3.4 * m, '#b99d58'); for(const x of [-5.4, 3.8]) rect(x * m, -4.6 * m, 1.6 * m, 2.6 * m, '#3a4a52');
+      for(const x of [-6.6, -3.1, -1.9, 1.9, 3.1, 6.6]){ rect((x - .28) * m, -6.4 * m, .56 * m, 6.2 * m, css(lit(k, .22))); rect((x + .1) * m, -6.4 * m, .18 * m, 6.2 * m, css(lit(k, -.22))); } rect(-7.4 * m, -.3 * m, 14.8 * m, .3 * m, css(lit(k, -.05))); }, 2.4],
+    warehouse: [20, 8, (w, h) => { const m = w / 20, k = [132, 146, 150]; rect(-10 * m, -8 * m, 20 * m, 8 * m, css(k)); for(let x = -10; x < 10; x += .5) rect(x * m, -8 * m, .14 * m, 8 * m, css(lit(k, -.2))); rect(-10 * m, -8 * m, 20 * m, .45 * m, css(lit(k, -.4))); for(const x of [-7.5, -1.8, 4]){ rect(x * m, -4.4 * m, 3.8 * m, 4.4 * m, '#54626a'); for(let y = .4; y < 4.4; y += .5) rect(x * m, -y * m, 3.8 * m, .08 * m, '#3d484f'); } }, 2.4],
+    container: [6.1, 2.6, (w, h) => { const k = [164, 74, 52]; rect(-w / 2, -h, w, h, css(k)); for(let i = 0; i < 24; i++) rect(-w / 2 + w * i / 24, -h * .94, w * .018, h * .88, css(lit(k, -.28))); rect(-w / 2, -h, w, h * .06, css(lit(k, .25))); }],
+    car: [4.5, 1.5, auto([72, 96, 128], 0)], police: [4.7, 1.7, auto([232, 234, 238], 1)],
+    lamp: [1.6, 7, (w, h) => { rect(-h * .009, -h * .97, h * .018, h * .97, '#59616a'); line(0, -h * .965, w * .4, -h * .985, h * .012, '#59616a'); rect(w * .22, -h * .985, w * .26, h * .016, '#ffe9b0'); }],
+    tent: [4, 2.2, (w, h) => { poly([[-w * .48, 0], [-w * .16, -h * .95], [w * .3, -h * .95], [w * .48, 0]], '#6f7650'); poly([[-w * .48, 0], [-w * .16, -h * .95], [w * .08, 0]], '#8b9266'); poly([[-w * .26, 0], [-w * .16, -h * .72], [-w * .05, 0]], '#22261b'); }],
+    tower: [3.4, 6.8, (w, h) => { const m = h / 6.8; for(const x of [-1.3, 1.3]) line(x * m, 0, x * .85 * m, -6.6 * m, .16 * m, '#6f5a42'); line(-1.3 * m, 0, 1.15 * m, -4 * m, .09 * m, '#5d4b37'); line(1.3 * m, 0, -1.15 * m, -4 * m, .09 * m, '#5d4b37'); rect(-1.65 * m, -4.3 * m, 3.3 * m, .22 * m, '#8a7052'); poly([[-1.7 * m, -6.5 * m], [0, -6.8 * m], [1.7 * m, -6.5 * m], [1.7 * m, -6.35 * m], [-1.7 * m, -6.35 * m]], '#5b4a38'); }, 1.4],
     pole: [2.4, 8, (w, h) => { rect(-h * .011, -h, h * .022, h, '#5d5146'); rect(-h * .011, -h, h * .008, h, '#8a7a69'); rect(-w * .46, -h * .93, w * .92, h * .016, '#5a4e43'); for(const x of [-.4, 0, .4]) rect(x * w - 2, -h * .955, 4, h * .025, '#b9c2c6'); }],
     hay: [1.7, 1.4, (w, h) => { const q = c.createRadialGradient(-w * .12, -h * .62, 2, 0, -h * .5, h * .56); q.addColorStop(0, '#d9bd78'); q.addColorStop(1, '#8e7440'); c.fillStyle = q; c.beginPath(); c.ellipse(0, -h * .5, w * .46, h * .5, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(96,74,36,.6)'; c.lineWidth = 2; for(let i = 1; i < 6; i++){ c.beginPath(); c.ellipse(0, -h * .5, w * .46 * i / 6, h * .5 * i / 6, 0, 0, 6.3); c.stroke(); } }],
     logs: [3, 1.2, (w, h) => { [[0, 4], [1, 3], [2, 2]].forEach(([k, n]) => { for(let i = 0; i < n; i++){ const x = (i - (n - 1) / 2) * w * .24, y = -h * (.17 + k * .29); disc(x, y, h * .17, '#5a4632'); disc(x, y, h * .135, '#c09a6b'); disc(x, y, h * .07, '#a5825a'); } }); }],
@@ -894,14 +1132,17 @@ const SPR = (() => {
     size: k => D[k],
     // 霧分 5 級：越遠越淡
     get(k, fog, theme){
-      const b = Math.min(4, Math.round(fog * 5)), key = k + b + (b ? theme : '');
+      const dark = theme && !/N$|lamp/.test(k) && THEMES[theme].dark || 0, b = Math.min(4, Math.round(fog * 5)), key = k + b + (b || dark ? theme : '');
       if(sprCache[key]) return sprCache[key];
       const d = D[k], s0 = b ? SPR.get(k, 0, theme) : null, e = document.createElement('canvas');
       if(b){
         e.width = s0.width; e.height = s0.height; c = e.getContext('2d'); c.drawImage(s0, 0, 0);
         c.globalCompositeOperation = 'source-atop'; c.fillStyle = css(fogCol(THEMES[theme]), b / 5); c.fillRect(0, 0, e.width, e.height);
+      } else if(dark){
+        const q = SPR.get(k, 0, ''); e.width = q.width; e.height = q.height; c = e.getContext('2d'); c.drawImage(q, 0, 0);
+        c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(8,12,24,${dark})`; c.fillRect(0, 0, e.width, e.height);
       } else {
-        const big = Math.max(d[0], d[1]), s = (big < 3 ? .6 : 1) * SPR_PX / big;
+        const big = Math.max(d[0], d[1]), s = (big < 3 ? .6 : d[3] || 1) * SPR_PX / big;
         e.width = Math.ceil(d[0] * s); e.height = Math.ceil(d[1] * s * 1.04); c = e.getContext('2d'); c.translate(e.width / 2, e.height - 1);
         r = rng(k.length * 971 + k.charCodeAt(0) * 31 + k.charCodeAt(k.length - 1)); d[2](d[0] * s, d[1] * s);
       }
@@ -917,22 +1158,30 @@ const ridgeAt = ph => hill.top * (.8 + .34 * (ns(ph / scn.A * .9 + 40, 3.5) - .5
 function buildScene(r){
   const name = themeOf(), th = THEMES[name], D0 = S.dist, A = 18.9 / D0, items = [];
   hill = {h0: D0 + 40, slope: .28, top: th.top};
-  scn = {name, th, A, items, road: {side: r() < .5 ? -1 : 1, w: 1.3}, seed: (levelIdx + 2) * 37 + tutIdx};
+  scn = {name, th, A, items, road: {side: r() < .5 ? -1 : 1, w: 1.3}, seed: (levelIdx + 2) * 37 + tutIdx + (spIdx + 1) * 53};
   const flags = props.filter(p => p.type === 'flag');
   // 不能擋到靶，也不能擋到風向袋
   const clear = (x, z, w, h) => {
     const a = z / x, hw = w / 2 / x, top = (groundY(x) + h) / x;
-    if(x < D0 + 3 && Math.abs(a) - hw < (S.plateR * 1.5 + 1.2) / D0 && top > (-EYE - .1) / D0) return false;
-    if(x >= D0 + 3 && Math.abs(a) - hw < (S.plateR * 2 + .6) / D0) return false;                 // 靶的正後方留白，靶才看得清楚
+    if(S.sp){ if(x < D0 + 2 && S.figs.some(f => Math.abs(a - f.z / D0) - hw < (1.1 + (f.ax || 0)) / D0 && top > ((f.y || 0) - EYE - .05) / D0)) return false; }
+    else if(x < D0 + 3 && Math.abs(a) - hw < (S.plateR * 1.5 + 1.2) / D0 && top > (-EYE - .1) / D0) return false;
+    if(!S.sp && x >= D0 + 3 && Math.abs(a) - hw < (S.plateR * 2 + .6) / D0) return false;                 // 靶的正後方留白，靶才看得清楚
     return !flags.some(f => x < f.x + 2 && Math.abs(a - f.z / f.x) < hw + 3.4 / f.x && top > (-EYE + .25) / f.x);
   };
   const put = (k, x, z, s = 1) => { const d = SPR.size(k); if(!clear(x, z, d[0] * s, d[1] * s)) return false; items.push({k, x, z, w: d[0] * s, h: d[1] * s, flip: r() < .5}); return true; };
   const pick = a => a[Math.floor(r() * a.length)];
+  if(S.sp) for(const q of S.sp.set){ const d = SPR.size(q.k), s = q.s || 1; items.push({k: q.k, x: D0 + q.dx, z: q.z, w: d[0] * s, h: d[1] * s}); }
+  if(th.city){       // 街上的大樓一棟接一棟，前面有路燈
+    for(let row = 0; row < 2; row++) for(let z = -75 + row * 7; z < 75;){ const k = pick(th.city), d = SPR.size(k), s = .75 + r() * .45; items.push({k, x: D0 + 22 + row * 14 + r() * 3, z: z + d[0] * s / 2, w: d[0] * s, h: d[1] * s}); z += d[0] * s + r() * 2.5; }
+    for(let i = -5; i <= 5; i++) put('lamp', D0 + 12, i * 13 + 5);
+    for(const z of [-24, -17, 18, 25]) put('car', D0 + 8, z);
+  }
   // 擺設：放在靶的兩側附近，打開倍率就看得到
   let side = r() < .5 ? -1 : 1;
   for(const k of th.things){
     if(k === 'fence'){ for(let i = -9; i <= 9; i++) if(i < 1 || i > 3) put(k, D0 + 34, i * 4); continue; }
     if(k === 'pole'){ for(let i = -4; i <= 4; i++) put(k, D0 + 38, i * 17 + 9); continue; }
+    if(S.sp) continue;
     for(let t = 0; t < 14; t++){
       const x = D0 * (.8 + r() * .16) + 28, z = side * (.34 + r() * .62) * 18.9 * x / D0;
       if(items.some(p => !/fence|pole/.test(p.k) && Math.abs(p.z / p.x - z / x) < (p.w + SPR.size(k)[0]) * .6 / x)) continue;
@@ -944,7 +1193,7 @@ function buildScene(r){
   const hides = (x, z, w) => things.some(p => x < p.x + 1 && Math.abs(p.z / p.x - z / x) < (p.w / p.x + w / x) * .45);   // 樹不要擋住擺設
   const tree = (x, z, s) => { const k = pick(th.trees); if(!hides(x, z, SPR.size(k)[0] * s)) put(k, x, z, s); };
   // 山坡與坡腳的樹：一群一群，不是平均散開
-  const few = th.trees.length < 3 ? .45 : 1;
+  const few = th.city ? .16 : th.trees.length < 3 ? .45 : 1;
   for(let i = 0; i < 260 * few; i++){
     const up = r(), x = D0 + 30 + up * 10 + up * up * (hill.top / hill.slope) * .8, z = (r() - .5) * 2 * x * A * 3;
     if(ns(z / 9 + scn.seed, x / 22) < .52 || hill.slope * (x - hill.h0) > ridgeAt(z / x) * .92) continue;
@@ -953,7 +1202,7 @@ function buildScene(r){
   // 中段兩側的樹
   for(let i = 0; i < 46 * few; i++){ const x = D0 * (.5 + r() * .45), z = (r() < .5 ? -1 : 1) * (.45 + r() * 2.2) * A * x; tree(x, z, .5 + r() * .45); }
   // 矮的草、石頭
-  for(let i = 0; i < 170; i++){ const x = Math.max(45, D0 * .2) + Math.sqrt(r()) * (D0 * .82 + 20), z = (r() - .5) * 5 * A * x; put(pick(th.low), x, z, .6 + r() * .7); }
+  for(let i = 0; i < (th.city ? 10 : 170); i++){ const x = Math.max(45, D0 * .2) + Math.sqrt(r()) * (D0 * .82 + 20), z = (r() - .5) * 5 * A * x; put(pick(th.low), x, z, .6 + r() * .7); }
   items.sort((a, b) => b.x - a.x);
   tiles.main = tiles.wide = tiles.job = null;
 }
@@ -974,6 +1223,7 @@ function newTile(cy, cp, half, n, px, ppr){
     const ph = cy - half + (i + .5) * 2 * half / n, u = ph / A;
     t.rid[i] = ridgeAt(ph);
     t.m0[i] = A * (.42 + .75 * ns(u * .55 + sd, 1.5) + .24 * ns(u * 1.9 + sd, 5.5) + .07 * ns(u * 7, 9.5));
+    if(scn.th.city){ const b = Math.floor(u * 6.5), k = Math.floor(u * 4.2) + 99; t.m0[i] = A * (.35 + .75 * NS[(b * 37 + sd & 511)]); t.m1[i] = A * (.6 + .8 * NS[(k * 53 + sd & 511) + 1024]); continue; }
     t.m1[i] = A * (.72 + .95 * ns(u * .42 + sd + 80, 2.5) + .3 * ns(u * 1.6 + sd, 11.5) + .08 * ns(u * 6, 13.5));
   }
   return t;
@@ -1186,7 +1436,7 @@ function drawScene(view, g){
       const q = proj(g, view, p.x, gy + p.h, p.z);
       drawFlag(ctx, q.sx, q.sy, q.m, windNow(p.zone), T + p.zone * 3, p.h);
     } else if(p.type === 'target'){
-      drawTarget(g, view);
+      if(S.sp) drawFigs(g, view); else drawTarget(g, view);
     }
   }
   // 效果
@@ -1436,7 +1686,14 @@ function fire(){
     atT = {t: act.at.t, y: act.at.y, z: act.at.z + sd(act.at.t), v: act.at.v};
     hit = S.target === 'paper' ? (Math.abs(atT.y) <= S.plateR && Math.abs(atT.z) <= S.plateR) : atT.y * atT.y + atT.z * atT.z <= S.plateR * S.plateR;
   }
-  if(hit) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
+  let fig = null, ref = null;
+  if(S.sp){
+    const j = spJudge(v, atT); fig = j.fig; ref = j.ref; hit = !!fig && fig.r === 'bad';
+    if(fig) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
+    else if(j.wall){ const q = sampleX(act.path, S.dist + j.wall.dx); if(q && q.y > -EYE) impact = {x: S.dist + j.wall.dx, y: q.y, z: q.z + sd(q.t), t: q.t}; }
+  }
+  if(impact);
+  else if(hit) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
   else { const e = act.end; impact = {x: e.x, y: e.y, z: e.z + sd(e.t), t: e.t}; if(!act.at) short = true; }
   const comps = (act.at && base.at) ? {
     base: {y: base.at.y, z: base.at.z},
@@ -1444,9 +1701,10 @@ function fire(){
     cor: {y: cOnly.at.y - base.at.y, z: cOnly.at.z - base.at.z},
     spin: {y: 0, z: sd(act.at.t)},
   } : null;
+  if(ref){ if(atT){ atT.y -= ref.y; atT.z -= ref.z; } if(comps){ comps.base.y -= ref.y; comps.base.z -= ref.z; } }     // 特別任務：偏差以瞄準的劫匪計算
   const boreY = S.dist * Math.tan(elev) - cart.sh;
   shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor, dv, aimErr,
-    elev, yaw, dialE, dialW, unit: prefs.unit, t0: T, n: shotsUsed + 1,
+    elev, yaw, dialE, dialW, unit: prefs.unit, fig, ref, t0: T, n: shotsUsed + 1,
     drop: base.at ? boreY - base.at.y : null, boreY};
   shotsUsed++;
   state = 'flight';
@@ -1461,7 +1719,8 @@ function onImpact(){
   state = 'cycling';
   setTimeout(() => { if(state === 'cycling') state = 'ready'; refreshHUD(); }, 900);
   const p = s.impact;
-  if(s.hit){
+  if(S.sp){ /* 見 spImpact */ }
+  else if(s.hit){
     if(S.target !== 'paper') effects.push({type: 'spark', x: p.x - .5, y: p.y, z: p.z, t0: T});
     plateHits.push({y: p.y, z: p.z});
     if(S.target !== 'paper') plateSwing = T;
@@ -1472,6 +1731,7 @@ function onImpact(){
   }
   lastImpact = {x: p.x, y: p.y, z: p.z};
   shots.unshift(s);
+  if(S.sp) spImpact(s);
   tutOnShot(s);
   showToast(resultLine(s), s.hit ? 'hit' : 'miss');
   setTab('result');
@@ -1657,6 +1917,7 @@ const STAR_RULE = TR('每關打完 5 發才結算：命中 1～2 發 ★、3 發
 
 function cm(m){ const a = Math.abs(m); return a >= 1 ? a.toFixed(2) + ' m' : Math.round(a * 100) + ' cm'; }
 function resultLine(s, brief){
+  if(s.fig) return s.fig.r === 'hos' ? TR('打到人質了！', 'You hit a hostage!') : TR(`劫匪倒下，飛行 ${s.impact.t.toFixed(2)} 秒`, `Robber down. Flight time ${s.impact.t.toFixed(2)} s`);
   if(s.hit) return TR(`命中！飛行 ${s.impact.t.toFixed(2)} 秒`, `Hit! Flight time ${s.impact.t.toFixed(2)} s`);
   if(s.short) return TR(`打到地上，落在目標前 ${Math.round(S.dist - s.impact.x)} m`, `Hit the ground ${Math.round(S.dist - s.impact.x)} m short of the target`);
   const a = s.atT, parts = [];
@@ -1668,7 +1929,8 @@ function resultLine(s, brief){
 function laserRange(){
   const v = viewDir();
   const r = S.plateR / S.dist;
-  if(Math.hypot(v.y, v.p) <= r * 1.05) return S.dist;
+  if(S.sp){ const d = spRange(v); if(d) return d; }
+  else if(Math.hypot(v.y, v.p) <= r * 1.05) return S.dist;
   const th = v.p;
   if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0) return x1; }
   if(th < hill.slope){
@@ -1766,6 +2028,7 @@ function frame(now){
     drawWindCard();
     updateTraj();
     tutFrame(dt);
+    spFrame(dt);
     perfFrame(dt, performance.now() - t0);
   }
   requestAnimationFrame(frame);
@@ -1847,13 +2110,18 @@ function updateStatus(){
     line = TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`); big = TR('準備', 'Ready');
     sub = `${levelIdx >= 0 ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
   }
+  if(S.sp && state !== 'flight'){
+    if(!shot) line = TR(`劫匪 ${spAlive('bad').length} · 人質 ${spAlive('hos').length} · ${S.dist} m`, `Robbers ${spAlive('bad').length} · Hostages ${spAlive('hos').length} · ${S.dist} m`);
+    if(S.sp.time) big = mmss(spLeft);
+    sub = TR(`劫匪剩 ${spAlive('bad').length}　|　子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Robbers ${spAlive('bad').length} | Rounds ${left} | Breath ${Math.round(breath * 100)}%`);
+  }
   $('#stLine').textContent = line; $('#stBig').textContent = big; $('#stSub').textContent = sub;
 }
 function azName(a){ const n = [TR('北', 'N'),TR('東北', 'NE'),TR('東', 'E'),TR('東南', 'SE'),TR('南', 'S'),TR('西南', 'SW'),TR('西', 'W'),TR('西北', 'NW')]; return n[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
 function refreshTop(){
   if(!S) return;
   const lat = S.lat >= 0 ? TR(`北緯 ${S.lat}°`, `${S.lat}°N`) : TR(`南緯 ${-S.lat}°`, `${-S.lat}°S`);
-  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · ${TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`)} · ${S.target === 'paper' ? TR('靶紙寬', 'Paper width') : TR('鋼板直徑', 'Plate size')} ${Math.round(S.plateR * 200)} cm<br>` +
+  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · ${TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`)}${S.sp ? TR(` · 劫匪 ${S.sp.figs.filter(f => f.r === 'bad').length} 人`, ` · ${S.sp.figs.filter(f => f.r === 'bad').length} robbers`) : ` · ${S.target === 'paper' ? TR('靶紙寬', 'Paper width') : TR('鋼板直徑', 'Plate size')} ${Math.round(S.plateR * 200)} cm`}<br>` +
     `${lat} · ${TR(`射向 ${azName(S.az)}（${S.az}°）`, `Facing ${azName(S.az)} (${S.az}°)`)} · ${S.temp}°C · ${TR(`海拔 `, `Alt `)}${S.alt} m` + (S.fxCor ? '' : ' · <span style="color:#e2604f">' + TR('地球已停止轉動', 'Earth stopped') + '</span>');
 }
 let toastTimer = 0;
@@ -1876,7 +2144,7 @@ function renderTab(){
   const body = $('#tabBody');
   if(!S){ body.innerHTML = ''; return; }
   if(curTab === 'mission') body.innerHTML = missionHTML();
-  else if(curTab === 'result') { body.innerHTML = (ended && levelIdx >= 0 ? `<div class="btns endRow">${endBtns()}</div>` : '') + resultHTML(); bindEnd(body); drawCharts(); }
+  else if(curTab === 'result') { body.innerHTML = (ended && (levelIdx >= 0 || S.sp) ? `<div class="btns endRow">${endBtns()}</div>` : '') + resultHTML(); bindEnd(body); drawCharts(); }
   else if(curTab === 'table') body.innerHTML = tableHTML();
   else if(curTab === 'settings'){ body.innerHTML = settingsHTML(); bindSettings(); }
 }
@@ -1885,6 +2153,7 @@ function refreshAll(){ refreshHUD(); refreshTop(); renderTab(); }
 function missionHTML(){
   let h = `<h3>${S.name}</h3>`;
   if(S.desc) h += `<p>${S.desc}</p>`;
+  if(S.sp) h += spRules(S.sp);
   if(S.tut){
     h += `<h4>${TR(`教學步驟`, `Steps`)}</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${mt(st.text())}</li>`).join('')}</ol>`;
   }
@@ -1899,7 +2168,7 @@ function missionHTML(){
     <kbd>R</kbd><span>${TR(`雷射測距（十字中心）`, `Laser rangefinder (crosshair)`)}</span>
     <kbd>V</kbd><span>${TR(`顯示 / 隱藏彈道動畫`, `Show / hide trajectory animation`)}</span>
     <kbd>${TR(`方向鍵`, `Arrow keys`)}</kbd><span>${TR(`微調瞄準`, `Fine aiming`)}</span></div>`;
-  h += `<h4>${TR(`重點`, `Key point`)}</h4><p class="muted">${TR(`調刻度會讓<b>畫面</b>移動（槍沒有動，是瞄準線動了），調完要把十字重新放回鋼板上再開槍。也可以不調刻度，直接用十字下方的刻度點「抬高瞄準」。`, `Dialing moves the <b>view</b> (the line of sight moves, not the rifle). After dialing, put the crosshair back on the plate before firing. Or skip dialing and hold over with the marks below the crosshair. `)}</p>`;
+  h += `<h4>${TR(`重點`, `Key point`)}</h4><p class="muted">${TR(`調刻度會讓<b>畫面</b>移動（槍沒有動，是瞄準線動了），調完要把十字重新放回目標上再開槍。也可以不調刻度，直接用十字下方的刻度點「抬高瞄準」。`, `Dialing moves the <b>view</b> (the line of sight moves, not the rifle). After dialing, put the crosshair back on the target before firing. Or skip dialing and hold over with the marks below the crosshair. `)}</p>`;
   if(shots.length){
     h += `<h4>${TR(`射擊紀錄`, `Shot log`)}</h4><div class="log">`;
     for(const s of shots) h += `<div><span>${TR(`第 ${s.n} 發`, `Shot ${s.n}`)}</span><span class="${s.hit ? 'hit' : 'miss'}">${s.hit ? TR('命中', 'Hit') : resultLine(s, true)}</span></div>`;
@@ -1941,7 +2210,7 @@ function resultHTML(){
     if(!s.hit){
       const ne = fmtClicks(ce), nw = fmtClicks(cw);
       h += `<h4>${TR(`下一發怎麼修正`, `Correction for the next shot`)}</h4><p>${TR(`高低 <b>`, `Elevation <b>`)}${ne === 0 ? TR('不用動', 'no change') : (ne > 0 ? TR('上調 ', 'up ') : TR('下調 ', 'down ')) + Math.abs(ne) + TR(' 格', ' clicks')}${TR(`</b>、風偏 <b>`, `</b>, windage <b>`)}${nw === 0 ? TR('不用動', 'no change') : (nw > 0 ? TR('右調 ', 'right ') : TR('左調 ', 'left ')) + Math.abs(nw) + TR(' 格', ' clicks')}</b><br>
-        <span class="muted">${TR(`（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回鋼板上。）`, `(${prefs.unit === 'MIL' ? '0.1 MIL per click' : '1/4 MOA per click'}. The wind changes, so treat this as a guide. Put the crosshair back on the plate after dialing.)`)}</span></p>`;
+        <span class="muted">${TR(`（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回目標上。）`, `(${prefs.unit === 'MIL' ? '0.1 MIL per click' : '1/4 MOA per click'}. The wind changes, so treat this as a guide. Put the crosshair back on the target after dialing.)`)}</span></p>`;
     }
   } else if(s.short){
     h += `<p class="muted">${TR(`子彈還沒飛到目標就落地了，仰角太低。看彈道表確認要上調幾格。`, `The bullet hit the ground before reaching the target. Check the dope table for how far to dial up. `)}</p>`;
@@ -1984,33 +2253,34 @@ function drawTraj(sideCv, topCv, s, ft){
   // 側面
   let c = sideCv;
   let g = c.getContext('2d'), w = c.width, h = c.height, pad = 26;
-  let yMin = -S.plateR * 2, yMax = S.plateR * 2;
+  const ry = s.ref ? s.ref.y : 0, rz = s.ref ? s.ref.z : 0;
+  let yMin = ry - S.plateR * 2, yMax = ry + S.plateR * 2;
   for(const se of series) for(const q of se.p){ if(q.x > xMax) break; yMin = Math.min(yMin, q.y); yMax = Math.max(yMax, q.y); }
   const yr = yMax - yMin; yMin -= yr * .08; yMax += yr * .08;
   const X = x => pad + (x / xMax) * (w - pad - 8), Y = y => 8 + (yMax - y) / (yMax - yMin) * (h - 30);
   g.fillStyle = '#0b0e12'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#2a333d'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(xMax), Y(0)); g.stroke(); g.setLineDash([]);
   g.fillStyle = '#8b96a3'; g.font = '11px sans-serif'; g.fillText(TR('瞄準線', 'Line of sight'), X(0) + 4, Y(0) - 4);
-  g.fillStyle = '#ecebe4'; g.fillRect(X(S.dist) - 2, Y(S.plateR), 4, Math.max(2, Y(-S.plateR) - Y(S.plateR)));
+  g.fillStyle = '#ecebe4'; g.fillRect(X(S.dist) - 2, Y(S.plateR + ry), 4, Math.max(2, Y(-S.plateR) - Y(S.plateR)));
   for(const se of series) line(g, se, q => X(q.x), q => Y(q.y));
   g.fillStyle = '#8b96a3';
   g.fillText(`${TR(`最高 `, `Max `)}${cm(yMax / 1.08)}`, w - 90, 18);
   g.fillText('0', X(0) - 6, h - 6); g.fillText(`${S.dist.toLocaleString()} m`, X(S.dist) - 30, h - 6);
   // 俯視（往上 = 往目標）
   c = topCv; g = c.getContext('2d'); w = c.width; h = c.height;
-  let zMax = S.plateR * 1.5;
+  let zMax = Math.abs(rz) + S.plateR * 1.5;
   for(const se of series) for(const q of se.p){ if(q.x > xMax) break; zMax = Math.max(zMax, Math.abs(q.z + (se.spin ? sd(q.t) : 0))); }
   zMax *= 1.15;
   const ZX = z => w / 2 + z / zMax * (w / 2 - 20), ZY = x => h - 22 - (x / xMax) * (h - 44);
   g.fillStyle = '#0b0e12'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#2a333d'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(ZX(0), ZY(0)); g.lineTo(ZX(0), ZY(xMax)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#ecebe4'; g.fillRect(ZX(-S.plateR), ZY(S.dist) - 2, Math.max(3, ZX(S.plateR) - ZX(-S.plateR)), 4);
+  g.fillStyle = '#ecebe4'; g.fillRect(ZX(rz - S.plateR), ZY(S.dist) - 2, Math.max(3, ZX(S.plateR) - ZX(-S.plateR)), 4);
   g.fillStyle = '#8b96a3'; g.font = '11px sans-serif';
-  g.fillText(`${S.dist.toLocaleString()} m`, ZX(S.plateR) + 6, ZY(S.dist) + 4);
+  g.fillText(`${S.dist.toLocaleString()} m`, ZX(rz + S.plateR) + 6, ZY(S.dist) + 4);
   g.fillText(TR('你', 'You'), ZX(0) - 6, h - 6);
   g.fillText(TR(`左右範圍 ±${cm(zMax)}（放大顯示）`, `Width ±${cm(zMax)} (exaggerated)`), 6, 14);
   for(const se of series) line(g, se, q => ZX(q.z + (se.spin ? sd(q.t) : 0)), q => ZY(q.x));
-  if(s.atT && done){ g.fillStyle = '#f2b23a'; g.beginPath(); g.arc(ZX(s.atT.z), ZY(S.dist), 4, 0, Math.PI * 2); g.fill(); }
+  if(s.atT && done){ g.fillStyle = '#f2b23a'; g.beginPath(); g.arc(ZX(s.atT.z + rz), ZY(S.dist), 4, 0, Math.PI * 2); g.fill(); }
   g.fillStyle = '#f2b23a'; g.beginPath(); g.moveTo(w - 18, 14); g.lineTo(w - 24, 26); g.lineTo(w - 12, 26); g.fill();
   g.fillStyle = '#8b96a3'; g.fillText(TR('目標', 'Target'), w - 30, 40);
 }
@@ -2085,7 +2355,7 @@ function sgn(n, pos, neg){ return n === 0 ? '0' : (n > 0 ? pos : neg) + ' ' + Ma
 
 // 設定
 function settingsHTML(){
-  const lock = levelIdx >= 0;
+  const lock = levelIdx >= 0 || !!S.sp;
   const dis = lock ? 'disabled' : '';
   const F = lock ? S : free;
   const clockOpts = sel => Object.keys(CLOCK_NAMES).map(k => `<option value="${k}" ${+k === +sel ? 'selected' : ''}>${CLOCK_NAMES[k]}</option>`).join('');
@@ -2130,7 +2400,7 @@ function bindSettings(){
   on('sLast', 'change', e => { prefs.showLast = e.target.checked; persist(); });
   on('sTraj', 'change', e => { prefs.trajAnim = e.target.checked; trajHidden = false; persist(); });
   on('fArmory', 'click', () => showArmory(true));
-  if(levelIdx >= 0) return;
+  if(levelIdx >= 0 || S.sp) return;
   const read = () => {
     free.dist = Math.max(100, Math.min(3000, +$('#fDist').value || 1000));
     free.plateR = +$('#fPlate').value;
@@ -2263,6 +2533,7 @@ async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {
   };
   const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun();
   const tries = [...(gun ? keys.map(s => [s, {gun: {stringValue: gun}}]) : []), ...(gunOnly ? [] : keys.map(s => [s, {}]))];
+  if(!hide && starsTotal() > 90) for(const [s, x] of [...tries]) tries.push([s, {...x, stars: {integerValue: '90'}}]);   // 舊規則最多只收 90 顆
   let err = new Error('no secret');
   for(const [s, extra] of tries){
     try{
@@ -2468,7 +2739,7 @@ function showQuizResult(){
 
 function showMenu(){
   const r = equipped();
-  const total = starsTotal(), max = LEVELS.length * 3;
+  const total = starsTotal(), max = LEVELS.length * 3 + SPECIALS.length;
   openOverlay(`<div class="modal title">
     <div class="ttl">
       <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
@@ -2514,6 +2785,7 @@ function showMenu(){
 }
 
 // 關卡選單
+let lvTab = 'main';
 function showLevels(){
   let lv = '';
   save.tut = save.tut || {};
@@ -2532,12 +2804,16 @@ function showLevels(){
     }
     lv += '</div>';
   });
+  if(lvTab === 'sp') lv = `<p class="muted" style="margin:4px 0 10px">${TR('人質救援：讓所有劫匪倒下就過關，打到人質就失敗。每關 1 顆星，跟一般任務的星星一起算。', 'Hostage rescue: stop every robber to pass; hitting a hostage fails. Each mission gives 1 star, added to your total.')}</p><div class="levels">` + SPECIALS.map((M, i) => `<button class="lv" data-sp="${i}"><div class="n">${M.place} · ${M.dist} m${M.time ? ' · ⏱ ' + mmss(M.time) : ''}</div><div class="t">${i + 1}. ${M.name}</div><div class="sg">${TR(`劫匪 ${M.figs.filter(f => f.r === 'bad').length} · 人質 ${M.figs.filter(f => f.r === 'hos').length} · 子彈 ${M.rounds}`, `Robbers ${M.figs.filter(f => f.r === 'bad').length} · Hostages ${M.figs.filter(f => f.r === 'hos').length} · Rounds ${M.rounds}`)}</div><div class="s">${(save.sp || {})[i] ? '★' : '☆'}</div></button>`).join('') + '</div>';
   openOverlay(`<div class="modal">
     <h2>${TR(`選擇任務`, `Choose a mission`)}</h2>
+    <div class="lvTabs"><button data-lt="main" class="${lvTab === 'main' ? 'primary' : ''}">${TR('一般任務', 'Missions')} <small>★ ${starsTotal() - spDone()} / ${LEVELS.length * 3}</small></button><button data-lt="sp" class="${lvTab === 'sp' ? 'primary' : ''}">${TR('特別任務', 'Special missions')} <small>★ ${spDone()} / ${SPECIALS.length}</small></button></div>
     <div class="muted">${TR(`使用中的槍：${equipped().name}（${equipped().cal}）。建議口徑只是參考，用什麼槍由你決定。`, `Current rifle: ${equipped().name} (${equipped().cal}). Suggested calibers are only advice. Use whatever you like. `)}</div>
     <div class="lvScroll">${lv}</div>
     <div class="btns"><button id="lBack">${TR(`返回`, `Back`)}</button><button id="lArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
   </div>`);
+  overlay.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { lvTab = b.dataset.lt; showLevels(); });
+  overlay.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => showSpBrief(+b.dataset.sp));
   overlay.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => showBrief(+b.dataset.lv));
   overlay.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { closeOverlay(); startTutorial(+b.dataset.tut); });
   $('#lBack').onclick = showMenu;
@@ -2983,25 +3259,28 @@ function showHelp(){
   $('#hBack').onclick = showMenu;
 }
 
-function showBrief(i){
-  const L = LEVELS[i], r = equipped();
-  const lat = L.lat >= 0 ? TR(`北緯 ${L.lat}°`, `${L.lat}°N`) : TR(`南緯 ${-L.lat}°`, `${-L.lat}°S`);
+function turretNote(L){
   // 用你的槍估算這個距離要調多少（不算風）
   const atm = atmosphere(L.temp, L.alt);
-  const gg = effGun(r.id);
+  const gg = effGun(equipped().id);
   const res = simulate({cart: gg, atm, elev: zeroAngle(gg), yaw: 0, winds: null, cor: null, targetX: L.dist, maxX: L.dist + 5, dt: .001});
   const need = res.at ? -res.at.y / L.dist / MIL : 99;
   let note;
   if(need <= gg.turret) note = `<span class="hit">${TR(`轉輪夠用：這個距離大約要上調 ${need.toFixed(1)} MIL（轉輪最多 ${gg.turret}）。`, `Enough turret travel: you need about ${need.toFixed(1)} MIL up (max ${gg.turret}). `)}</span>`;
   else if(need <= gg.turret + 10) note = `<span style="color:var(--amber)">${TR(`轉輪不太夠：大約要 ${need.toFixed(1)} MIL，轉輪只有 ${gg.turret}，剩下要用十字下方刻度抬高瞄準。`, `Not quite enough travel: you need about ${need.toFixed(1)} MIL and the turret has ${gg.turret}. Hold over with the reticle marks for the rest. `)}</span>`;
   else note = `<span class="miss">${TR(`這把槍很難打到：大約要 ${need.toFixed(1)} MIL，遠超過轉輪 ${gg.turret} MIL ＋ 十字刻度。`, `Very hard with this rifle: you need about ${need.toFixed(1)} MIL, far more than the ${gg.turret} MIL turret plus the reticle marks. `)}</span>`;
+  return note;
+}
+function showBrief(i){
+  const L = LEVELS[i], r = equipped();
+  const lat = L.lat >= 0 ? TR(`北緯 ${L.lat}°`, `${L.lat}°N`) : TR(`南緯 ${-L.lat}°`, `${-L.lat}°S`);
   openOverlay(`<div class="modal">
     <div class="muted">${TR(`第 ${i + 1} 關`, `Level ${i + 1}`)}</div><h2>${L.name}</h2>
     <p>${L.desc}</p>
     <div class="keys" style="margin-top:12px">
       <span class="muted">${TR(`建議口徑`, `Suggested caliber`)}</span><span>${L.suggest}</span>
       <span class="muted">${TR(`你的槍`, `Your rifle`)}</span><span>${TR(`${r.name}（${r.cal}）`, `${r.name} (${r.cal})`)}</span>
-      <span class="muted"></span><span>${note}</span>
+      <span class="muted"></span><span>${turretNote(L)}</span>
       <span class="muted">${TR(`距離</span>`, `Distance</span>`)}<span>${L.dist.toLocaleString()} m · ${TR(`鋼板直徑`, `Plate size`)} ${Math.round(L.plateR * 200)} cm</span>
       <span class="muted">${TR(`位置`, `Location`)}</span><span>${lat} · ${TR(`射向 ${azName(L.az)}（${L.az}°）`, `Facing ${azName(L.az)} (${L.az}°)`)}</span>
       <span class="muted">${TR(`天氣`, `Weather`)}</span><span>${L.temp}°C · ${TR(`海拔 `, `Alt `)}${L.alt} m${L.showWind ? '' : TR(' · 不顯示風速', ' · no wind numbers')}</span>
@@ -3033,7 +3312,7 @@ function showLevelEnd(ok, stars, hits){
   $('#eMenu').onclick = showMenu;
   const ea = $('#eArm'); if(ea) ea.onclick = () => showArmory(false, showLevels);
 }
-function retryLevel(){ closeOverlay(); if(MOBILE) $('#panel').classList.add('hidden'); startLevel(levelIdx); }
+function retryLevel(){ closeOverlay(); if(MOBILE) $('#panel').classList.add('hidden'); restartCurrent(); }
 // 打完一關、關掉結算視窗看結果時，畫面上留著「再來一次／下一關」
 function showEndBar(on){
   const b = $('#endBar');
@@ -3042,12 +3321,12 @@ function showEndBar(on){
   b.innerHTML = endBtns();
   bindEnd(b);
 }
-function endBtns(){ return `<button class="primary" data-end="retry">${TR(`↻ 再來一次`, `↻ Try again`)}</button>${levelIdx + 1 < LEVELS.length && save.progress[levelIdx] ? '<button data-end="next">' + TR('下一關', 'Next level') + '</button>' : ''}<button data-end="menu">${TR(`選單`, `Menu`)}</button>`; }
+function endBtns(){ return `<button class="primary" data-end="retry">${TR(`↻ 再來一次`, `↻ Try again`)}</button>${(S.sp ? spIdx + 1 < SPECIALS.length && (save.sp || {})[spIdx] : levelIdx + 1 < LEVELS.length && save.progress[levelIdx]) ? '<button data-end="next">' + TR('下一關', 'Next level') + '</button>' : ''}<button data-end="menu">${TR(`選單`, `Menu`)}</button>`; }
 function bindEnd(el){
   el.querySelectorAll('[data-end]').forEach(x => x.onclick = () =>
-    x.dataset.end === 'retry' ? retryLevel() : x.dataset.end === 'next' ? showBrief(levelIdx + 1) : showMenu());
+    x.dataset.end === 'retry' ? retryLevel() : x.dataset.end === 'next' ? (S.sp ? showSpBrief(spIdx + 1) : showBrief(levelIdx + 1)) : showMenu());
 }
-function restartCurrent(){ if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
+function restartCurrent(){ if(spIdx >= 0) startSpecial(spIdx); else if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
 function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
 function startFree(){ buildScenario(free, -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
 
@@ -3274,14 +3553,14 @@ const MOBILE_HELP = `<h4>${TR(`操作（手機）`, `Controls (phone)`)}</h4><di
 function setLang(l){
   if((l === 'en') === EN && prefs.lang) return;
   prefs.lang = l; persist();
-  try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx})); }catch(e){}
+  try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx, sp: spIdx})); }catch(e){}
   location.reload();
 }
 let resume = null;
 try{ resume = JSON.parse(sessionStorage.getItem('resume')); sessionStorage.removeItem('resume'); }catch(e){}
 if(resume){
   overlay.classList.add('hidden');
-  if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
+  if(resume.sp >= 0) startSpecial(resume.sp); else if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
   setTab('settings'); $('#panel').classList.remove('hidden'); resize();
 } else { showMenu(); lbFirstRun(); }
 requestAnimationFrame(frame);

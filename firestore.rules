@@ -11,7 +11,7 @@ service cloud.firestore {
         && d.keys().hasAll(['name', 'stars', 'tut', 'updated', 'h', 's'])
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 16
         && !d.name.matches('.*[/.#$<>`\\[\\]\\\\].*')
-        && d.stars is int && d.stars >= -1 && d.stars <= 90
+        && d.stars is int && d.stars >= -1 && d.stars <= 200
         && d.tut is int && d.tut >= 0 && d.tut <= 5
         && (!('gun' in d) || (d.gun is string && d.gun.matches('[a-z0-9]{1,16}')))
         && d.updated == request.time
