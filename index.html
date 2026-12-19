@@ -125,6 +125,7 @@
   body.mobile .endM h2{margin:0;font-size:19px} body.mobile .endM .stars{font-size:26px;line-height:1.1} body.mobile .endM p{margin:3px 0} body.mobile .endM .accBox{margin:4px 0}
   body.mobile .hasAcc .hitRow, body.mobile .hasAcc .hitRow + p{display:none}      /* 手機：彈著圖已經標出每一發，省下位置 */
   .logItem{padding:10px 0;border-top:1px solid var(--line)} .logItem b{font-size:16px} .logItem .muted{font-size:12px} .logItem ul{margin:6px 0 0;padding-left:20px;line-height:1.6}
+  .lbPick{display:flex;gap:8px;margin:0 0 6px} .lbPick select{flex:1;min-width:0;font-size:15px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--text)} .lbPick button{padding:8px 16px}
   .lvTabs{display:flex;gap:8px;margin:0 0 10px} .lvTabs button{flex:1;padding:9px 8px;font-weight:700} .lvTabs small{font-weight:400;white-space:nowrap}
   .spWho{display:flex;gap:16px;align-items:center} .spWho canvas{width:200px;flex:none} body.mobile .spWho canvas{width:160px}
   .lvScroll{max-height:62vh;overflow:auto;padding-right:6px;margin-top:8px}
@@ -1925,7 +1926,7 @@ function zeroDial(){
 
 // 星星：5 發裡命中 1～2 發 ★、3 發 ★★、4～5 發 ★★★
 // 五發精度：平均離靶心多遠、五發散布（最遠的兩發相距多少）。單位 MOA，不同距離才能互相比較
-// 最佳紀錄只存在這台裝置（save.acc），不會上傳排行榜
+// 最佳紀錄存在 save.acc；其中 r 是最準的那一輪（平均、散布、命中數），會上傳到每關排行榜
 function recordAcc(){
   const p = shots.map(x => x.atT);
   if(p.length < S.rounds || p.some(x => !x)) return S.acc = {bad: true, best: (save.acc || {})[levelIdx]};
@@ -1934,6 +1935,8 @@ function recordAcc(){
   const m = two(p.reduce((n, a) => n + Math.hypot(a.y, a.z), 0) / p.length / k), old = (save.acc || {})[levelIdx];
   g = two(g / k);
   const best = {m: old ? Math.min(old.m, m) : m, g: old ? Math.min(old.g, g) : g};
+  const pr = old && (old.r || {m: old.m, g: old.g});
+  best.r = pr && (pr.m < m || (pr.m === m && pr.g <= g)) ? pr : {m, g, h: levelHits()};
   save.acc = save.acc || {}; save.acc[levelIdx] = best; persist();
   return S.acc = {m, g, best, newM: !!old && m < old.m, newG: !!old && g < old.g, first: !old};
 }
@@ -1943,7 +1946,7 @@ function accHTML(){
   if(a.bad) return `<p class="muted accNote">${TR('有子彈沒飛到靶就落地，這次不算精度。', 'A round hit the ground before the target, so accuracy was not recorded.')}${a.best ? TR(`最佳：平均偏離 ${a.best.m.toFixed(2)} MOA、散布 ${a.best.g.toFixed(2)} MOA。`, ` Best: average ${a.best.m.toFixed(2)} MOA, group ${a.best.g.toFixed(2)} MOA.`) : ''}</p>`;
   return `<div class="accBox"><canvas data-acc width="300" height="300"></canvas><div><table class="accT"><tr><th>${TR('五發精度', '5-shot accuracy')}</th><th>${TR('這次', 'This time')}</th><th>${TR('最佳', 'Best')}</th></tr>
     <tr><td>${TR('平均離靶心', 'Average from center')}${tag(a.newM)}</td><td>${f(a.m)}</td><td>${f(a.best.m)}</td></tr><tr><td>${TR('五發散布', 'Group size')}${tag(a.newG)}</td><td>${f(a.g)}</td><td>${f(a.best.g)}</td></tr></table>
-    <div class="muted accNote">${TR('數字越小越準。最佳紀錄只有你自己看得到。', 'Smaller is better. Only you can see your best.')}</div></div></div>`;
+    <div class="muted accNote">${lb.name ? TR('數字越小越準。你最準的一輪會登上本關排行榜。', 'Smaller is better. Your most accurate round goes on this level\'s leaderboard.') : TR('數字越小越準。設定 ID 後就能登上本關排行榜。', 'Smaller is better. Set an ID to join this level\'s leaderboard.')}</div></div></div>`;
 }
 // 彈著圖：把五發畫在靶上，離太遠時自動縮小
 function drawAcc(el){
@@ -2565,9 +2568,20 @@ function favGun(){
   const n = save.guns || {}, cur = (lb.sent || {}).gun;
   return RIFLES.map(r => r.id).filter(id => n[id] > 0).sort((a, b) => n[b] - n[a] || (b === cur) - (a === cur))[0] || '';
 }
-let lbNoGun = false;   // 資料庫規則還不收 gun 欄位時，這次連線就不再送
-// 寫一筆成績，回傳有沒有存到 gun。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
-async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {}){
+let lbNoGun = false, lbNoAcc = false;   // 資料庫規則還不收 gun／acc 欄位時，這次連線就不再送
+// 每關精度壓成一個字串：關卡:平均,散布,命中;…（MOA × 100；舊紀錄沒有命中數就留空）
+function accStr(){
+  const n = v => Math.min(99999, Math.round(v * 100)), o = [];
+  for(let i = 0; i < LEVELS.length; i++){ const a = (save.acc || {})[i], q = a && (a.r || a); if(q) o.push(`${i}:${n(q.m)},${n(q.g)},${q.h ?? ''}`); }
+  return o.join(';');
+}
+function accParse(t){
+  const o = {};
+  for(const p of String(t || '').split(';')){ const q = /^(\d{1,2}):(\d{1,5}),(\d{1,5}),([0-5]?)$/.exec(p); if(q) o[+q[1]] = {m: q[2] / 100, g: q[3] / 100, h: q[4] === '' ? null : +q[4]}; }
+  return o;
+}
+// 寫一筆成績，回傳實際存到的 {gun, acc}。extraOnly：只有 gun／acc 變了。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
+async function lbWrite(name, {create = false, hide = false, extraOnly = false} = {}){
   const next = newSecret();
   lb.pending = next; lbPersist();             // 萬一送出後斷線，下次還能用這組證明
   const fields = {
@@ -2576,8 +2590,9 @@ async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {
     tut: {integerValue: String(hide ? 0 : tutDone())},
     h: {stringValue: await sha64(next)},
   };
-  const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun();
-  const tries = [...(gun ? keys.map(s => [s, {gun: {stringValue: gun}}]) : []), ...(gunOnly ? [] : keys.map(s => [s, {}]))];
+  const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun(), acc = hide || lbNoAcc ? '' : accStr();
+  const gx = gun ? {gun: {stringValue: gun}} : {}, sets = [...(acc ? [{...gx, acc: {stringValue: acc}}] : []), ...(gun ? [gx] : []), ...(extraOnly ? [] : [{}])];
+  const tries = sets.flatMap(x => keys.map(s => [s, x]));
   if(!hide && starsTotal() > 90) for(const [s, x] of [...tries]) tries.push([s, {...x, stars: {integerValue: '90'}}]);   // 舊規則最多只收 90 顆
   let err = new Error('no secret');
   for(const [s, extra] of tries){
@@ -2587,7 +2602,8 @@ async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {
         currentDocument: create ? {exists: false} : {exists: true}}]);
       lb.secret = next; lb.pending = ''; lb.prevPending = ''; lbPersist();
       if(gun && !extra.gun) lbNoGun = true;
-      return extra.gun ? gun : '';
+      if(acc && !extra.acc) lbNoAcc = true;
+      return {gun: extra.gun ? gun : '', acc: extra.acc ? acc : ''};
     }catch(e){ err = e; if(e.status !== 'PERMISSION_DENIED') break; }
   }
   lb.prevPending = lb.pending; lb.pending = ''; lbPersist();
@@ -2596,11 +2612,11 @@ async function lbWrite(name, {create = false, hide = false, gunOnly = false} = {
 // 設定或更改 ID
 async function lbSetName(name){
   const same = lb.name && nameKey(lb.name) === nameKey(name) && lb.secret;
-  let gun;
-  if(same){ gun = await lbWrite(name); lb.name = name; }
+  let got;
+  if(same){ got = await lbWrite(name); lb.name = name; }
   else{
     const oldName = lb.name, oldSecret = lb.secret;
-    try{ gun = await lbWrite(name, {create: true}); }
+    try{ got = await lbWrite(name, {create: true}); }
     catch(e){
       if(e.status === 'FAILED_PRECONDITION' || e.status === 'ALREADY_EXISTS' || e.status === 'NOT_FOUND') throw Object.assign(new Error(TR('這個 ID 已經有人用了，換一個吧', 'That ID is taken. Try another one')), {taken: true});
       throw e;
@@ -2614,19 +2630,19 @@ async function lbSetName(name){
     }
     lb.name = name;
   }
-  lb.skip = false; lb.sent = {stars: starsTotal(), tut: tutDone(), gun}; lbPersist();
+  lb.skip = false; lb.sent = {stars: starsTotal(), tut: tutDone(), ...got}; lbPersist();
 }
-// 星星、教學或最常用的槍有變就上傳（等 6 秒合併，避免連續送）
+// 星星、教學、最常用的槍或每關精度有變就上傳（等 6 秒合併，避免連續送）
 let lbTimer = 0;
 function lbSync(){
   if(!lbOn() || !lb.name || !lb.secret) return;
   const now = {stars: starsTotal(), tut: tutDone()};
   const same = lb.sent && lb.sent.stars === now.stars && lb.sent.tut === now.tut;
-  if(same && (lbNoGun || !favGun() || lb.sent.gun === favGun())) return;
+  if(same && (lbNoGun || !favGun() || lb.sent.gun === favGun()) && (lbNoAcc || !accStr() || lb.sent.acc === accStr())) return;
   clearTimeout(lbTimer);
   lbTimer = setTimeout(async () => {
-    try{ now.gun = await lbWrite(lb.name, {gunOnly: same}); lb.sent = now; lbPersist(); }
-    catch(e){ if(same && e.status === 'PERMISSION_DENIED'){ lbNoGun = true; return; } console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
+    try{ Object.assign(now, await lbWrite(lb.name, {extraOnly: same})); lb.sent = now; lbPersist(); }
+    catch(e){ if(same && e.status === 'PERMISSION_DENIED'){ lbNoGun = lbNoAcc = true; return; } console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
   }, 6000);
 }
 function fsVal(v){ return v.integerValue != null ? +v.integerValue : v.stringValue != null ? v.stringValue : v.timestampValue || null; }
@@ -2679,21 +2695,49 @@ function showIdPrompt(backFn){
   $('#idSkip').onclick = () => { if(first){ lb.skip = true; lbPersist(); } (backFn || showMenu)(); };
 }
 
-// 排行榜畫面
-async function showLeaderboard(backFn){
-  const back = backFn || showMenu;
+// 每一關的精度排行：平均離靶心小的在前，一樣就比散布
+let lbLv = 0, lbCache = null;
+async function lbLevelHTML(i){
+  if(!lbCache || Date.now() - lbCache.t > 30000) lbCache = {t: Date.now(), rows: await lbTop(300)};
+  const me = lb.name ? nameKey(lb.name) : '', L = LEVELS[i], k = L.dist * MOA;
+  const list = lbCache.rows.filter(x => nameKey(x.name) !== me).map(x => ({name: x.name, a: accParse(x.acc)[i]}));
+  if(me) list.push({name: lb.name, me: true, a: accParse(accStr())[i]});       // 自己的用這台裝置上最新的
+  const rows = list.filter(x => x.a).sort((a, b) => a.a.m - b.a.m || a.a.g - b.a.g);
+  let h = '';
+  if(rows.length){
+    h = `<table class="lbT"><tr><th>${TR('名次', 'Rank')}</th><th>ID</th><th>${TR('平均離靶心', 'Avg from center')}</th><th>${TR('五發散布', 'Group size')}</th><th>${TR('命中', 'Hits')}</th></tr>`;
+    let rank = 0, pv = null;
+    const f = v => `${v.toFixed(2)} MOA <small class="muted">${cm(v * k)}</small>`;
+    rows.forEach((x, n) => { if(!pv || pv.m !== x.a.m || pv.g !== x.a.g){ rank = n + 1; pv = x.a; }
+      h += `<tr class="${x.me ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(x.name)}${x.me ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${f(x.a.m)}</td><td>${f(x.a.g)}</td><td>${x.a.h == null ? '—' : x.a.h + ' / 5'}</td></tr>`; });
+    h += '</table>';
+  } else h = `<p class="muted">${TR('這一關還沒有人留下精度紀錄，成為第一個吧！', 'Nobody has an accuracy record on this level yet. Be the first!')}</p>`;
+  if(!me) h += `<p class="muted">${TR('設定 ID 之後，你的精度就會出現在這裡。', 'Set an ID and your accuracy will appear here.')}</p>`;
+  else if(!rows.some(x => x.me)) h += `<p class="muted">${TR('你還沒有這一關的紀錄，五發都飛到靶的距離才會記錄。', 'You have no record here yet. All five rounds must reach the target to count.')}</p>`;
+  return h;
+}
+// 排行榜畫面：lv 是關卡編號時顯示那一關的精度排行，沒有就顯示星星總排行
+async function showLeaderboard(backFn, lv = null){
+  const back = backFn || showMenu, isLv = lv != null;
+  if(isLv) lbLv = lv;
   openOverlay(`<div class="modal" style="max-width:680px">
     <h2>${TR(`排行榜</h2>`, `Leaderboard</h2>`)}
+    <div class="lvTabs"><button id="lbAll" class="${isLv ? '' : 'primary'}">${TR('星星總排行', 'Total stars')}</button><button id="lbLvB" class="${isLv ? 'primary' : ''}">${TR('每關精度排行', 'Accuracy by level')}</button></div>
+    ${isLv ? `<div class="lbPick"><button id="lbP" ${lv ? '' : 'disabled'}>◀</button><select id="lbSel">${LEVELS.map((L, i) => `<option value="${i}" ${i === lv ? 'selected' : ''}>${TR(`第 ${i + 1} 關`, `Level ${i + 1}`)} · ${L.dist.toLocaleString()} m · ${L.name}</option>`).join('')}</select><button id="lbN" ${lv + 1 < LEVELS.length ? '' : 'disabled'}>▶</button></div>` : ''}
     <div id="lbBody"><p class="muted">${lbOn() ? TR('讀取中…', 'Loading…') : TR('排行榜還沒設定好（缺少 Firebase 設定）。', 'The leaderboard is not set up (missing Firebase settings). ')}</p></div>
-    <div class="btns"><button id="lbBack">${TR(`返回`, `Back`)}</button><button id="lbName">${lb.name ? TR(`更改 ID（${escH(lb.name)}）`, `Change ID (${escH(lb.name)})`) : TR('設定 ID', 'Set ID')}</button>
+    <div class="btns qzNav"><button id="lbBack">${TR(`返回`, `Back`)}</button><button id="lbName">${lb.name ? TR(`更改 ID（${escH(lb.name)}）`, `Change ID (${escH(lb.name)})`) : TR('設定 ID', 'Set ID')}</button>
       ${lbOn() ? '<button id="lbRe">' + TR('重新整理', 'Refresh') + '</button>' : ''}</div></div>`);
   $('#lbBack').onclick = back;
-  $('#lbName').onclick = () => showIdPrompt(() => showLeaderboard(backFn));
+  $('#lbName').onclick = () => showIdPrompt(() => showLeaderboard(backFn, lv));
+  const go = i => showLeaderboard(backFn, i);
+  $('#lbAll').onclick = () => go(null); $('#lbLvB').onclick = () => go(lbLv);
+  if(isLv){ $('#lbP').onclick = () => go(lv - 1); $('#lbN').onclick = () => go(lv + 1); $('#lbSel').onchange = e => go(+e.target.value); }
   if(!lbOn()) return;
-  $('#lbRe').onclick = () => showLeaderboard(backFn);
+  $('#lbRe').onclick = () => { lbCache = null; go(lv); };
+  const body = $('#lbBody');         // 切換很快時，舊的結果會寫到已經拿掉的元素，不會蓋到新的畫面
   try{
+    if(isLv){ body.innerHTML = await lbLevelHTML(lv); return; }
     const rows = await lbTop(50);
-    const body = $('#lbBody'); if(!body) return;
     const me = starsTotal();
     let h = `<table class="lbT"><tr><th>${TR(`名次`, `Rank`)}</th><th>ID</th><th>${TR(`★ 星星`, `★ Stars`)}</th><th>${TR(`教學</th>`, `Tutorials</th>`)}<th>${TR(`最常用的槍`, `Favorite rifle`)}</th></tr>`;
     let rank = 0, prev = null;
@@ -2711,7 +2755,7 @@ async function showLeaderboard(backFn){
     if(!lb.name) h += `<p class="muted" style="margin-top:10px">${TR(`設定 ID 之後，你的星星就會出現在這裡。`, `Set an ID and your stars will appear here. `)}</p>`;
     body.innerHTML = h;
   }catch(e){
-    const body = $('#lbBody'); if(body) body.innerHTML = `<p class="miss">${TR(`讀取失敗：`, `Could not load: `)}${escH(e.message)}</p>`;
+    body.innerHTML = `<p class="miss">${TR(`讀取失敗：`, `Could not load: `)}${escH(e.message)}</p>`;
   }
 }
 // 第一次進遊戲：請玩家輸入 ID
@@ -2784,17 +2828,18 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-19', title: TR('每關精度排行榜', 'Accuracy Leaderboard for Every Level'), items: [
+    TR('30 個一般任務各有自己的排行榜，比平均離靶心多遠', 'Each of the 30 missions has its own leaderboard, ranked by average distance from center'),
+    TR('看得到每位玩家的平均、五發散布和命中幾發', 'See every player\'s average, group size and hits'),
+    TR('結算畫面、關卡說明和排行榜都可以打開', 'Open it from the results window, the briefing or the leaderboard')]},
   {date: '2026-12-19', title: TR('五發精度與更新日誌', '5-Shot Accuracy and What\'s New'), items: [
     TR('一般任務打完會顯示彈著圖、平均離靶心和五發散布', 'Missions now end with an impact chart, your average distance from center and your group size'),
-    TR('每一關會保留你的最佳精度，只有自己看得到', 'Your best accuracy is kept for each mission, and only you can see it'),
+    TR('每一關會保留你的最佳精度', 'Your best accuracy is kept for each mission'),
     TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]},
   {date: '2026-12-19', title: TR('特別任務：人質救援', 'Special Missions: Hostage Rescue'), items: [
     TR('任務頁新增 12 關特別任務，場景有城市、深山、峽谷、雪山、沙漠和夜晚', '12 special missions in the city, mountains, canyon, snow, desert and at night'),
     TR('所有劫匪倒下就過關，打到人質就失敗', 'Stop every robber to pass; hitting a hostage fails the mission'),
     TR('每關 1 顆星，跟一般任務的星星一起算', 'Each one gives 1 star, added to your total')]},
-  {date: '2026-12-19', title: TR('場景升級', 'Scenery Upgrade'), items: [
-    TR('14 種主題場景，加入樹木、建築和天氣', '14 themed landscapes with trees, buildings and weather'),
-    TR('手機跑得慢時會自動降低畫質', 'Graphics quality drops automatically on slower phones')]},
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -3350,9 +3395,10 @@ function showBrief(i){
       <span class="muted">${TR(`位置`, `Location`)}</span><span>${lat} · ${TR(`射向 ${azName(L.az)}（${L.az}°）`, `Facing ${azName(L.az)} (${L.az}°)`)}</span>
       <span class="muted">${TR(`天氣`, `Weather`)}</span><span>${L.temp}°C · ${TR(`海拔 `, `Alt `)}${L.alt} m${L.showWind ? '' : TR(' · 不顯示風速', ' · no wind numbers')}</span>
     </div>
-    <div class="btns"><button class="primary" id="bGo">${TR(`開始</button>`, `Start</button>`)}<button id="bArm">${TR(`換槍</button>`, `Change rifle</button>`)}<button id="bBack">${TR(`返回`, `Back`)}</button></div></div>`);
+    <div class="btns"><button class="primary" id="bGo">${TR(`開始</button>`, `Start</button>`)}<button id="bArm">${TR(`換槍</button>`, `Change rifle</button>`)}<button id="bLb">${TR('本關排行榜', 'Level ranking')}</button><button id="bBack">${TR(`返回`, `Back`)}</button></div></div>`);
   $('#bGo').onclick = () => { closeOverlay(); startLevel(i); };
   $('#bArm').onclick = () => showArmory(false, () => showBrief(i));
+  $('#bLb').onclick = () => showLeaderboard(() => showBrief(i), i);
   $('#bBack').onclick = showLevels;
 }
 let newUnlocks = [];
@@ -3368,6 +3414,7 @@ function showLevelEnd(ok, stars, hits){
       ${ok && hasNext ? '<button class="primary" id="eNext">' + TR('下一關', 'Next level') + '</button>' : ''}
       <button id="eRetry" ${ok && hasNext ? '' : 'class="primary"'}>${TR(`↻ 再來一次`, `↻ Try again`)}</button>
       <button id="eView">${TR(`看結果`, `View result`)}</button>
+      <button id="eLb">${TR('本關排行榜', 'Level ranking')}</button>
       ${newUnlocks.length ? '<button id="eArm">' + TR('去倉庫', 'Armory') + '</button>' : ''}
       <button id="eMenu">${TR(`選單`, `Menu`)}</button></div></div>`;
   newUnlocks = [];
@@ -3377,6 +3424,7 @@ function showLevelEnd(ok, stars, hits){
   $('#eRetry').onclick = retryLevel;
   $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
   $('#eMenu').onclick = showMenu;
+  $('#eLb').onclick = () => showLeaderboard(() => showLevelEnd(ok, stars, hits), levelIdx);
   const ea = $('#eArm'); if(ea) ea.onclick = () => showArmory(false, showLevels);
 }
 function retryLevel(){ closeOverlay(); if(MOBILE) $('#panel').classList.add('hidden'); restartCurrent(); }
