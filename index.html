@@ -375,7 +375,7 @@ const PARTS = {
     {id: 'match', name: TR('精密浮置槍管', 'Free-floated match barrel'), unlock: 26, desc: TR('手工研磨、槍管不碰護木：散布 −40%。', 'Hand-lapped and not touching the handguard: −40% dispersion.'), fx: {disp: .6}},
   ]},
   muzzle: {label: TR('槍口', 'Muzzle'), opts: [
-    {id: 'none',  name: TR('無', 'None'),         unlock: 0,  desc: TR('沒有槍口裝置。', 'No muzzle device.')},
+    {id: 'none',  name: TR('原廠', 'Factory'),    unlock: 0,  desc: TR('原廠槍口。', 'Factory muzzle.')},
     {id: 'brake', name: TR('槍口制退器', 'Muzzle brake'), unlock: 12, desc: TR('把火藥氣體往兩側排：後座力 −40%。', 'Vents gas to the sides: −40% recoil.'), fx: {kick: .6, brake: 1}},
     {id: 'supp',  name: TR('消音器', 'Suppressor'),     unlock: 20, desc: TR('槍聲變小、後座力 −25%、初速 +1%；前端變重，晃動 +3%。', 'Quieter shots, −25% recoil, +1% velocity. Front-heavy: +3% sway.'), fx: {kick: .75, v0: 1.01, sway: 1.03, quiet: 1, weight: .6}},
   ]},
@@ -2197,7 +2197,7 @@ function showMenu(){
       </div>
       <div class="equipCard">
         <div class="muted">${TR(`目前裝備`, `Equipped`)}</div>
-        <canvas id="eqCv" width="340" height="96"></canvas>
+        <canvas id="eqCv" width="800" height="226" style="width:100%;display:block"></canvas>
         <div class="rn">${r.name}</div>
         <div class="muted">${r.cal} · ${r.bullet} · ${TR(`初速 ${r.v0} m/s`, `${r.v0} m/s`)}</div>
         <div class="muted" style="margin-top:6px">${lb.name ? `${TR(`ID：<b`, `ID: <b`)} style="color:var(--text)">${escH(lb.name)}</b>` : TR('還沒設定 ID', 'No ID yet')}</div>
@@ -2268,51 +2268,235 @@ function rifleStats(r){
   return rifleStatCache[ck] = {turretReach: turretReach || 3200, superReach: superReach || 3200, e1000, d1000};
 }
 
-// 畫槍的側面剪影（原創造型）
-function drawRifle(c, r, locked){
-  if(!c) return;
-  const g = c.getContext('2d'), w = c.width, h = c.height;
-  g.clearRect(0, 0, w, h);
-  const s = w / 340, body = locked ? '#3a4048' : '#2a2f35', edge = locked ? '#4a515a' : '#596572';
-  const big = r.mass > .02, cy = h * .56;
-  const x0 = 12 * s, stockL = 78 * s, recL = 62 * s, barL = (r.barrel * 300) * s;
-  const xb = x0 + stockL + recL, xe = Math.min(w - (r.quiet ? 46 : 8) * s, xb + barL);
-  const bt = (2.4 + r.mass * 60) * s;
-  g.fillStyle = body; g.strokeStyle = edge; g.lineWidth = 1;
-  // 槍托
-  g.beginPath();
-  g.moveTo(x0, cy - 10 * s); g.lineTo(x0 + stockL, cy - 9 * s); g.lineTo(x0 + stockL, cy + 8 * s);
-  g.lineTo(x0 + stockL - 22 * s, cy + 9 * s); g.lineTo(x0 + 30 * s, cy + 18 * s); g.lineTo(x0, cy + 20 * s); g.closePath();
-  g.fill(); g.stroke();
-  // 托腮板
-  g.fillRect(x0 + 18 * s, cy - 16 * s, 36 * s, 5 * s);
-  // 機匣與護木
-  g.fillRect(x0 + stockL, cy - 9 * s, recL + 46 * s, 15 * s);
-  // 握把與扳機護圈
-  g.beginPath(); g.moveTo(x0 + stockL + 6 * s, cy + 6 * s); g.lineTo(x0 + stockL + 18 * s, cy + 6 * s); g.lineTo(x0 + stockL + 12 * s, cy + 26 * s); g.lineTo(x0 + stockL, cy + 26 * s); g.closePath(); g.fill();
-  g.strokeStyle = body; g.lineWidth = 2 * s; g.beginPath(); g.arc(x0 + stockL + 28 * s, cy + 9 * s, 7 * s, 0, Math.PI); g.stroke();
-  // 彈匣
-  g.fillStyle = body; g.fillRect(x0 + stockL + 38 * s, cy + 6 * s, (big ? 18 : 13) * s, (big ? 20 : 14) * s);
-  // 槍管
-  g.fillRect(xb, cy - 4 * s - bt / 2 + 2 * s, xe - xb, bt);
-  // 槍口制退器
-  const base = RIFLES.find(x => x.id === r.id);
-  if(r.quiet){ g.fillStyle = locked ? '#444b54' : '#16191d'; g.fillRect(xe - 2 * s, cy - 2 * s - bt * 1.35, 40 * s, bt * 2.7); g.fillStyle = edge; g.fillRect(xe + 34 * s, cy - 2 * s - bt * 1.35, 2 * s, bt * 2.7); }
-  else if(r.brake || (base && base.kick >= 5)){ g.fillStyle = edge; g.fillRect(xe - 16 * s, cy - 2 * s - bt, 16 * s, bt * 2); }
-  // 腳架
-  g.strokeStyle = body; g.lineWidth = 2.2 * s;
-  const bx = x0 + stockL + recL + 40 * s;
-  g.beginPath(); g.moveTo(bx, cy + 6 * s); g.lineTo(bx - 8 * s, cy + 30 * s); g.moveTo(bx, cy + 6 * s); g.lineTo(bx + 8 * s, cy + 30 * s); g.stroke();
-  // 瞄準鏡
-  const sl = (60 + r.magMax * 2.2) * s, sx = x0 + stockL + 4 * s, sy = cy - 22 * s, sr = (5 + r.magMax * .08) * s;
-  g.fillStyle = locked ? '#444b54' : '#1b1f24';
-  g.fillRect(sx + 12 * s, sy - sr * .55, sl - 24 * s, sr * 1.1);
-  g.beginPath(); g.moveTo(sx, sy - sr); g.lineTo(sx + 14 * s, sy - sr * .55); g.lineTo(sx + 14 * s, sy + sr * .55); g.lineTo(sx, sy + sr); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(sx + sl, sy - sr * 1.25); g.lineTo(sx + sl - 18 * s, sy - sr * .55); g.lineTo(sx + sl - 18 * s, sy + sr * .55); g.lineTo(sx + sl, sy + sr * 1.25); g.closePath(); g.fill();
-  g.fillRect(sx + sl * .42, sy - sr * 1.2, 8 * s, sr * .7);
-  g.fillStyle = body; g.fillRect(sx + 18 * s, sy + sr * .5, 6 * s, cy - 9 * s - sy - sr * .5); g.fillRect(sx + sl - 34 * s, sy + sr * .5, 6 * s, cy - 9 * s - sy - sr * .5);
-  if(!locked){ g.fillStyle = '#f2b23a'; g.fillRect(sx + sl * .42, sy - sr * 1.2, 8 * s, 2 * s); }
-}
+// 槍的側面圖：照真槍的外形與比例畫。單位是公厘，槍管中心線 y = 0（往下為正），槍托底在 x = 0
+// 改裝（槍管、槍口、瞄準鏡、槍托）會直接反映在圖上
+const GUN_ART = (() => {
+  let g;
+  const BLK = '#3b4046', POLY = '#30353a', STEEL = '#8d959d', GREEN = '#5d6845', GREY = '#6b6a62', SCOPE = '#2b2f34';
+  const tone = (c, k) => { const n = parseInt(c.slice(1), 16); return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join(',') + ')'; };
+  const grad = (y0, y1, stops) => { const q = g.createLinearGradient(0, y0, 0, y1); for(const [p, c] of stops) q.addColorStop(p, c); return q; };
+  // 平面零件：上緣受光、往下變暗，邊緣有一條反光
+  function body(d, c, y0, y1){
+    const p = new Path2D(d);
+    g.fillStyle = grad(y0, y1, [[0, tone(c, .3)], [.14, tone(c, .13)], [.55, c], [1, tone(c, -.42)]]);
+    g.fill(p, 'evenodd');
+    g.save(); g.clip(p, 'evenodd'); g.translate(0, 1.5); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1.8; g.stroke(p); g.restore();
+    g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1.1; g.stroke(p);
+  }
+  const R = (x, y, w, h, r = 3) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+  const box = (x, y, w, h, c, r) => body(R(x, y, w, h, r), c, y, y + h);
+  // 圓柱（槍管、鏡筒），兩端半徑可以不同
+  function cyl(x0, x1, y, r0, c, r1 = r0){
+    const m = Math.max(r0, r1);
+    g.fillStyle = grad(y - m, y + m, [[0, tone(c, -.25)], [.1, tone(c, .05)], [.27, tone(c, .55)], [.42, tone(c, .12)], [.7, tone(c, -.35)], [.92, tone(c, -.62)], [1, tone(c, -.4)]]);
+    g.beginPath(); g.moveTo(x0, y - r0); g.lineTo(x1, y - r1); g.lineTo(x1, y + r1); g.lineTo(x0, y + r0); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.stroke();
+  }
+  const ring = (x, y, r, w, c) => cyl(x, x + w, y, r, c);
+  // 凹槽、開孔
+  function hole(d, see){ const p = new Path2D(d); g.fillStyle = see ? '#14181c' : '#0b0d0f'; g.fill(p); g.save(); g.translate(0, 1.2); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; g.stroke(p); g.restore(); g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = .8; g.stroke(p); }
+  const slots = (x0, x1, y, h, n, gap = 9) => { const w = (x1 - x0 + gap) / n - gap; for(let i = 0; i < n; i++) hole(R(x0 + i * (w + gap), y, w, h, h / 2)); };
+  const slant = (x0, x1, y, h, n, k = 9, gap = 9) => { const w = (x1 - x0 - k + gap) / n - gap; for(let i = 0; i < n; i++){ const x = x0 + i * (w + gap); hole(`M${x} ${y + h}L${x + k} ${y}H${x + k + w}L${x + w} ${y + h}Z`); } };
+  const screw = (x, y, r = 4) => { g.fillStyle = '#6d747b'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#0d0f11'; g.beginPath(); g.arc(x, y, r * .5, 0, 7); g.fill(); };
+  // 皮卡汀尼導軌：y 是導軌頂
+  function rail(x0, x1, y, c = BLK){ box(x0, y + 4, x1 - x0, 6, c, 1); for(let x = x0; x < x1 - 4; x += 10){ g.fillStyle = tone(c, .28); g.fillRect(x, y, 5.6, 2); g.fillStyle = tone(c, -.05); g.fillRect(x, y + 2, 5.6, 3.4); } }
+  function trigger(x, y, c = BLK){
+    g.strokeStyle = '#0b0d0f'; g.lineWidth = 6.5; const p = new Path2D(`M${x - 24} ${y - 2}Q${x - 24} ${y + 25} ${x - 4} ${y + 26}H${x + 18}Q${x + 33} ${y + 24} ${x + 35} ${y - 2}`); g.stroke(p); g.strokeStyle = tone(c, .12); g.lineWidth = 4; g.stroke(p);
+    g.strokeStyle = '#a9b0b6'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x, y - 2); g.quadraticCurveTo(x + 8, y + 9, x + 1, y + 19); g.stroke();
+  }
+  // 槍機拉柄
+  function bolt(x, y, c = STEEL, big){ const k = big ? 1.3 : 1; g.lineCap = 'round'; g.strokeStyle = '#0c0e10'; g.lineWidth = 11 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7 * k, y + 27 * k); g.stroke(); g.strokeStyle = tone(c, .1); g.lineWidth = 7.5 * k; g.stroke(); g.lineCap = 'butt';
+    const bx = x - 9 * k, by = y + 33 * k, r = 10 * k, q = g.createRadialGradient(bx - r * .3, by - r * .4, 1, bx, by, r); q.addColorStop(0, tone(BLK, .6)); q.addColorStop(.5, BLK); q.addColorStop(1, '#0c0e10'); g.fillStyle = q; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); }
+  // 手槍式握把
+  function grip(x, y, c = POLY, h = 98){
+    body(`M${x} ${y}H${x + 46}Q${x + 41} ${y + 18} ${x + 34} ${y + 34}Q${x + 28} ${y + 54} ${x + 18} ${y + h}Q${x + 16} ${y + h + 5} ${x + 8} ${y + h + 3}L${x - 20} ${y + h - 5}Q${x - 27} ${y + h - 8} ${x - 24} ${y + h - 16}Q${x - 10} ${y + 46} ${x - 9} ${y + 26}Q${x - 8} ${y + 8} ${x} ${y}Z`, c, y, y + h);
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; for(let i = 0; i < 6; i++){ const yy = y + 36 + i * 8.5, xx = x - 3 - i * 2.4; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + 27 - i * .6, yy + 4); g.stroke(); }
+  }
+  function mag(x, y, w, h, c = BLK, lean = 4){
+    body(`M${x} ${y}H${x + w}L${x + w + lean} ${y + h - 7}H${x + lean}Z`, c, y - 4, y + h);
+    g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; for(let i = 1; i < 4; i++){ g.beginPath(); g.moveTo(x + w * i / 4 + 1, y + 6); g.lineTo(x + w * i / 4 + lean, y + h - 11); g.stroke(); }
+    box(x + lean - 3, y + h - 8, w + 6, 8, c, 2);
+  }
+  // 腳架：x,y = 固定點，f = 腳底高度
+  function bipod(x, y, f, o = {}){
+    const c = o.c || BLK, k = o.heavy ? 1.45 : 1;
+    box(x - 17 * k, y, 34 * k, 13, c, 3);
+    for(const [dx, d] of [[17, -.4], [-13, 0]]){
+      const x1 = x + (dx > 0 ? 6 : -4), y1 = y + 12, x2 = x + dx * (o.heavy ? 1.5 : 1), L = Math.hypot(x2 - x1, f - y1);
+      g.save(); g.translate(x1, y1); g.rotate(Math.atan2(f - y1, x2 - x1));
+      const cc = d ? '#23272b' : c; cyl(0, L * .56, 0, 6.6 * k, cc); cyl(L * .52, L * .6, 0, 8 * k, cc); cyl(L * .6, L - 5, 0, 4.2 * k, d ? '#4a5056' : STEEL);
+      if(o.holes) for(let q = 10; q < L * .5; q += 11){ g.fillStyle = '#0b0d0f'; g.beginPath(); g.arc(q, 0, 2.6, 0, 7); g.fill(); }
+      g.restore(); box(x2 - 10 * k, f - 8, 20 * k, 8, '#24282c', 3);
+    }
+  }
+  // 瞄準鏡：x = 中心，y = 導軌頂
+  function scope(x, y, r){
+    const m = (r.mods || {}).scope, big = r.scopeBig, L = big ? 400 : 270 + r.magMax * 2.2, ob = big ? 34 : 23 + r.magMax * .2, tb = big ? 18 : 15.5, cy = y - (big ? 40 : 35);
+    if(m === 'rail' || big){ body(`M${x - 92} ${y - 9}L${x + 92} ${y - 2}V${y + 3}H${x - 92}Z`, STEEL, y - 10, y + 3); }
+    const a = x - L * .47, b = x + L * .53;
+    for(const q of [x - 62, x + 48]){ box(q, cy + tb - 6, 22, y - cy - tb + 8, BLK, 2); }
+    cyl(a + 70, b - 92, cy, tb, SCOPE);
+    cyl(a, a + 52, cy, 21, SCOPE); cyl(a + 52, a + 76, cy, 21, SCOPE, tb);
+    for(let i = 0; i < 7; i++){ g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(a + 36 + i * 4, cy - 20, 1.8, 40); }
+    cyl(b - 118, b - 72, cy, tb, SCOPE, ob); cyl(b - 72, b, cy, ob, SCOPE);
+    ring(b - 5, cy, ob + 1, 5, BLK); ring(a, cy, 22, 5, BLK);
+    if(big){ cyl(b, b + 46, cy, ob - 1, '#24282c'); ring(b + 43, cy, ob, 5, BLK); }
+    // 轉輪座、高低轉輪、視差轉輪
+    box(x - 28, cy - tb - 3, 50, tb * 2 + 6, SCOPE, 6);
+    const th = big ? 27 : 21; box(x - 17, cy - tb - th - 1, 28, th, SCOPE, 3); g.fillStyle = 'rgba(0,0,0,.5)'; for(let i = 0; i < 6; i++) g.fillRect(x - 14 + i * 4.2, cy - tb - th + 5, 1.6, th - 10);
+    g.fillStyle = '#f2b23a'; g.fillRect(x - 15, cy - tb - 5, 24, 1.8);
+    const q = g.createRadialGradient(x - 8, cy - 6, 1, x - 3, cy, 14); q.addColorStop(0, '#9aa2a9'); q.addColorStop(.35, '#4b5157'); q.addColorStop(1, '#14171a'); g.fillStyle = q; g.beginPath(); g.arc(x - 3, cy, 13, 0, 7); g.fill(); g.strokeStyle = '#0b0d0f'; g.lineWidth = 1; g.stroke();
+    for(const s of [x - 62, x + 48]){ box(s - 1, cy - tb - 3, 24, tb * 2 + 6, BLK, 4); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(s, cy - 1, 22, 1.6); screw(s + 5, cy + tb - 3, 2.4); screw(s + 17, cy + tb - 3, 2.4); }
+  }
+  // 槍口裝置，回傳前端 x
+  const MZ = {
+    none: (x, r) => { ring(x - 7, 0, r + .8, 7, STEEL); return x; },
+    thread: (x, r) => { cyl(x - 4, x + 20, 0, r + 1.6, BLK); return x + 20; },
+    ports: (x, r, n = 3, k = 2.1) => { const R0 = r * k, L = 20 + n * 18; cyl(x - 10, x + 8, 0, r * 1.4, BLK); cyl(x + 6, x + L, 0, R0, BLK); for(let i = 0; i < n; i++) hole(R(x + 16 + i * 18, -R0 * .72, 9.5, R0 * 1.44, 4)); return x + L; },
+    arrow: (x, r) => { cyl(x - 14, x + 14, 0, r * 1.35, BLK); body(`M${x + 8} -13L${x + 30} -33L${x + 62} -27V-20L${x + 70} -30L${x + 98} -21V21L${x + 70} 30L${x + 62} 20V27L${x + 30} 33L${x + 8} 13Z`, BLK, -33, 33); hole(`M${x + 34} -18L${x + 52} -15V15L${x + 34} 18Z`); hole(`M${x + 72} -17L${x + 87} -13V13L${x + 72} 17Z`); return x + 98; },
+    supp: (x, r) => { const R0 = Math.max(21, r * 1.95), L = r > 13 ? 300 : 225; cyl(x - 12, x + 10, 0, r * 1.5, BLK); cyl(x, x + L, 0, R0, '#2a2e32'); ring(x + 6, 0, R0 + 1.5, 26, BLK); for(let i = 0; i < 4; i++){ g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x + 10 + i * 5, -R0, 2, R0 * 2); } ring(x + L - 10, 0, R0 + .6, 10, BLK); return x + L; },
+  };
+  // 槍管＋槍口：x0 機匣端、x1 原廠槍口、r0/r1 半徑
+  function barrel(r, x0, x1, r0, r1, o = {}){
+    const m = r.mods || {}, f = r.barrel / CARTS[r.id].barrel, k = m.barrel === 'long' ? 1.22 : 1, x2 = x0 + (x1 - x0) * f, c = m.barrel === 'match' ? '#a3a9ae' : (o.c || BLK), e = r1 * k;
+    cyl(x0, x2, 0, r0 * k, c, e);
+    if(o.flute || m.barrel === 'match'){ const a = x0 + (o.from || 60), b = x2 - 46; for(const [y, w] of [[-e * .32, 2.6], [e * .42, 3]]){ g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = w; g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(a, y + w * .7); g.lineTo(b, y + w * .7); g.stroke(); g.lineCap = 'butt'; } }
+    if(r.quiet) return MZ.supp(x2, e);
+    if(r.brake) return MZ.ports(x2, e, 5, 2.1);   // 工房的制退器：5 孔，比原廠的長
+    return MZ[o.mz || 'none'](x2, e, o.n, o.k);
+  }
+  // 栓動機匣（圓頂、拋殼口）
+  function action(x0, x1, rad, c = BLK, o = {}){
+    cyl(x0 - 34, x0 + 8, 0, rad * .62, STEEL); cyl(x0 - 42, x0 - 28, 0, rad * .74, c);
+    cyl(x0, x1, 0, rad, c); const a = x0 + (x1 - x0) * .36, b = x0 + (x1 - x0) * .74;
+    hole(R(a, -rad * .52, b - a, rad * .95, 4)); cyl(a + 3, b - 3, -rad * .08, rad * .34, '#b4bbc1');
+    if(!o.noBolt) bolt(x0 + 10, 4, STEEL, o.big);
+  }
+  // 改裝槍托：可調托腮板
+  const cheek = (x0, x1, y, c = BLK) => { for(const q of [x0 + 26, x1 - 32]) cyl(q, q + 7, y + 13, 9, STEEL); body(`M${x0} ${y + 3}Q${x0 + 2} ${y - 10} ${x0 + 16} ${y - 10}H${x1 - 14}Q${x1} ${y - 9} ${x1} ${y + 6}H${x0}Z`, c, y - 10, y + 6); };
+  const pad = (x, y0, y1, w = 22) => { box(x, y0, w, y1 - y0, '#202428', 5); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.4; for(let y = y0 + 9; y < y1 - 5; y += 8){ g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x + w - 8, y); g.stroke(); } };
+  // 傳統步槍托（M700、T93 系列）
+  const sporter = (end, c, dy = 0) => body(`M14 ${16 + dy}L196 10Q250 8 280 25Q300 34 326 20L${end} 3Q${end + 12} 14 ${end + 5} 30L${end - 14} 38L520 50L372 48Q352 56 348 74Q343 94 322 92Q298 90 284 80Q262 68 236 73L20 138Q13 138 13 130Z`, c, 2, 130);
+  // 國際精密（AI）拇指孔槍托
+  const aiStock = (end, c) => body(`M30 2H290Q306 2 314 14L${end} 11L${end + 4} 40Q${end + 2} 47 ${end - 8} 47L590 55H420Q404 58 401 76L390 140Q388 148 377 148H342Q329 148 325 134L320 120Q312 106 286 108L180 124L30 134ZM290 66Q294 38 324 38Q352 40 347 70Q342 102 319 102Q290 100 290 66Z`, c, 0, 146);
+
+  // ---- 每把槍 ---- 回傳 {len, scopeX, railY, bip:[x,y], butt}
+  const GUNS = {
+    m700(r){
+      const e = barrel(r, 540, 1120, 15, 11.5); sporter(800, POLY); action(340, 545, 18); pad(0, 14, 139, 15);
+      rail(352, 540, -29); trigger(394, 48); box(452, 48, 78, 5, BLK, 2); screw(440, 50, 3.4); screw(542, 47, 3.4);
+      return {e, sx: 445, ry: -29, bip: [775, 36], ck: [60, 205, 10]};
+    },
+    t93(r){
+      const e = barrel(r, 540, 1110, 15.5, 12.5); sporter(800, '#33383a'); action(340, 545, 18); pad(0, 14, 139, 16);
+      // 可調長度的托底與後段調整輪
+      box(20, 34, 10, 84, STEEL, 2); box(30, 22, 12, 110, '#33383a', 3); rail(346, 700, -30); box(545, -22, 155, 20, BLK, 3);
+      trigger(394, 48); box(452, 48, 78, 5, BLK, 2); screw(440, 50, 3.4); screw(542, 47, 3.4);
+      return {e, sx: 445, ry: -30, bip: [770, 36], ck: [70, 210, 10]};
+    },
+    t93k1(r){
+      const e = barrel(r, 540, 1120, 15.5, 12.5, {mz: 'thread'}); sporter(810, '#2d3134'); action(340, 545, 18); pad(0, 14, 139, 16);
+      box(20, 34, 10, 84, STEEL, 2); box(30, 22, 12, 110, '#2d3134', 3); cheek(74, 212, 4, '#2d3134');
+      rail(346, 780, -30); box(545, -22, 235, 21, BLK, 3); trigger(394, 48); mag(448, 46, 74, 66);
+      return {e, sx: 445, ry: -30, bip: [778, 36]};
+    },
+    tikka(r){
+      const e = barrel(r, 530, 1060, 14, 11.5, {mz: 'thread'});
+      pad(0, 0, 122, 20); body('M24 6H74V24H150L232 14V44L160 52L92 96V116H24ZM74 46V82L140 46Z', BLK, 4, 116); cheek(58, 190, -2, POLY); screw(48, 60, 6); box(226, 2, 30, 48, BLK, 4); cyl(234, 246, 26, 20, STEEL);
+      action(312, 530, 18); body('M252 2H322L340 14H600V42L560 52H430L420 58H300L252 46Z', BLK, 0, 58); grip(272, 48); trigger(352, 54); mag(418, 48, 72, 66);
+      body('M520 -24H846L852 -14V24L842 34H520Z', BLK, -24, 34); slots(540, 832, -6, 9, 7); slots(540, 832, 14, 8, 7); rail(330, 846, -32);
+      return {e, sx: 425, ry: -32, bip: [800, 34], bt: 116};
+    },
+    awp(r){
+      const e = barrel(r, 560, 1120, 16, 12.5); aiStock(770, '#363b40'); action(340, 565, 18.5); pad(0, 0, 134, 18); box(20, 6, 8, 124, '#1d2124', 1);
+      rail(352, 545, -30); trigger(438, 56, POLY); mag(492, 53, 76, 42); for(const [x, y] of [[60, 60], [250, 30], [380, 30], [470, 34], [600, 32], [740, 28]]) screw(x, y);
+      return {e, sx: 450, ry: -30, bip: [752, 44], ck: [70, 235, 2]};
+    },
+    awm(r){
+      const e = barrel(r, 575, 1200, 17.5, 13.5, {flute: 1, from: 225, mz: 'ports', n: 3, k: 1.9}); aiStock(790, GREEN); action(340, 580, 19.5, BLK, {big: 1});
+      pad(0, -2, 136, 18); box(18, 8, 9, 118, STEEL, 2); cheek(64, 232, -6); rail(352, 560, -32); rail(690, 790, -32); for(const x of [700, 772]) box(x, -24, 10, 34, BLK, 2);
+      trigger(438, 56, POLY); mag(492, 53, 92, 50); box(590, 22, 130, 9, BLK, 2); for(let x = 592; x < 718; x += 10){ g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, 22, 4, 9); }
+      for(const [x, y] of [[60, 60], [250, 30], [380, 30], [470, 34], [745, 30]]) screw(x, y); cyl(96, 112, 136, 9, BLK); box(90, 140, 28, 8, BLK, 3);
+      return {e, sx: 452, ry: -32, bip: [768, 44]};
+    },
+    m2010(r){
+      const e = barrel(r, 560, 1160, 15, 12, {flute: 1, from: 330, mz: 'ports', n: 2, k: 1.75}), c = '#3d4247';
+      pad(0, 4, 118, 24); body('M28 8H70L84 18H196V50H168L150 66L140 112H62L52 96H28ZM86 34V52H132V34Z', c, 6, 114); cheek(62, 190, 0, '#2c3034'); for(const y of [64, 78, 92]) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(66, y, 66, 4); }
+      body('M194 12H262V54H194ZM212 24V40H240V24Z', c, 10, 54); cyl(256, 272, 30, 24, BLK);
+      action(318, 560, 18.5); body('M268 6H330L342 13H580V40L470 60H350L330 64H280L268 52Z', c, 4, 64); grip(282, 58, '#33373a', 92); trigger(364, 58); mag(436, 48, 90, 46, BLK, 2);
+      body('M545 -22H880L888 -12V22L876 32H560L545 20Z', c, -24, 32); slots(566, 872, -9, 9, 7); slots(566, 872, 13, 8, 7); rail(332, 884, -33, c);
+      return {e, sx: 440, ry: -33, bip: [830, 32], bt: 112};
+    },
+    t108(r){
+      const e = barrel(r, 540, 1150, 16, 13, {mz: 'thread'});
+      pad(0, -4, 128, 18); cyl(96, 258, 22, 15, BLK); body('M20 2H66V24H150L166 40V48H104L96 124H66L58 60L44 64V120H20Z', POLY, 0, 124); body('M58 -2Q58 -20 74 -20H176Q190 -18 190 -4V8H58Z', POLY, -20, 8); box(60, 118, 42, 9, '#202428', 3); cyl(246, 262, 22, 20, BLK);
+      action(318, 545, 19); body('M256 4H330L342 12H560V44L530 54H420L410 60H300Q262 58 256 40Z', BLK, 2, 60); grip(276, 54, '#2a2e32'); trigger(354, 56); mag(422, 50, 74, 70, '#2d3135');
+      body('M530 -24H800L822 14L806 34H560L530 22Z', BLK, -24, 34); slant(552, 796, -15, 12, 10, 7, 7); slots(552, 800, 10, 8, 7); rail(332, 800, -33);
+      return {e, sx: 430, ry: -33, bip: [765, 34]};
+    },
+    m200(r){
+      const e = barrel(r, 700, 1390, 20, 15, {mz: 'ports', n: 2, k: 1.5});
+      cyl(110, 292, 18, 6, STEEL); cyl(110, 292, 36, 6, STEEL); pad(0, -18, 106, 16); body('M16 -16Q18 -30 34 -30H160Q174 -28 174 -14V4H110V52L86 88V106H16Z', BLK, -30, 106); box(40, 12, 46, 7, '#1c2023', 3); cyl(58, 74, 122, 8, STEEL); box(52, 112, 28, 10, BLK, 2); box(61, 126, 10, 14, STEEL, 2); box(46, 138, 40, 12, BLK, 5);
+      cyl(252, 300, 0, 13, STEEL); bolt(290, 4, STEEL, 1); body('M286 -30H620V36L606 44H352L330 52H300L286 40Z', BLK, -30, 50); hole(R(396, -14, 150, 22, 5)); cyl(400, 542, -3, 8, '#aab1b7'); screw(312, 10); screw(580, 22); screw(360, 28);
+      grip(288, 48, POLY, 92); body('M244 136Q262 124 318 136L322 148Q284 160 246 150Z', BLK, 128, 156); trigger(368, 44); mag(424, 42, 118, 92);
+      cyl(620, 1010, 0, 25, BLK); for(const x of [640, 760, 930]) ring(x, 0, 28, 24, BLK); ring(990, 0, 27, 24, BLK);
+      body('M616 26H640V60H776L806 36V26H830V48L792 84H626Q616 84 616 74Z', BLK, 24, 84); for(let x = 650; x < 775; x += 21){ g.fillStyle = '#0b0d0f'; g.beginPath(); g.arc(x, 72, 6, 0, 7); g.fill(); }
+      rail(300, 620, -40);
+      return {e, sx: 440, ry: -40, bip: [945, 26], foot: 176, bt: 150};
+    },
+    t112(r){
+      const e = barrel(r, 700, 1330, 20, 16, {flute: 1, from: 190, mz: 'ports', n: 4, k: 1.75});
+      pad(0, -18, 118, 28); body('M32 -10H190V10H236V44H180L150 84L128 112H32ZM66 24V84H108L140 34V24Z', BLK, -12, 112); body('M40 -14Q42 -32 58 -32H204Q218 -30 218 -18V-8H40Z', POLY, -32, -8); cyl(80, 98, 122, 11, BLK); cyl(82, 96, 150, 9, BLK); box(74, 158, 30, 14, '#202428', 5);
+      body('M232 -2H300V56H232ZM248 14V34H284V14Z', BLK, -4, 56); action(330, 610, 24, BLK, {big: 1}); body('M296 4H352L366 16H640V46L590 60H400L384 66H296Z', BLK, 2, 66); grip(296, 60, '#2a2e32', 104); trigger(384, 62); mag(448, 56, 130, 92, '#2d3135', 3);
+      body('M596 -28H1000L1016 -8V22L1000 36H700L596 44Z', BLK, -28, 42); slant(650, 996, -20, 17, 8, 12, 12); slots(700, 996, 14, 9, 7); rail(340, 1000, -38);
+      return {e, sx: 455, ry: -38, bip: [965, 36], c: STEEL, foot: 176, bt: 160};
+    },
+    m82(r){ return barrett(r, BLK, 'arrow'); },
+    m107(r){ return barrett(r, GREY, 'ports'); },
+  };
+  function barrett(r, c, mz){
+    const A = mz === 'arrow', e = barrel(r, 900, A ? 1350 : 1300, 19, 16, {flute: 1, from: 190, mz, n: 4, k: 1.75});
+    // 尾端：托底與下方的開放框架
+    pad(0, -24, 122, 30); body('M30 -20H300V28H176L160 104H30ZM58 34V82H142L150 34Z', c, -24, 104);
+    if(!A){ cyl(84, 102, 122, 10, BLK); box(78, 112, 30, 10, BLK, 2); box(88, 128, 10, 20, STEEL, 2); box(76, 146, 34, 12, BLK, 5); }
+    // 前護木（橢圓散熱孔）
+    body('M760 -27H1060L1066 -20V20L1058 28H760Z', c, -27, 28); slots(790, 1048, -14, 11, 8, 10); slots(790, 1048, 8, 11, 8, 10);
+    // 上機匣與下機匣
+    body('M150 -32H790V30H150Z', c, -32, 34); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(155, 10); g.lineTo(786, 10); g.stroke();
+    body('M300 18H770L742 66H470L440 56H346L300 46Z', c, 14, 68); hole(R(560, -18, 120, 24, 4)); cyl(564, 676, -6, 9, '#aeb5bb'); bolt(690, -4, STEEL);
+    grip(338, 54, '#25292d', 100); trigger(424, 54); mag(520, 64, 128, 92, A ? BLK : '#3f4143', -6); for(const x of [320, 480, 600, 735]) screw(x, 32, 4.4);
+    // 提把（收在側面）與導軌
+    body('M690 62H706V78H800Q810 78 810 88V94H696Q690 92 690 86Z', '#24282c', 60, 94);
+    rail(A ? 400 : 300, A ? 740 : 1040, -42, A ? BLK : GREY);
+    return {e, sx: 530, ry: -42, bip: [975, 28], c: A ? null : GREY, holes: 1, foot: 176, bt: A ? 110 : 156};
+  }
+
+  return {
+    draw(c, r, locked){
+      const w = c.width, h = c.height, t = document.createElement('canvas'); t.width = w; t.height = h;
+      const out = c.getContext('2d'), paint = (k, ox, oy) => {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, ox, oy); g.lineJoin = 'round';
+        const a = GUNS[r.id](r), st = (r.mods || {}).stock, f = a.foot || 160;
+        if(st === 'chassis' && a.ck) cheek(...a.ck);
+        if(st === 'chassis'){ box(-14, 10, 12, 106, '#202428', 4); cyl(-4, 4, 34, 4, STEEL); cyl(-4, 4, 92, 4, STEEL); }
+        bipod(a.bip[0], a.bip[1], f, {heavy: st === 'heavy', c: a.c, holes: a.holes});
+        if(st === 'heavy') { const y = (a.bt || 130) - 2; body(`M20 ${f}Q2 ${(y + f) / 2} 26 ${y + 4}Q84 ${y - 8} 146 ${y + 4}Q172 ${(y + f) / 2} 156 ${f}Z`, '#8a7a58', y - 8, f); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(24, f - 9); g.lineTo(156, f - 9); g.stroke(); g.setLineDash([]); }
+        scope(a.sx, a.ry, r);
+        return {e: a.e, f};
+      };
+      g = t.getContext('2d');
+      const {e, f} = paint(1, 0, 0), L = e + 16, top = -125, H = f - top + 8, k = Math.min(w * .96 / L, h / H);
+      paint(k, (w - L * k) / 2 + 14 * k, (h - H * k) / 2 - top * k);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if(locked){ g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,20,25,.62)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
+      out.clearRect(0, 0, w, h);
+      // 背後的柔光：黑色的槍才看得清楚輪廓
+      out.save(); out.translate(w / 2, h * .5); out.scale(1, h / w); const q = out.createRadialGradient(0, 0, 0, 0, 0, w * .5); q.addColorStop(0, locked ? 'rgba(110,124,138,.16)' : 'rgba(150,166,182,.42)'); q.addColorStop(.6, locked ? 'rgba(110,124,138,.07)' : 'rgba(120,136,152,.2)'); q.addColorStop(1, 'rgba(110,124,138,0)'); out.fillStyle = q; out.fillRect(-w / 2, -w / 2, w, w); out.restore();
+      out.save(); out.shadowColor = 'rgba(0,0,0,.55)'; out.shadowBlur = h * .04; out.shadowOffsetY = h * .02; out.drawImage(t, 0, 0); out.restore();
+    },
+  };
+})();
+function drawRifle(c, r, locked){ if(c) GUN_ART.draw(c, r, locked); }
 
 // 倉庫
 function showArmory(inGame, backFn){
@@ -2327,7 +2511,7 @@ function showArmory(inGame, backFn){
     const r = Object.assign(effGun(r0.id), {name: r0.name});
     const un = isUnlocked(r0), st = rifleStats(r), on = r.id === cur.id;
     cards += `<div class="gun ${un ? '' : 'locked'} ${on ? 'on' : ''}">
-      <canvas width="300" height="86" data-gun="${r.id}"></canvas>
+      <canvas width="720" height="206" data-gun="${r.id}"></canvas>
       <div class="gh"><b>${r.name}</b>${on ? '<span class="tag">' + TR('使用中', 'In use') + '</span>' : ''}${r.modded ? '<span class="tag mod">' + TR('已改裝', 'Modified') + '</span>' : ''}${r.tw ? `<span class="tag tw">${r.tw}</span>` : ''}</div>
       <div class="muted">${r.cal} · ${r.bullet} · ${r.weight} kg</div>
       ${bar(TR('初速', 'Velocity'), r.v0 - 600, maxV - 600)}
@@ -2438,7 +2622,7 @@ function showWorkshop(inGame, backFn){
       <div class="wsBody">
         <div class="wsL">
           <div class="wsPick"><button id="wPrev">◀</button><select id="wSel">${RIFLES.map(r => `<option value="${r.id}" ${r.id === id ? 'selected' : ''} ${isUnlocked(r) ? '' : 'disabled'}>${isUnlocked(r) ? '' : '🔒 '}${r.name}</option>`).join('')}</select><button id="wNext">▶</button></div>
-          <canvas id="wsCv" width="640" height="150"></canvas>
+          <canvas id="wsCv" width="1280" height="300"></canvas>
           <div class="wsStats" data-keep>${stats}</div>
         </div>
         <div class="wsR">
@@ -2457,7 +2641,7 @@ function showWorkshop(inGame, backFn){
       <div class="wsList">${list}</div>
       <div class="wsMain">
         <div class="wsHead"><b>${CARTS[id].name}</b>${id === equipped().id ? '<span class="tag">' + TR('使用中', 'In use') + '</span>' : ''}</div>
-        <canvas id="wsCv" width="640" height="150"></canvas>
+        <canvas id="wsCv" width="1280" height="300"></canvas>
         ${slots}${tune}
       </div>
       <div class="wsStats">${stats}</div>
