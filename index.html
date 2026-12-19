@@ -530,6 +530,8 @@ const STD_ATM = atmosphere(15, 0);
 function spinDrift(t, sg){ return .0254 * 1.25 * (sg + 1.2) * Math.pow(t, 1.83); }
 
 // 座標：x 往目標、y 往上、z 往右；原點是瞄準鏡（眼睛）
+// 風對子彈的影響倍率：1 = 真實物理，.5 = 減半（遊戲難度用；彈道表、教學、結果都跟著變）
+const WIND_FX = .5;
 // winds: 三段風 [{wx,wz}]；cor: {lat, az} 或 null
 function simulate(o){
   const c = o.cart, k = o.atm.rho * Math.PI / (8 * c.bc * 703.0696), dt = o.dt || .001;
@@ -545,7 +547,7 @@ function simulate(o){
   const D = o.D || 1000;
   while(t < 16){
     let wx = 0, wz = 0;
-    if(o.winds){ const w = o.winds[x < D/3 ? 0 : x < 2*D/3 ? 1 : 2]; wx = w.wx; wz = w.wz; }
+    if(o.winds){ const w = o.winds[x < D/3 ? 0 : x < 2*D/3 ? 1 : 2]; wx = w.wx * WIND_FX; wz = w.wz * WIND_FX; }
     const rx = vx - wx, ry = vy, rz = vz - wz;
     const vr = Math.sqrt(rx*rx + ry*ry + rz*rz);
     const f = k * cdG7(vr / o.atm.a) * vr;
@@ -1775,7 +1777,7 @@ function tableHTML(){
     const b = sampleX(base.path, d); if(!b) continue;
     const wv = sampleX(wind.path, d);
     const e = cl(-b.y / d);
-    const wz = cl(-(wv.z - b.z) / d);
+    const wz = Math.round(-(wv.z - b.z) / d / cr * 10) / 10;   // 一位小數：乘上風速才不會差太多
     const sp = S.fxSpin ? cl(-spinDrift(b.t, cart.sg) / d) : 0;
     let corTd = '';
     if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgn(cl(-(c.z - b.z) / d), TR('右', 'R'), TR('左', 'L'))}</td><td>${sgn(cl(-(c.y - b.y) / d), TR('上', 'U'), TR('下', 'D'))}</td>`; }
@@ -2100,7 +2102,7 @@ function showMenu(){
   openOverlay(`<div class="modal title">
     <div class="ttl">
       <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
-      <div class="muted">${TR(`重力、空氣阻力、三段風、旋轉偏移、地球自轉：每一項都用真實公式計算。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. `)}</div>
+      <div class="muted">${TR(`重力、空氣阻力、三段風、旋轉偏移、地球自轉都用真實公式計算，其中風的影響減半，比較好上手。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. Wind effect is halved to make it easier. `)}</div>
     </div>
     <div class="titleGrid">
       <div class="menuBtns">
