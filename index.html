@@ -623,7 +623,7 @@ function zeroAngle(gun){
 let S = null;          // 目前場景
 let levelIdx = -1;     // -1 = 自由練習
 let hill = {h0: 400, slope: .28, top: 110};
-let props = [];        // 草叢、旗子
+let props = [];        // 會動的東西：旗子、靶（其他擺設在 scn.items）
 let plateHits = [];
 let lastImpact = null;
 let effects = [];
@@ -650,16 +650,9 @@ function buildScenario(src, idx, tIdx = -1){
   S.atm = atmosphere(S.temp, S.alt);
   S.gun = effGun(S.cart);
   S.zero = zeroAngle(S.gun);
-  hill = {h0: S.dist + 40, slope: .28, top: 110};
   // 場景物件
   const r = rng(Math.round(S.dist * 7 + S.lat * 13 + 99));
   props = [];
-  for(let i = 0; i < 160; i++){
-    const x = Math.max(80, S.dist * .15) + r() * (S.dist * .85 + 30);
-    const z = (r() - .5) * 2 * Math.max(6, x * .03);
-    if(Math.abs(z) < 2 && Math.abs(x - S.dist) < 20) continue;
-    props.push({type: 'bush', x, z, w: .6 + r() * 1.6, h: .3 + r() * .5, shade: r()});
-  }
   for(let i = 0; i < 3; i++){
     const x = S.dist * (i * 2 + 1) / 6;
     const side = i % 2 ? 1 : -1;
@@ -667,6 +660,7 @@ function buildScenario(src, idx, tIdx = -1){
   }
   props.push({type: 'target', x: S.dist, z: 0});
   props.sort((a, b) => b.x - a.x);
+  buildScene(r);
   plateHits = []; lastImpact = null; effects = []; plateSwing = -10;
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.dist / 90);
@@ -727,10 +721,10 @@ function viewDir(withRecoil = true){
 //  畫面
 // ================================================================
 const cv = document.getElementById('scope'), ctx = cv.getContext('2d');
-const tc = document.createElement('canvas'), tctx = tc.getContext('2d');
-let W = 0, H = 0, DPR = 1, timg = null, tbuf = null;
+const perf = {lv: 0, n: 0, dt: 0, js: 0};   // 自動降畫質（見 perfFrame）
+let W = 0, H = 0, DPR = 1;
 function resize(){
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min([2, 1.6, 1.25, 1][perf.lv], window.devicePixelRatio || 1);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
 }
@@ -746,66 +740,368 @@ function geom(){
 
 // 雜訊
 function h2(x, y){ let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
-function vn(x, y){
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1);
-  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+// ================================================================
+//  場景美術
+//  地面、山、樹和建築都不會動，所以先畫成一張圖（tile），瞄準時只移動那張圖；
+//  快移出邊界或換倍率時，才在背景一點一點畫下一張。手機因此不用每一格重算整個場景。
+// ================================================================
+const NS = new Float32Array(512 * 512);
+for(let i = 0; i < NS.length; i++) NS[i] = h2(i & 511, i >> 9);
+function ns(x, y){
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, a = ix & 511, b = (ix + 1) & 511, c = (iy & 511) << 9, d = ((iy + 1) & 511) << 9;
+  const ux = fx * fx * (3 - 2 * fx), p = NS[c + a] + (NS[c + b] - NS[c + a]) * ux, q = NS[d + a] + (NS[d + b] - NS[d + a]) * ux;
+  return p + (q - p) * fy * fy * (3 - 2 * fy);
 }
-const OCT = [[.45, .32], [2.5, .3], [14, .26], [70, .22]];
+const css = (c, a) => a == null ? `rgb(${c.map(Math.round).join(',')})` : `rgba(${c.map(Math.round).join(',')},${a})`;
+const lit = (c, k) => c.map(v => k > 0 ? v + (255 - v) * k : v * (1 + k));
 
-function renderTerrain(view, g){
-  const N = Math.max(120, Math.round(2 * g.R * prefs.quality));
-  if(tc.width !== N){ tc.width = tc.height = N; timg = tctx.createImageData(N, N); tbuf = new Uint32Array(timg.data.buffer); }
-  tbuf.fill(0);
-  const rpp = 2 * g.half / N, hr = N / 2;
-  const mirage = Math.max(0, S.temp) / 30 * .000012;
-  for(let j = 0; j < N; j++){
-    const dy = j + .5 - hr;
-    const span = Math.sqrt(Math.max(0, hr * hr - dy * dy));
-    const i0 = Math.max(0, Math.floor(hr - span)), i1 = Math.min(N, Math.ceil(hr + span));
-    let th = view.p + g.half - (j + .5) * rpp;
-    th += mirage * Math.sin(T * 9 + j * .35) * Math.min(1, mag / 15);
-    // 這一列射線打到哪裡
-    let x = Infinity, kind = 0; // 1 平地 2 山坡
-    if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0){ x = x1; kind = 1; } }
-    let x2 = Infinity;
-    if(!kind && th < hill.slope){ x2 = (EYE + hill.slope * hill.h0) / (hill.slope - th); }
-    for(let i = i0; i < i1; i++){
-      const ph = view.y - g.half + (i + .5) * rpp;
-      let r, gg, b, X = x, k = kind;
-      if(!k && x2 < Infinity){
-        const ridge = hill.top * (.72 + .18 * Math.sin(ph * 7 + 1) + .1 * Math.sin(ph * 23 + 2));
-        if(hill.slope * (x2 - hill.h0) <= ridge){ X = x2; k = 2; }
+// g 平地兩色、h 山坡兩色、p 斑塊色與比例、mt 遠山（近、遠）、sky 上下、fd 霧的距離、top 山坡高度（公尺）
+// trees 樹種、low 矮植物、things 擺設、wx 天氣、snow 遠山積雪比例
+const THEMES = {
+  meadow:  {g: [[60, 78, 38], [124, 134, 74]], h: [[74, 92, 46], [136, 142, 84]], p: [[126, 108, 74], .24], mt: [[92, 116, 112], [140, 158, 172]], sky: [[96, 140, 188], [204, 218, 224]], fd: 7000, top: 13, cloud: .55, trees: ['oak', 'oak2', 'pine', 'oak'], low: ['bush', 'grass', 'grass', 'rock'], things: ['hut', 'fence', 'pole', 'hay', 'hay']},
+  summer:  {g: [[108, 98, 52], [176, 158, 92]], h: [[116, 106, 58], [182, 162, 100]], p: [[150, 122, 78], .35], mt: [[138, 130, 112], [172, 168, 160]], sky: [[110, 150, 190], [226, 222, 206]], fd: 5200, top: 12, cloud: .2, trees: ['oak2', 'dead', 'oak2'], low: ['straw', 'straw', 'bush', 'rock'], things: ['hay', 'hay', 'hay', 'fence', 'pole', 'truck']},
+  valley:  {g: [[56, 74, 40], [112, 124, 70]], h: [[58, 76, 44], [116, 124, 78]], p: [[112, 110, 100], .34], mt: [[74, 98, 98], [124, 144, 160]], sky: [[92, 132, 176], [200, 212, 220]], fd: 7000, top: 17, cloud: .6, trees: ['pine', 'pine2', 'pine', 'oak'], low: ['bush', 'grass', 'rock', 'rock'], things: ['cabin', 'logs', 'fence', 'pole'], snow: .3},
+  autumn:  {g: [[92, 84, 44], [150, 132, 72]], h: [[96, 82, 46], [152, 128, 76]], p: [[126, 92, 52], .35], mt: [[112, 108, 104], [156, 158, 166]], sky: [[112, 138, 168], [218, 212, 200]], fd: 6500, top: 15, cloud: .6, trees: ['maple', 'maple2', 'pine', 'dead'], low: ['straw', 'grass', 'bush2', 'rock'], things: ['cabin', 'logs', 'fence', 'hay', 'pole']},
+  snow:    {g: [[186, 196, 208], [236, 240, 246]], h: [[176, 188, 202], [236, 240, 246]], p: [[112, 112, 108], .16], mt: [[128, 146, 168], [172, 186, 204]], sky: [[138, 160, 188], [218, 226, 234]], fd: 5200, top: 15, cloud: .7, trees: ['pineS', 'pineS', 'pineS2', 'dead'], low: ['rockS', 'bushS', 'rockS'], things: ['cabinS', 'fence', 'logs', 'pole'], wx: 'snow', snow: .9},
+  plateau: {g: [[122, 108, 78], [172, 156, 116]], h: [[112, 100, 78], [170, 152, 116]], p: [[98, 92, 84], .45], mt: [[118, 120, 134], [150, 166, 192]], sky: [[54, 96, 156], [176, 202, 224]], fd: 11000, top: 14, cloud: .35, trees: ['dead'], low: ['rock', 'rock', 'straw', 'rock2'], things: ['ruin', 'truck', 'cairn', 'cairn'], snow: .75},
+  desert:  {g: [[178, 146, 94], [220, 190, 134]], h: [[176, 138, 86], [222, 186, 128]], p: [[158, 116, 74], .3], mt: [[176, 136, 104], [198, 172, 148]], sky: [[112, 154, 192], [236, 220, 190]], fd: 5000, top: 14, cloud: .08, trees: ['cactus', 'cactus2'], low: ['rockD', 'straw', 'rockD', 'cactusS'], things: ['ruin', 'truck', 'barrels', 'pole'], wx: 'sand'},
+  canyon:  {g: [[126, 100, 68], [172, 142, 100]], h: [[132, 86, 60], [184, 132, 92]], p: [[112, 74, 54], .5], mt: [[150, 98, 74], [176, 142, 128]], sky: [[96, 138, 180], [214, 212, 208]], fd: 7500, top: 22, cloud: .5, trees: ['dead', 'pine', 'bush'], low: ['rockD', 'straw', 'bush', 'rockD'], things: ['bunker', 'barrels', 'sandbags', 'truck']},
+  fog:     {g: [[84, 94, 74], [136, 142, 118]], h: [[88, 98, 82], [140, 146, 126]], p: [[112, 106, 92], .28], mt: [[150, 160, 164], [182, 188, 190]], sky: [[176, 184, 188], [204, 208, 209]], fd: 1900, top: 15, cloud: .25, trees: ['pine', 'dead', 'pine2'], low: ['grass', 'bush', 'rock'], things: ['ruin', 'fence', 'pole'], wx: 'mist'},
+  tundra:  {g: [[92, 92, 60], [150, 142, 98]], h: [[94, 92, 66], [152, 146, 108]], p: [[206, 212, 216], .26], mt: [[112, 128, 144], [156, 174, 194]], sky: [[104, 138, 172], [206, 214, 218]], fd: 8000, top: 12, cloud: .65, trees: ['birch', 'pine', 'birch'], low: ['rock', 'straw', 'bush2', 'rock2'], things: ['cabin', 'logs', 'cairn', 'pole'], snow: .8},
+  tropic:  {g: [[70, 104, 42], [136, 154, 74]], h: [[52, 90, 40], [112, 140, 66]], p: [[176, 152, 104], .28], mt: [[66, 112, 98], [128, 164, 172]], sky: [[78, 146, 198], [206, 226, 228]], fd: 5500, top: 15, cloud: .7, trees: ['palm', 'palm2', 'oak', 'palm'], low: ['bush', 'grass', 'bush', 'rock'], things: ['hut', 'crates', 'barrels', 'fence']},
+  pampas:  {g: [[112, 116, 62], [170, 164, 98]], h: [[104, 110, 62], [164, 158, 98]], p: [[138, 116, 76], .2], mt: [[104, 124, 142], [150, 170, 192]], sky: [[88, 136, 188], [212, 220, 222]], fd: 9000, top: 11, cloud: .7, trees: ['oak2', 'pine', 'oak'], low: ['straw', 'grass', 'straw', 'rock'], things: ['windmill', 'hay', 'fence', 'pole', 'hut'], snow: .7},
+  storm:   {g: [[54, 64, 42], [96, 102, 66]], h: [[54, 64, 46], [98, 102, 72]], p: [[84, 74, 58], .34], mt: [[70, 80, 88], [98, 108, 116]], sky: [[58, 66, 78], [134, 142, 146]], fd: 4200, top: 14, cloud: 1, trees: ['oak', 'dead', 'pine'], low: ['bush', 'grass', 'rock'], things: ['bunker', 'sandbags', 'crates', 'pole'], wx: 'rain'},
+  dusk:    {g: [[128, 134, 160], [212, 198, 204]], h: [[130, 132, 162], [226, 200, 196]], p: [[92, 84, 92], .25], mt: [[116, 100, 130], [176, 140, 150]], sky: [[78, 92, 142], [246, 188, 140]], fd: 7500, top: 14, cloud: .6, trees: ['pineS', 'dead', 'pineS2'], low: ['rockS', 'rockS', 'bushS'], things: ['cabinS', 'bunker', 'cairn', 'pole'], wx: 'snow', snow: .85},
+};
+const LEVEL_THEME = ['meadow', 'meadow', 'meadow', 'autumn', 'meadow', 'summer', 'valley', 'valley', 'pampas', 'valley', 'autumn', 'autumn', 'snow', 'plateau', 'desert', 'canyon', 'fog', 'snow', 'tundra', 'tundra', 'tropic', 'summer', 'pampas', 'tropic', 'tundra', 'snow', 'storm', 'snow', 'valley', 'dusk'];
+function themeOf(){
+  if(levelIdx >= 0) return LEVEL_THEME[levelIdx] || 'meadow';
+  if(S.tut) return 'meadow';
+  const t = S.temp, a = S.alt, la = Math.abs(S.lat);      // 自由練習：依氣溫、海拔、緯度決定
+  return t <= -1 ? 'snow' : a >= 2600 ? 'plateau' : t >= 37 ? 'desert' : la < 15 && t >= 24 ? 'tropic' : t >= 30 ? 'summer' : la >= 55 ? 'tundra' : a >= 700 ? 'valley' : t <= 12 ? 'autumn' : 'meadow';
+}
+
+// ---------------- 物件圖（先畫好、重複使用） ----------------
+// 每個物件：[寬 m, 高 m, 畫法]。畫法的單位是像素，原點在底部中央，往上為負
+const SPR_PX = MOBILE ? 190 : 260;
+const sprCache = {};
+const SPR = (() => {
+  let c, r;
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
+  const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  const line = (x0, y0, x1, y1, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  // 一團樹葉：先暗面、再中間色、最後左上方的受光面
+  function leaves(x, y, rx, ry, col, n, size){
+    [[-.5, 1, 0], [-.2, .93, -.05], [.06, .8, -.14], [.28, .56, -.3]].forEach(([k, s, o], pass) => {
+      for(let i = 0; i < n * (pass === 3 ? .5 : 1); i++){
+        const a = r() * 6.283, q = Math.sqrt(r()) * s;
+        c.fillStyle = css(lit(col, k + (r() - .5) * .16));
+        c.beginPath(); c.ellipse(x + Math.cos(a) * rx * q + o * rx, y + Math.sin(a) * ry * q + o * ry, size * (.6 + r() * .7), size * (.4 + r() * .4), r() * 3, 0, 6.283); c.fill();
       }
-      if(k){
-        const lat = ph * X, fp = X * rpp;
-        let v = .5;
-        for(let o = 0; o < 4; o++){
-          const s = OCT[o][0], w = 1 - fp / (s * .8);
-          if(w > 0) v += (vn(lat / s + o * 17, X / s) - .5) * OCT[o][1] * Math.min(1, w) * 2;
-        }
-        v = Math.max(0, Math.min(1, v));
-        if(k === 1){ r = 58 + v * 76; gg = 72 + v * 66; b = 40 + v * 44; }
-        else { r = 84 + v * 72; gg = 88 + v * 62; b = 56 + v * 44; }
-        const fog = 1 - Math.exp(-X / 6500);
-        r += (170 - r) * fog; gg += (180 - gg) * fog; b += (184 - b) * fog;
-      } else {
-        const mt = .05 + .022 * Math.sin(ph * 4 + .5) + .01 * Math.sin(ph * 13 + 2);
-        if(th < mt){
-          const v = vn(ph * 300, th * 300);
-          r = 128 + v * 14; gg = 142 + v * 14; b = 160 + v * 12;
-        } else {
-          const u = Math.min(1, th / .18);
-          r = 182 - 80 * u; gg = 194 - 62 * u; b = 202 - 30 * u;
-          const cl = vn(ph * 40 + T * .02, th * 120);
-          if(cl > .62){ const c = (cl - .62) * 1.6; r += (235 - r) * c; gg += (238 - gg) * c; b += (240 - b) * c; }
-        }
-      }
-      tbuf[j * N + i] = (255 << 24) | ((b & 255) << 16) | ((gg & 255) << 8) | (r & 255);
-    }
+    });
   }
-  tctx.putImageData(timg, 0, 0);
+  function branch(x, y, a, L, w, col, d){
+    const x1 = x + Math.cos(a) * L, y1 = y + Math.sin(a) * L; line(x, y, x1, y1, w, col);
+    if(d) for(let i = 0; i < 3; i++) branch(x + (x1 - x) * (.55 + i * .22), y + (y1 - y) * (.55 + i * .22), a + (i % 2 ? 1 : -1) * (.35 + r() * .45), L * (.5 + r() * .2), w * .55, col, d - 1);
+  }
+  function trunk(h, w, col){ poly([[-w, 0], [-w * .55, -h], [w * .55, -h], [w, 0]], css(lit(col, -.25))); poly([[-w, 0], [-w * .55, -h], [-w * .05, -h], [-w * .2, 0]], css(lit(col, .12))); }
+  const oak = col => (w, h) => {
+    trunk(h * .45, h * .035, [92, 74, 54]); branch(0, -h * .35, -2.2, h * .25, h * .03, '#4a3b2b', 0); branch(0, -h * .35, -.95, h * .25, h * .03, '#4a3b2b', 0);
+    for(const [x, y, a] of [[-.25, -.5, .22], [.25, -.5, .22], [0, -.58, .28], [-.14, -.72, .2], [.17, -.74, .19]]) leaves(x * w, y * h, a * w * 1.05, a * h * .85, col, 75, h * .022);
+  };
+  const pine = (col, snow) => (w, h) => {
+    trunk(h * .3, h * .02, [86, 68, 50]);
+    for(let k = 0; k < 9; k++){
+      const y = -h * (.1 + k * .096), R = w * .48 * (1 - k * .1), d = h * .17;
+      for(let i = 0; i < 46; i++){
+        const u = (i + r()) / 46 * 2 - 1, L = .75 + r() * .3;
+        c.strokeStyle = css(lit(col, (u < 0 ? .1 : -.22) - .2 + (1 - Math.abs(u)) * .16 + (r() - .5) * .2)); c.lineWidth = h * .012; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(u * R * .22, y - d); c.quadraticCurveTo(u * R * .6, y - d * .62, u * R * L, y + (r() - .3) * d * .18); c.stroke();
+      }
+      if(snow) for(let i = 0; i < 20; i++){ const u = (i + r()) / 20 * 1.8 - .9; line(u * R * .42, y - d * .72, u * R * .82, y - d * .2, h * .016, css([228, 236, 244], .55 + r() * .4)); }
+    }
+  };
+  const rock = (col, snow) => (w, h) => {
+    const t = [], n = 9; for(let i = 0; i <= n; i++){ const a = Math.PI * i / n; t.push([-Math.cos(a) * w * .48 * (.85 + r() * .18), -Math.sin(a) * h * .95 * (.75 + r() * .25)]); }
+    poly([[-w * .48, 0], ...t, [w * .48, 0]], css(lit(col, -.2))); const m = [w * .05, -h * .35];
+    for(let i = 0; i < n; i++) poly([t[i], t[i + 1], m], css(lit(col, .3 - i * .075 + r() * .06)));
+    if(snow) poly([...t.slice(2, 8), [w * .18, -h * .62], [-w * .02, -h * .7], [-w * .2, -h * .58]], 'rgba(238,243,249,.95)');
+  };
+  const tuft = col => (w, h) => { for(let i = 0; i < 60; i++){ const x = (r() - .5) * w * .7, b = (r() - .5) * w * .35; c.strokeStyle = css(lit(col, (r() - .6) * .6)); c.lineWidth = h * .03; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + b * .3, -h * .5, x + b, -h * (.45 + r() * .5)); c.stroke(); } };
+  const bush = (col, snow) => (w, h) => { leaves(-w * .2, -h * .38, w * .27, h * .38, col, 80, h * .06); leaves(w * .2, -h * .36, w * .27, h * .36, col, 80, h * .06); leaves(0, -h * .5, w * .28, h * .45, col, 90, h * .06); if(snow) leaves(0, -h * .7, w * .3, h * .18, [226, 234, 242], 60, h * .05); };
+  const palm = lean => (w, h) => {
+    const tx = lean * w * .18, ty = -h * .74;
+    for(let i = 0; i < 16; i++){ const u = i / 16, v = (i + 1) / 16; line(tx * u * u, ty * u, tx * v * v, ty * v, h * (.045 - u * .018), i % 2 ? '#7d6a50' : '#93805f'); }
+    for(let k = 0; k < 11; k++){
+      const a = -Math.PI * (k / 10) + (r() - .5) * .2, L = w * (.36 + r() * .1), ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .55 + L * .32, mx = tx + Math.cos(a) * L * .55, my = ty + Math.sin(a) * L * .75 - L * .12;
+      for(let i = 0; i < 20; i++){ const t = (i + 1) / 20, q = 1 - t, x = q * q * tx + 2 * q * t * mx + t * t * ex, y = q * q * ty + 2 * q * t * my + t * t * ey; line(x, y, x + (r() - .5) * 4 + Math.cos(a) * 5, y + h * .075 * (1 - t * .6), h * .011, css(lit([76, 116, 48], (a < -1.57 ? .12 : -.15) + (r() - .5) * .3))); }
+    }
+  };
+  const cactus = arms => (w, h) => {
+    const q = h * .13, st = (x, y0, y1, d) => { for(let i = 0; i < 7; i++) line(x + (i - 3) * d / 6, y0, x + (i - 3) * d / 6, y1, d / 5, css(lit([86, 120, 72], .26 - i * .1))); };
+    st(0, 0, -h * .92, q);
+    if(arms){ st(-w * .34, -h * .42, -h * .72, q * .75); line(-w * .34, -h * .42, 0, -h * .38, q * .75, '#5d8250'); st(w * .32, -h * .52, -h * .84, q * .7); line(w * .32, -h * .52, 0, -h * .48, q * .7, '#46633d'); }
+  };
+  const house = (wall, roof, snow) => (w, h) => {
+    const a = -w * .44, b = w * .2, d = w * .44, e = -h * .56;
+    rect(a, e, b - a, -e, css(wall)); for(let y = e + h * .07; y < 0; y += h * .07) rect(a, y, b - a, 1.4, css(lit(wall, -.4)));
+    poly([[b, 0], [b, e], [(b + d) / 2, -h * .9], [d, e], [d, 0]], css(lit(wall, -.35)));
+    poly([[a - w * .04, e + h * .03], [a + w * .08, -h * .93], [(b + d) / 2, -h * .93], [b - w * .02, e + h * .03]], css(roof));
+    for(let i = 1; i < 6; i++) line(a - w * .04 + w * .12 * i / 6, e + h * .03 - h * .36 * i / 6, b - w * .02 + w * .13 * i / 6, e + h * .03 - h * .36 * i / 6, 1.3, css(lit(roof, -.3)));
+    line((b + d) / 2, -h * .93, d + w * .03, e + h * .03, h * .035, css(lit(roof, -.35)));
+    rect(a + w * .08, -h * .4, w * .12, h * .2, '#20262b'); rect(a + w * .08, -h * .4, w * .12, h * .03, '#9aa7b0'); rect(a + w * .34, -h * .42, w * .13, h * .42, '#3a2d22'); rect(b + w * .07, -h * .36, w * .09, h * .17, '#171b1f');
+    if(snow) poly([[a - w * .05, e + h * .02], [a + w * .07, -h * .97], [(b + d) / 2, -h * .97], [b - w * .03, e]], 'rgba(236,241,248,.94)'); else rect(a + w * .12, -h, w * .05, h * .13, css(lit(wall, -.3)));
+  };
+  const bag = (x, y, w, h) => { const q = c.createLinearGradient(0, y - h, 0, y); q.addColorStop(0, '#b3a47e'); q.addColorStop(1, '#6f6347'); c.fillStyle = q; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h * .96, h * .42); c.fill(); };
+  const disc = (x, y, q, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, q, 0, 6.3); c.fill(); };
+  const D = {
+    oak: [7, 8, oak([74, 104, 46])], oak2: [7.5, 7, oak([104, 112, 50])], maple: [6.5, 7.5, oak([178, 92, 38])], maple2: [6.5, 7, oak([190, 142, 48])],
+    birch: [4.5, 7, (w, h) => { trunk(h * .85, h * .016, [214, 212, 204]); for(let i = 0; i < 9; i++) rect(-h * .012, -h * (.08 + i * .08), h * .016, 2, '#3b3a38'); for(let i = 0; i < 7; i++) leaves((r() - .5) * w * .4, -h * (.45 + i * .075), w * .2, h * .08, [150, 148, 62], 34, h * .016); }],
+    pine: [4.6, 9, pine([56, 84, 50])], pine2: [5.4, 8, pine([64, 92, 56])], pineS: [4.8, 9, pine([66, 88, 74], 1)], pineS2: [5.6, 7.5, pine([74, 94, 80], 1)],
+    dead: [5, 6.5, (w, h) => { branch(0, 0, -1.6, h * .5, h * .045, '#5b4d40', 3); branch(0, -h * .3, -1.2, h * .4, h * .03, '#6d5e4f', 2); }],
+    palm: [7, 9, palm(1)], palm2: [7, 8, palm(-1)], cactus: [2.6, 4.2, cactus(1)], cactus2: [2.2, 3.4, cactus(1)], cactusS: [.5, .8, cactus(0)],
+    bush: [2, 1.1, bush([78, 100, 48])], bush2: [1.8, .9, bush([150, 100, 50])], bushS: [1.8, .9, bush([104, 104, 86], 1)],
+    grass: [.9, .6, tuft([104, 124, 56])], straw: [.9, .6, tuft([178, 154, 92])],
+    rock: [1.6, .9, rock([128, 126, 120])], rock2: [2.6, 1.6, rock([122, 116, 108])], rockS: [1.8, 1, rock([118, 122, 128], 1)], rockD: [1.8, 1.1, rock([168, 118, 82])],
+    cairn: [1.2, 1.5, (w, h) => { for(let i = 0; i < 5; i++){ c.save(); c.translate((r() - .5) * w * .08, -h * i * .19); rock([134, 130, 122])(w * (.95 - i * .16), h * .24); c.restore(); } }],
+    hut: [6, 4, house([186, 176, 156], [134, 74, 56])], cabin: [6.5, 4.4, house([128, 94, 64], [74, 70, 68])], cabinS: [6.5, 4.4, house([118, 88, 62], [74, 70, 68], 1)],
+    ruin: [7, 4, (w, h) => {
+      const k = [176, 158, 128]; poly([[-w * .46, 0], [-w * .46, -h * .8], [-w * .3, -h * .92], [-w * .22, -h * .62], [-w * .05, -h * .66], [w * .02, -h * .42], [w * .2, -h * .5], [w * .24, 0]], css(k));
+      poly([[w * .24, 0], [w * .2, -h * .5], [w * .34, -h * .78], [w * .46, -h * .5], [w * .46, 0]], css(lit(k, -.32))); rect(-w * .34, -h * .5, w * .1, h * .24, '#2c2620'); rect(-w * .1, -h * .42, w * .1, h * .42, '#332b23');
+      for(let i = 0; i < 40; i++) rect(-w * .44 + r() * w * .62, -r() * h * .42, w * .05, 1.6, css(lit(k, -.28), .6));
+      for(let i = 0; i < 7; i++){ c.save(); c.translate((r() - .3) * w * .7, 0); rock(k)(w * .1, h * .1); c.restore(); } }],
+    bunker: [7, 2.4, (w, h) => {
+      const k = [140, 138, 128]; poly([[-w * .48, 0], [-w * .4, -h * .86], [w * .4, -h * .86], [w * .48, 0]], css(k)); poly([[w * .12, 0], [w * .16, -h * .86], [w * .4, -h * .86], [w * .48, 0]], css(lit(k, -.28)));
+      rect(-w * .43, -h, w * .86, h * .17, css(lit(k, .18))); rect(-w * .3, -h * .62, w * .36, h * .17, '#121416'); for(let i = 0; i < 26; i++) rect(-w * .4 + r() * w * .75, -r() * h * .8, 2, 5 + r() * 9, css(lit(k, -.35), .4)); }],
+    truck: [5.4, 2.3, (w, h) => {
+      const k = [128, 76, 48]; rect(-w * .47, -h * .5, w * .5, h * .28, css(k)); rect(-w * .47, -h * .5, w * .5, h * .05, css(lit(k, .3)));
+      poly([[w * .03, -h * .22], [w * .03, -h * .95], [w * .24, -h * .95], [w * .32, -h * .56], [w * .47, -h * .5], [w * .47, -h * .22]], css(lit(k, .06))); poly([[w * .08, -h * .56], [w * .08, -h * .86], [w * .21, -h * .86], [w * .27, -h * .56]], '#1a1c1e');
+      rect(-w * .47, -h * .24, w * .94, h * .05, css(lit(k, -.4))); for(const x of [-.3, .3]){ disc(x * w, -h * .17, h * .17, '#17181a'); disc(x * w, -h * .17, h * .08, '#6b625a'); }
+      for(let i = 0; i < 50; i++) rect(-w * .46 + r() * w * .9, -h * .24 - r() * h * .26, 3, 2, css(lit([170, 100, 56], (r() - .5) * .6), .5)); }],
+    fence: [4, 1.2, (w, h) => { for(const x of [-.46, 0, .46]){ rect(x * w - h * .05, -h, h * .1, h, '#6b5a45'); rect(x * w - h * .05, -h, h * .04, h, '#93806a'); } for(const y of [.82, .45]){ line(-w * .5, -h * y, w * .5, -h * y, h * .07, '#7f6d56'); line(-w * .5, -h * y - 1.5, w * .5, -h * y - 1.5, 1.4, '#a5927a'); } }],
+    pole: [2.4, 8, (w, h) => { rect(-h * .011, -h, h * .022, h, '#5d5146'); rect(-h * .011, -h, h * .008, h, '#8a7a69'); rect(-w * .46, -h * .93, w * .92, h * .016, '#5a4e43'); for(const x of [-.4, 0, .4]) rect(x * w - 2, -h * .955, 4, h * .025, '#b9c2c6'); }],
+    hay: [1.7, 1.4, (w, h) => { const q = c.createRadialGradient(-w * .12, -h * .62, 2, 0, -h * .5, h * .56); q.addColorStop(0, '#d9bd78'); q.addColorStop(1, '#8e7440'); c.fillStyle = q; c.beginPath(); c.ellipse(0, -h * .5, w * .46, h * .5, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(96,74,36,.6)'; c.lineWidth = 2; for(let i = 1; i < 6; i++){ c.beginPath(); c.ellipse(0, -h * .5, w * .46 * i / 6, h * .5 * i / 6, 0, 0, 6.3); c.stroke(); } }],
+    logs: [3, 1.2, (w, h) => { [[0, 4], [1, 3], [2, 2]].forEach(([k, n]) => { for(let i = 0; i < n; i++){ const x = (i - (n - 1) / 2) * w * .24, y = -h * (.17 + k * .29); disc(x, y, h * .17, '#5a4632'); disc(x, y, h * .135, '#c09a6b'); disc(x, y, h * .07, '#a5825a'); } }); }],
+    crates: [2.4, 1.8, (w, h) => { const bx = (x, y, s) => { rect(x, y - s, s, s, '#9a7a50'); c.strokeStyle = '#5f4a2e'; c.lineWidth = s * .08; c.strokeRect(x + s * .04, y - s * .96, s * .92, s * .92); line(x + s * .1, y - s * .1, x + s * .9, y - s * .9, s * .07, '#6d5636'); }; bx(-w * .46, 0, h * .55); bx(w * .02, 0, h * .55); bx(-w * .22, -h * .55, h * .43); }],
+    barrels: [2.2, 1.2, (w, h) => { const b = (x, k) => { const q = c.createLinearGradient(x - h * .24, 0, x + h * .24, 0); q.addColorStop(0, css(lit(k, .1))); q.addColorStop(.3, css(lit(k, .35))); q.addColorStop(1, css(lit(k, -.5))); c.fillStyle = q; c.fillRect(x - h * .24, -h * .95, h * .48, h * .95); for(const y of [.33, .66]) rect(x - h * .25, -h * y, h * .5, h * .03, css(lit(k, -.45))); }; b(-w * .28, [72, 100, 122]); b(w * .02, [150, 72, 44]); b(w * .3, [96, 104, 70]); }],
+    sandbags: [3.6, 1.1, (w, h) => { for(let k = 0; k < 4; k++) for(let i = 0; i < 6 - k; i++) bag((i - (5 - k) / 2) * w * .165, -k * h * .24, w * .175, h * .28); }],
+    windmill: [4, 9, (w, h) => {
+      for(const x of [-1, 1]) line(x * w * .2, 0, x * w * .03, -h * .78, h * .012, '#6f757a');
+      for(let i = 0; i < 6; i++){ const a = i / 6, b = (i + 1) / 6, f = u => w * (.2 - .17 * u); line(-f(a), -h * .78 * a, f(b), -h * .78 * b, h * .006, '#7d848a'); line(f(a), -h * .78 * a, -f(b), -h * .78 * b, h * .006, '#646a70'); }
+      for(let i = 0; i < 12; i++){ const a = i * Math.PI / 6; poly([[0, -h * .82], [Math.cos(a - .12) * h * .16, -h * .82 + Math.sin(a - .12) * h * .16], [Math.cos(a + .12) * h * .16, -h * .82 + Math.sin(a + .12) * h * .16]], i % 2 ? '#b9c0c4' : '#959da3'); } }],
+  };
+  return {
+    size: k => D[k],
+    // 霧分 5 級：越遠越淡
+    get(k, fog, theme){
+      const b = Math.min(4, Math.round(fog * 5)), key = k + b + (b ? theme : '');
+      if(sprCache[key]) return sprCache[key];
+      const d = D[k], s0 = b ? SPR.get(k, 0, theme) : null, e = document.createElement('canvas');
+      if(b){
+        e.width = s0.width; e.height = s0.height; c = e.getContext('2d'); c.drawImage(s0, 0, 0);
+        c.globalCompositeOperation = 'source-atop'; c.fillStyle = css(fogCol(THEMES[theme]), b / 5); c.fillRect(0, 0, e.width, e.height);
+      } else {
+        const big = Math.max(d[0], d[1]), s = (big < 3 ? .6 : 1) * SPR_PX / big;
+        e.width = Math.ceil(d[0] * s); e.height = Math.ceil(d[1] * s * 1.04); c = e.getContext('2d'); c.translate(e.width / 2, e.height - 1);
+        r = rng(k.length * 971 + k.charCodeAt(0) * 31 + k.charCodeAt(k.length - 1)); d[2](d[0] * s, d[1] * s);
+      }
+      return sprCache[key] = e;
+    },
+  };
+})();
+const fogCol = th => th.sky[1].map((v, i) => v * .72 + th.mt[1][i] * .28);
+
+// ---------------- 擺放 ----------------
+let scn = null;       // {th, name, A, items, road, seed}；A = 預設倍率時半個視野的角度
+const ridgeAt = ph => hill.top * (.8 + .34 * (ns(ph / scn.A * .9 + 40, 3.5) - .5) + .12 * (ns(ph / scn.A * 4 + 9, 7.5) - .5));
+function buildScene(r){
+  const name = themeOf(), th = THEMES[name], D0 = S.dist, A = 18.9 / D0, items = [];
+  hill = {h0: D0 + 40, slope: .28, top: th.top};
+  scn = {name, th, A, items, road: {side: r() < .5 ? -1 : 1, w: 1.3}, seed: (levelIdx + 2) * 37 + tutIdx};
+  const flags = props.filter(p => p.type === 'flag');
+  // 不能擋到靶，也不能擋到風向袋
+  const clear = (x, z, w, h) => {
+    const a = z / x, hw = w / 2 / x, top = (groundY(x) + h) / x;
+    if(x < D0 + 3 && Math.abs(a) - hw < (S.plateR * 1.5 + 1.2) / D0 && top > (-EYE - .1) / D0) return false;
+    if(x >= D0 + 3 && Math.abs(a) - hw < (S.plateR * 2 + .6) / D0) return false;                 // 靶的正後方留白，靶才看得清楚
+    return !flags.some(f => x < f.x + 2 && Math.abs(a - f.z / f.x) < hw + 3.4 / f.x && top > (-EYE + .25) / f.x);
+  };
+  const put = (k, x, z, s = 1) => { const d = SPR.size(k); if(!clear(x, z, d[0] * s, d[1] * s)) return false; items.push({k, x, z, w: d[0] * s, h: d[1] * s, flip: r() < .5}); return true; };
+  const pick = a => a[Math.floor(r() * a.length)];
+  // 擺設：放在靶的兩側附近，打開倍率就看得到
+  let side = r() < .5 ? -1 : 1;
+  for(const k of th.things){
+    if(k === 'fence'){ for(let i = -9; i <= 9; i++) if(i < 1 || i > 3) put(k, D0 + 34, i * 4); continue; }
+    if(k === 'pole'){ for(let i = -4; i <= 4; i++) put(k, D0 + 38, i * 17 + 9); continue; }
+    for(let t = 0; t < 14; t++){
+      const x = D0 * (.8 + r() * .16) + 28, z = side * (.34 + r() * .62) * 18.9 * x / D0;
+      if(items.some(p => !/fence|pole/.test(p.k) && Math.abs(p.z / p.x - z / x) < (p.w + SPR.size(k)[0]) * .6 / x)) continue;
+      if(put(k, x, z)) break;
+    }
+    side = -side;
+  }
+  const things = items.filter(p => p.w > 1.5 && !/fence|pole/.test(p.k));
+  const hides = (x, z, w) => things.some(p => x < p.x + 1 && Math.abs(p.z / p.x - z / x) < (p.w / p.x + w / x) * .45);   // 樹不要擋住擺設
+  const tree = (x, z, s) => { const k = pick(th.trees); if(!hides(x, z, SPR.size(k)[0] * s)) put(k, x, z, s); };
+  // 山坡與坡腳的樹：一群一群，不是平均散開
+  const few = th.trees.length < 3 ? .45 : 1;
+  for(let i = 0; i < 260 * few; i++){
+    const up = r(), x = D0 + 30 + up * 10 + up * up * (hill.top / hill.slope) * .8, z = (r() - .5) * 2 * x * A * 3;
+    if(ns(z / 9 + scn.seed, x / 22) < .52 || hill.slope * (x - hill.h0) > ridgeAt(z / x) * .92) continue;
+    tree(x, z, .55 + r() * .5);
+  }
+  // 中段兩側的樹
+  for(let i = 0; i < 46 * few; i++){ const x = D0 * (.5 + r() * .45), z = (r() < .5 ? -1 : 1) * (.45 + r() * 2.2) * A * x; tree(x, z, .5 + r() * .45); }
+  // 矮的草、石頭
+  for(let i = 0; i < 170; i++){ const x = Math.max(45, D0 * .2) + Math.sqrt(r()) * (D0 * .82 + 20), z = (r() - .5) * 5 * A * x; put(pick(th.low), x, z, .6 + r() * .7); }
+  items.sort((a, b) => b.x - a.x);
+  tiles.main = tiles.wide = tiles.job = null;
+}
+
+// ---------------- 背景圖（tile） ----------------
+const tiles = {main: null, wide: null, job: null, pool: [], buf: null};
+const mixTo = (o, c, k) => { o[0] += (c[0] - o[0]) * k; o[1] += (c[1] - o[1]) * k; o[2] += (c[2] - o[2]) * k; };
+// cy,cp 中心角度、half 半寬（弧度）、n 地形解析度、px 圖的邊長
+function newTile(cy, cp, half, n, px, ppr){
+  const cvs = tiles.pool.pop() || document.createElement('canvas');
+  if(cvs.width !== px) cvs.width = cvs.height = px;
+  const t = {cy, cp, half, n, px, ppr, cvs, j: 0, item: 0, img: new ImageData(n, n)};
+  t.buf = new Uint32Array(t.img.data.buffer);
+  // 每一直行的山稜線只算一次
+  t.rid = new Float32Array(n); t.m0 = new Float32Array(n); t.m1 = new Float32Array(n);
+  const A = scn.A, sd = scn.seed;
+  for(let i = 0; i < n; i++){
+    const ph = cy - half + (i + .5) * 2 * half / n, u = ph / A;
+    t.rid[i] = ridgeAt(ph);
+    t.m0[i] = A * (.42 + .75 * ns(u * .55 + sd, 1.5) + .24 * ns(u * 1.9 + sd, 5.5) + .07 * ns(u * 7, 9.5));
+    t.m1[i] = A * (.72 + .95 * ns(u * .42 + sd + 80, 2.5) + .3 * ns(u * 1.6 + sd, 11.5) + .08 * ns(u * 6, 13.5));
+  }
+  return t;
+}
+function tileRow(t, j){
+  const {n, buf} = t, th = scn.th, A = scn.A, sd = scn.seed, rpp = 2 * t.half / n, e = t.cp + t.half - (j + .5) * rpp, D0 = S.dist;
+  const fc = fogCol(th), o = [0, 0, 0], sn = th.snow || 0, flat = e < 0 && -EYE / e < hill.h0, X1 = flat ? -EYE / e : 0;
+  const X2 = !flat && e < hill.slope ? (EYE + hill.slope * hill.h0) / (hill.slope - e) : Infinity, hg = hill.slope * (X2 - hill.h0);
+  const rc = flat ? scn.road.side * (1.6 + 6.5 * X1 / D0) + Math.sin(X1 / D0 * 8) * 2.2 * X1 / D0 : 0, dX = X1 * X1 / EYE * rpp;
+  const su = Math.max(0, Math.min(1, (e - A * .5) / Math.max(.12, A * 2.6)));
+  const roadC = lit(th.p[0], th.wx === 'snow' ? -.05 : .1), rutC = lit(th.p[0], -.4), rimC = lit(th.h[1], .22), cloudC = th.wx === 'rain' ? [72, 78, 88] : lit(th.sky[1], .45), snowC = [236, 241, 248], pc = [0, 0, 0];
+  for(let i = 0; i < n; i++){
+    const ph = t.cy - t.half + (i + .5) * rpp;
+    if(flat){
+      const lat = ph * X1, w = Math.max(0, 1 - X1 * rpp / .35), a = ns(lat / 5 + sd, X1 / 16), b = ns(lat / 26, X1 / 60 + sd);
+      let v = .5 + (a - .5) * .6 + (b - .5) * .6;
+      if(w) v += (ns(lat / .45, X1 / Math.max(1.6, dX * .7)) - .5) * .75 * w;
+      v = v < 0 ? 0 : v > 1 ? 1 : v;
+      for(let q = 0; q < 3; q++) o[q] = th.g[0][q] + (th.g[1][q] - th.g[0][q]) * v;
+      const pk = (ns(lat / 11 + 60, X1 / 42 + sd) * .75 + a * .25 - (1 - th.p[1] * 1.15)) * 5;
+      if(pk > 0) mixTo(o, th.p[0], Math.min(.8, pk));
+      const rd = Math.abs(lat - rc) / scn.road.w;                  // 泥土路：兩條車轍，中間留草
+      if(rd < 1.25){ mixTo(o, roadC, Math.min(1, (1.25 - rd) * 3) * (rd < .32 ? .35 : .8) * (.75 + a * .3)); if(Math.abs(rd - .65) < .16) mixTo(o, rutC, .3 * Math.min(1, w + .4)); }
+      mixTo(o, fc, 1 - Math.exp(-X1 / th.fd));
+    } else if(hg <= t.rid[i]){
+      const lat = ph * X2, w = Math.max(0, 1 - X2 * rpp / .5), a = ns(lat / 6 + sd, hg / 2.2 + 30), a2 = ns(lat / 6 + sd + .22, hg / 2.2 + 30.12), b = ns(lat / 19, hg / 7 + sd);
+      let v = .52 + (a2 - a) * 2.1 + (b - .5) * .7;
+      if(w) v += (ns(lat / .6, hg / .32) - .5) * .55 * w;
+      v = v < 0 ? 0 : v > 1 ? 1 : v;
+      for(let q = 0; q < 3; q++) o[q] = th.h[0][q] + (th.h[1][q] - th.h[0][q]) * v;
+      const pk = (ns(lat / 8 + 90, hg / 3.4 + sd) * .7 + a * .3 - (1 - th.p[1] * 1.15)) * 6;
+      if(pk > 0){ const k = 1 + Math.max(-.5, Math.min(.35, (a2 - a) * 2.4)); for(let q = 0; q < 3; q++) pc[q] = th.p[0][q] * k; mixTo(o, pc, Math.min(.85, pk)); }
+      const edge = (t.rid[i] - hg) / 1.1; if(edge < 1) mixTo(o, rimC, (1 - edge) * .35);
+      mixTo(o, fc, 1 - Math.exp(-X2 / th.fd));
+    } else {
+      const near = e < t.m0[i], u = ph / A;
+      if(near || e < t.m1[i]){
+        const d = ((near ? t.m0[i] : t.m1[i]) - e) / A, f = near ? 5 : 3.6, x0 = u * f * .8 + (ns(u * 2.2 + sd, d * 3 + 4.5) - .5) * 2.2, q0 = Math.abs(ns(x0 + sd, d * 6) * 2 - 1), q1 = Math.abs(ns(x0 + sd + .16, d * 6 + .16) * 2 - 1), l = Math.max(-.42, Math.min(.42, (q1 - q0) * 1.15)) + (ns(u * f * 5, d * 24) - .5) * .18;   // 山脊：迎光面亮、背光面暗
+        const c = near ? th.mt[0] : th.mt[1]; for(let q = 0; q < 3; q++) o[q] = c[q] * (1 + l);
+        if(sn && d < sn * (near ? .28 : .5) * (.35 + q0 * 1.2)) mixTo(o, snowC, .82 + l * .5);
+        mixTo(o, fc, Math.min(.8, (near ? .12 : .3) + d * .42 + (th.fd < 3000 ? .4 : 0)));
+      } else {
+        for(let q = 0; q < 3; q++) o[q] = th.sky[1][q] + (th.sky[0][q] - th.sky[1][q]) * su;
+        const v = e / A, cl = ns(u * .8 + sd, v * 2.4) * .55 + ns(u * 2.3, v * 6 + sd) * .3 + ns(u * 6, v * 15) * .15 - (.78 - th.cloud * .42);
+        if(cl > 0) mixTo(o, cloudC, Math.min(.85, cl * 4));
+      }
+    }
+    const r = o[0] < 0 ? 0 : o[0] > 255 ? 255 : o[0], g = o[1] < 0 ? 0 : o[1] > 255 ? 255 : o[1], b = o[2] < 0 ? 0 : o[2] > 255 ? 255 : o[2];
+    buf[j * n + i] = 0xff000000 | b << 16 | g << 8 | r;
+  }
+}
+// 畫到時間用完為止；回傳是否完成
+function tileWork(t, ms){
+  const end = performance.now() + ms;
+  while(t.j < t.n){ tileRow(t, t.j++); if(!(t.j & 3) && performance.now() > end) return false; }
+  const c = t.cvs.getContext('2d');
+  if(t.img){
+    if(!tiles.buf) tiles.buf = document.createElement('canvas');
+    const b = tiles.buf; b.width = b.height = t.n; b.getContext('2d').putImageData(t.img, 0, 0);
+    c.imageSmoothingEnabled = true; c.drawImage(b, 0, 0, t.px, t.px); t.img = t.buf = null; t.wire = [];
+  }
+  const s = t.px / (2 * t.half);
+  while(t.item < scn.items.length){
+    if(performance.now() > end) return false;
+    const p = scn.items[t.item++], m = s / p.x, x = (p.z / p.x - t.cy + t.half) * s, y = (t.cp + t.half - groundY(p.x) / p.x) * s, w = p.w * m, h = p.h * m;
+    if(p.k === 'pole') t.wire.push([p.z, x, y - h * .94, m]);
+    if(h < 1.2 || x + w < 0 || x - w > t.px || y < 0 || y - h > t.px) continue;
+    const fog = 1 - Math.exp(-p.x / scn.th.fd), e = SPR.get(p.k, fog, scn.name);
+    c.fillStyle = `rgba(16,20,16,${.34 * (1 - fog)})`; c.beginPath(); c.ellipse(x + w * .14, y, w * .5, Math.max(1, Math.min(h * .09, w * .12)), 0, 0, 6.3); c.fill();
+    if(p.flip){ c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(e, -w / 2, y - h + h * .02, w, h); c.restore(); } else c.drawImage(e, x - w / 2, y - h + h * .02, w, h);
+  }
+  const wr = t.wire.sort((a, b) => a[0] - b[0]);       // 電線
+  if(wr.length){ c.strokeStyle = 'rgba(30,32,34,.6)'; c.lineWidth = Math.max(.7, .03 * wr[0][3]); }
+  for(let i = 1; i < wr.length; i++){ const a = wr[i - 1], b = wr[i]; if(b[0] - a[0] > 20) continue; c.beginPath(); c.moveTo(a[1], a[2]); c.quadraticCurveTo((a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + .9 * a[3], b[1], b[2]); c.stroke(); }
+  return true;
+}
+
+// ---------------- 自動降畫質 ----------------
+// 連續太慢就降一級（解析度、天氣粒子）；只影響這次開啟，不會改設定
+function perfFrame(dt, js){
+  if(document.hidden || dt >= .05 && js < 5 || !overlay.classList.contains('hidden')) return;
+  perf.n++; perf.dt += dt; perf.js += js;
+  if(perf.n < 90) return;
+  const a = perf.dt / perf.n * 1000, b = perf.js / perf.n; perf.n = perf.dt = perf.js = 0;
+  if(perf.lv < 3 && (b > 13 || a > 40 || (a > 24 && b > 7))){ perf.lv++; resize(); }
+}
+function drawBackdrop(view, g){
+  const q = prefs.quality * [1, .75, .55, .4][perf.lv], pad = 1.35, cover = (t, k) => t && Math.abs(view.y - t.cy) + g.half * k < t.half && Math.abs(view.p - t.cp) + g.half * k < t.half;
+  const blit = t => { const s = g.ppr * 2 * t.half; ctx.drawImage(t.cvs, g.cx + (t.cy - t.half - view.y) * g.ppr, g.cy - (t.cp + t.half - view.p) * g.ppr, s, s); };
+  const free = t => { if(t && tiles.pool.length < 2) tiles.pool.push(t.cvs); };
+  // 粗略的大圖：轉太快、細圖還沒畫好時墊在下面
+  const w0 = tiles.wide;
+  if(!cover(w0, 1) || w0.half > g.half * 9 || w0.half < g.half * 1.2){
+    const t = newTile(view.y, view.p, g.half * 4, MOBILE ? 110 : 160, MOBILE ? 420 : 640, g.ppr); tileWork(t, 1e9); free(w0); tiles.wide = t;
+  }
+  // 細圖：分很多格慢慢畫，畫好才換上去
+  const px = Math.round(2 * g.R * pad * DPR), n = Math.round(2 * g.R * pad * Math.min(1.3, q * 1.5)), same = t => t && Math.abs(t.ppr / g.ppr - 1) < .012 && t.px === px && t.n === n;
+  if((!same(tiles.main) || !cover(tiles.main, 1.12)) && recoilT > .5 && (!same(tiles.job) || !cover(tiles.job, 1))){ free(tiles.job); tiles.job = newTile(view.y, view.p, g.half * pad, n, px, g.ppr); }
+  if(tiles.job && tileWork(tiles.job, MOBILE ? 4 : 6)){ free(tiles.main); tiles.main = tiles.job; tiles.job = null; }
+  if(!cover(tiles.main, 1)) blit(tiles.wide);
+  if(tiles.main) blit(tiles.main);
+  // 熱浪：很熱的關卡，遠處地面附近輕輕晃動
+  if(S.temp >= 35 && perf.lv < 2 && cover(tiles.main, 1)){
+    const t = tiles.main, k = t.px / (2 * t.half), y0 = g.cy + view.p * g.ppr - 4, N = 14, hh = g.R * .34 / N, sx = (view.y - g.half - t.cy + t.half) * k, sh = hh / g.ppr * k;
+    for(let i = 0; i < N; i++){ const y = y0 + i * hh, sy = (t.cp + t.half - view.p + (y - g.cy) / g.ppr) * k; if(sy < 0 || sy + sh > t.px) continue; ctx.drawImage(t.cvs, sx, sy, 2 * g.half * k, sh, g.cx - g.R + Math.sin(T * 7 + i * 1.1) * 1.3 * (1 - i / N), y, 2 * g.R, hh + .6); }
+  }
+}
+// 天氣：雪、雨、沙塵順著中段的風飄
+function drawWeather(g){
+  const k = scn.th.wx; if(!k) return;
+  const n = Math.round((MOBILE ? 34 : 70) * [1, .6, .35, 0][perf.lv] * (prefs.quality < .4 ? .5 : 1)); if(!n) return;
+  const R = g.R, vx = (S.fxWind ? windNow(1).wz : 0) * 9, wrap = (v, m) => ((v % m) + m) % m;
+  scn.drift = (scn.drift || 0) + vx * Math.min(.05, Math.max(0, T - (scn.lastT || T))); scn.lastT = T;      // 累加位移，風速變化時才不會跳動
+  if(k === 'mist' || k === 'sand'){
+    const c = k === 'mist' ? '205,210,211' : '214,180,128';
+    for(let i = 0; i < 3; i++){
+      const q = ctx.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, `rgba(${c},.17)`); q.addColorStop(1, `rgba(${c},0)`);
+      ctx.save(); ctx.translate(g.cx + wrap(T * 5 + scn.drift * 2.2 * (1 + i * .3) + i * 431, R * 4) - R * 2, g.cy + (i - .6) * R * .34); ctx.scale(1, .24); ctx.fillStyle = q; ctx.fillRect(-R, -R, R * 2, R * 2); ctx.restore();
+    }
+    if(k === 'mist') return;
+  }
+  ctx.beginPath();
+  for(let i = 0; i < n; i++){
+    const z = .5 + NS[i * 3 + 900], side = scn.drift * z * (k === 'rain' ? 3 : k === 'sand' ? 7 : 1.6), fall = k === 'rain' ? 900 : k === 'sand' ? 10 : 46;
+    const x = g.cx - R + wrap(NS[i * 7 + 11] * 2 * R + side + (k === 'snow' ? Math.sin(T * 1.3 + i) * 7 : 0), 2 * R), y = g.cy - R + wrap(NS[i * 13 + 5] * 2 * R + T * fall * z, 2 * R);
+    if(k === 'rain'){ ctx.moveTo(x, y); ctx.lineTo(x - vx * .06 * z, y - 17 * z); } else { const s = (k === 'sand' ? .7 : 1.6) * z; ctx.moveTo(x + s, y); ctx.arc(x, y, s, 0, 6.3); }
+  }
+  if(k === 'rain'){ ctx.strokeStyle = 'rgba(200,212,222,.34)'; ctx.lineWidth = 1; ctx.stroke(); } else { ctx.fillStyle = k === 'sand' ? 'rgba(232,204,154,.5)' : 'rgba(250,252,255,.8)'; ctx.fill(); }
 }
 
 function proj(g, view, x, y, z){
@@ -877,32 +1173,15 @@ function drawFlag(c, px, py, m, wind, t, poleH){
 }
 
 function drawScene(view, g){
-  renderTerrain(view, g);
   ctx.save();
   ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.clip();
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(tc, g.cx - g.R, g.cy - g.R, g.R * 2, g.R * 2);
+  drawBackdrop(view, g);
   const margin = g.half * 1.2;
   for(const p of props){
     const ang = p.z / p.x;
     if(Math.abs(ang - view.y) > margin + 4 / p.x) continue;
-    if(p.type === 'bush'){
-      const gy = groundY(p.x);
-      const q = proj(g, view, p.x, gy, p.z);
-      const w = p.w * q.m, h = p.h * q.m;
-      if(w < .6) continue;
-      const fog = 1 - Math.exp(-p.x / 6500);
-      const r0 = 40 + p.shade * 20, g0 = 52 + p.shade * 22, b0 = 30;
-      ctx.fillStyle = `rgb(${r0 + (170 - r0) * fog | 0},${g0 + (180 - g0) * fog | 0},${b0 + (184 - b0) * fog | 0})`;
-      // 一叢草：幾個重疊的小圓
-      ctx.beginPath();
-      for(let k = 0; k < 4; k++){
-        const ox = (k - 1.5) / 1.5 * w * .32, rr = h * (.42 + ((p.shade * 7 + k * 3.3) % 1) * .25);
-        ctx.moveTo(q.sx + ox + rr, q.sy - rr * .9);
-        ctx.arc(q.sx + ox, q.sy - rr * .9, rr, 0, Math.PI * 2);
-      }
-      ctx.fill();
-    } else if(p.type === 'flag'){
+    if(p.type === 'flag'){
       const gy = groundY(p.x);
       const q = proj(g, view, p.x, gy + p.h, p.z);
       drawFlag(ctx, q.sx, q.sy, q.m, windNow(p.zone), T + p.zone * 3, p.h);
@@ -928,6 +1207,7 @@ function drawScene(view, g){
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.sx, q.sy, rr, 0, Math.PI * 2); ctx.fill();
     }
   }
+  drawWeather(g);
   // 上一發落點
   if(prefs.showLast && lastImpact && state !== 'flight'){
     const q = proj(g, view, lastImpact.x, lastImpact.y, lastImpact.z);
@@ -1021,10 +1301,11 @@ function drawTarget(g, view){
   const rp = r * c.m, ry = rp * Math.abs(Math.cos(swing));
   ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(1, .03 * c.m);
   ctx.beginPath(); ctx.moveTo(c.sx, top.sy); ctx.lineTo(c.sx, c.sy - ry); ctx.stroke();
-  ctx.fillStyle = '#ecebe4';
+  const snowy = scn.th.wx === 'snow';      // 雪地用橘色靶，才不會跟雪混在一起
+  ctx.fillStyle = snowy ? '#e8622c' : '#ecebe4';
   ctx.beginPath(); ctx.ellipse(c.sx, c.sy + (rp - ry) * 0, Math.max(1, rp), Math.max(1, ry), 0, 0, Math.PI * 2); ctx.fill();
   if(rp > 6){
-    ctx.fillStyle = '#e8622c'; ctx.beginPath(); ctx.ellipse(c.sx, c.sy, rp * .22, ry * .22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = snowy ? '#f6f4ee' : '#e8622c'; ctx.beginPath(); ctx.ellipse(c.sx, c.sy, rp * .22, ry * .22, 0, 0, Math.PI * 2); ctx.fill();
   }
   ctx.fillStyle = '#5a5a58';
   for(const h of plateHits){
@@ -1187,7 +1468,7 @@ function onImpact(){
     const delay = S.dist / 343;
     if(S.target !== 'paper') setTimeout(playDing, delay * 1000);
   } else {
-    effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});
+    if(p.x < hill.h0 || hill.slope * (p.x - hill.h0) <= ridgeAt(p.z / p.x)) effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});   // 飛過山頭的看不到塵土
   }
   lastImpact = {x: p.x, y: p.y, z: p.z};
   shots.unshift(s);
@@ -1392,8 +1673,7 @@ function laserRange(){
   if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0) return x1; }
   if(th < hill.slope){
     const x2 = (EYE + hill.slope * hill.h0) / (hill.slope - th);
-    const ridge = hill.top * (.72 + .18 * Math.sin(v.y * 7 + 1) + .1 * Math.sin(v.y * 23 + 2));
-    if(hill.slope * (x2 - hill.h0) <= ridge && x2 < 6000) return x2;
+    if(hill.slope * (x2 - hill.h0) <= ridgeAt(v.y) && x2 < 6000) return x2;
   }
   return null;
 }
@@ -1452,6 +1732,7 @@ function playDing(){
 //  主迴圈
 // ================================================================
 function frame(now){
+  const t0 = performance.now();
   const dt = Math.min(.05, (now - lastNow) / 1000); lastNow = now; T += dt;
   recoilT += dt;
   // 屏息
@@ -1485,6 +1766,7 @@ function frame(now){
     drawWindCard();
     updateTraj();
     tutFrame(dt);
+    perfFrame(dt, performance.now() - t0);
   }
   requestAnimationFrame(frame);
 }
