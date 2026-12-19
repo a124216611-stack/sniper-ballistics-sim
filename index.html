@@ -156,6 +156,30 @@
   .gun .gd{line-height:1.5;margin:4px 0 6px;flex:1}
   .gun button{margin-top:auto}
   button:disabled{opacity:.6;cursor:default}
+  #endBar{position:absolute;left:50%;transform:translateX(-50%);bottom:140px;display:flex;gap:10px;z-index:5}
+  #endBar.hidden{display:none}
+  #endBar button{padding:10px 18px;font-size:16px;white-space:nowrap}
+  .btns.endRow{margin:0 0 12px}
+  /* 手機版工房：左邊看槍和數據，右邊選零件，不用一直捲動 */
+  .modal.wsM{display:flex;flex-direction:column;height:96%;max-width:none;padding:8px 10px !important;overflow:hidden}
+  .wsTop{display:flex;align-items:center;gap:8px;flex:none}
+  .wsTop b{font-size:16px} .wsTop > *{white-space:nowrap} .wsTop .sp{flex:1}
+  .wsTop button{height:36px;padding:0 12px;white-space:nowrap}
+  .wsBody{flex:1;min-height:0;display:grid;grid-template-columns:38% 1fr;gap:10px;margin-top:8px}
+  .wsL,.wsR{min-height:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .wsPick{display:flex;gap:5px;flex:none} .wsPick select{flex:1;min-width:0;height:38px;font-size:14px} .wsPick button{width:40px;padding:0;font-size:16px}
+  .wsL canvas{width:100%;display:block;flex:none;background:#0b0e12;border-radius:8px}
+  .wsL .wsStats,.wsOpts{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .wsL .wsStats{align-self:stretch;padding:4px 8px}
+  .wsTabs{display:flex;gap:5px;flex:none;overflow-x:auto}
+  .wsTabs button{flex:1 0 auto;height:38px;padding:0 9px;font-size:13px;white-space:nowrap}
+  .wsTabs button.on{background:var(--amber);color:#14100a;border-color:var(--amber);font-weight:700}
+  .wsOpt{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:6px;line-height:1.4;font-size:14px}
+  .wsOpt small{display:block;color:var(--dim);font-size:12px}
+  .wsOpt.on{border-color:var(--amber);background:#2a2312} .wsOpt.on b{color:var(--amber)}
+  .wsStep{display:flex;align-items:center;gap:8px;margin:6px 0} .wsStep button{width:48px;height:40px;font-size:20px;padding:0} .wsStep b{flex:1;text-align:center}
+  @media (orientation:portrait){ body.mobile:not(.fakeRot) .wsBody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    body.mobile:not(.fakeRot) .wsL .wsStats{max-height:130px;flex:none} }
   /* ===== 手機版 ===== */
   #mCtl,#rotateTip{display:none}
   body.mobile{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -167,7 +191,8 @@
   body.mobile.fakeRot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
   body.mobile.fakeRot.flip{--sl:env(safe-area-inset-bottom,0px);--sr:env(safe-area-inset-top,0px);--st:env(safe-area-inset-left,0px);--sb:env(safe-area-inset-right,0px)}
   body.mobile #topinfo{font-size:10px;left:calc(8px + var(--sl));top:calc(6px + var(--st));line-height:1.35;width:168px}
-  body.mobile #topinfo b{font-size:12px}
+  body.mobile #topinfo b{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.mobile #topinfo b + br{display:none}
   body.mobile #hud{position:static;height:0;padding:0}
   body.mobile #windCard{position:absolute;left:calc(6px + var(--sl));top:calc(80px + var(--st));padding:4px 5px}
   body.mobile #windCard canvas{width:160px;height:60px}
@@ -183,6 +208,8 @@
   body.mobile #tutCard{bottom:calc(6px + var(--sb));width:min(400px,46%);padding:6px 10px;box-sizing:border-box}
   body.mobile #tutCard .now{font-size:12px;margin:3px 0}
   body.mobile #toast{top:calc(6px + var(--st));font-size:13px;white-space:normal;width:max-content;max-width:min(400px,46%);box-sizing:border-box;text-align:center;z-index:7}
+  body.mobile #endBar{bottom:calc(14px + var(--sb));gap:7px}
+  body.mobile #endBar button{padding:9px 13px;font-size:14px}
   body.mobile #mCtl{display:block}
   #mCtl button{position:absolute;background:rgba(20,26,33,.72);border:1px solid #3a4652;color:var(--text);border-radius:10px;font-size:13px;padding:0}
   #mCtl button.on{background:var(--amber);color:#14100a}
@@ -237,6 +264,7 @@
     </div>
     <div id="toast"></div>
     <div id="tutCard" class="card hidden"></div>
+    <div id="endBar" class="hidden"></div>
     <div id="trajCard" class="card hidden">
       <div class="th"><b>彈道動畫</b><span id="trajInfo"></span><button id="trajX" title="關閉（V 鍵可切換）">✕</button></div>
       <div class="cap">從上往下看（左右放大）</div>
@@ -271,6 +299,12 @@
 <script>
 "use strict";
 // 觸控裝置自動切換手機版（網址加 ?mobile 也可以強制）
+// 語言：玩家選過就用選的，沒選過看瀏覽器語言。TR('中文', 'English') 依語言回傳其中一個
+const EN = (() => {
+  let p; try{ p = (JSON.parse(localStorage.getItem('sniper-ballistics-v1') || '{}').prefs || {}).lang; }catch(e){}
+  return p ? p === 'en' : !/^zh/i.test(navigator.language || 'zh');
+})();
+const TR = (zh, en) => EN ? en : zh;
 const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /[?&]mobile/.test(location.search);
 // ================================================================
 //  常數與資料
@@ -290,29 +324,29 @@ const G7 = [[0,.1198],[.05,.1197],[.1,.1196],[.15,.1194],[.2,.1193],[.25,.1194],
 // sway = 晃動倍率（越小越穩）、turret = 高低轉輪最多可調幾 MIL、unlock = 需要的星星數
 const RIFLES = [
   {id:'m700',  name:'Remington M700', cal:'.308 Win',          bullet:'175gr', v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5, sway:1.0,  magMin:4, magMax:20, turret:30, unlock:0, disp:0.9,  barrel:.62, weight:5.4,
-   desc:'最經典的栓動步槍。美軍的 M24、美國海軍陸戰隊的 M40 狙擊槍都是以它為基礎。'},
+   desc:TR('最經典的栓動步槍。美軍的 M24、美國海軍陸戰隊的 M40 狙擊槍都是以它為基礎。', 'The classic bolt-action. The US Army M24 and the Marine Corps M40 sniper rifles are both built on it.')},
   {id:'tikka', name:'Tikka T3x TAC A1', cal:'6.5 Creedmoor',   bullet:'140gr', v0:825, bc:.305, mass:.00907, sg:1.8,  sh:.05,  kick:2.5, sway:.9,   magMin:5, magMax:25, turret:30, unlock:0, disp:0.75,  barrel:.66, weight:6.3,
-   desc:'芬蘭製精準步槍。6.5 Creedmoor 後座力小、彈道平直，很適合練習看風。'},
-  {id:'t93',   name:'T93', cal:'7.62×51mm NATO',              bullet:'175gr', v0:790, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.6, sway:1.0,  magMin:4, magMax:16, turret:25, unlock:0, disp:.95, barrel:.62, weight:6.4, tw:'國造',
-   desc:'國軍基層的主力狙擊槍，由 205 廠研製的國造 7.62mm 栓動步槍。'},
+   desc:TR('芬蘭製精準步槍。6.5 Creedmoor 後座力小、彈道平直，很適合練習看風。', 'A precision rifle from Finland. 6.5 Creedmoor has light recoil and a flat trajectory, so it is great for learning to read wind.')},
+  {id:'t93',   name:'T93', cal:'7.62×51mm NATO',              bullet:'175gr', v0:790, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.6, sway:1.0,  magMin:4, magMax:16, turret:25, unlock:0, disp:.95, barrel:.62, weight:6.4, tw:TR('國造', 'Taiwan'),
+   desc:TR('國軍基層的主力狙擊槍，由 205 廠研製的國造 7.62mm 栓動步槍。', "The main sniper rifle of Taiwan's army units: a domestic 7.62mm bolt-action developed by the 205th Arsenal.")},
   {id:'awp',   name:'AWP', cal:'.308 Win',                     bullet:'175gr', v0:800, bc:.243, mass:.01134, sg:1.6,  sh:.055, kick:3.2, sway:.85,  magMin:5, magMax:25, turret:30, unlock:3, disp:0.6,  barrel:.66, weight:6.5,
-   desc:'Accuracy International「北極作戰」系列的警用版（Arctic Warfare Police）。真槍是 .308 口徑；鋁製底盤讓它比 M700 更穩。'},
-  {id:'t93k1', name:'T93K1', cal:'7.62×51mm NATO',             bullet:'175gr', v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5, sway:.93,  magMin:4, magMax:20, turret:30, unlock:5, disp:.8, barrel:.62, weight:6.6, tw:'國造',
-   desc:'T93 的改良型，彈匣容量從 5 發提高到 10 發。'},
+   desc:TR('Accuracy International「北極作戰」系列的警用版（Arctic Warfare Police）。真槍是 .308 口徑；鋁製底盤讓它比 M700 更穩。', "The police version of Accuracy International's Arctic Warfare family (Arctic Warfare Police). The real rifle is a .308; its aluminium chassis makes it steadier than the M700.")},
+  {id:'t93k1', name:'T93K1', cal:'7.62×51mm NATO',             bullet:'175gr', v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5, sway:.93,  magMin:4, magMax:20, turret:30, unlock:5, disp:.8, barrel:.62, weight:6.6, tw:TR('國造', 'Taiwan'),
+   desc:TR('T93 的改良型，彈匣容量從 5 發提高到 10 發。', 'An improved T93, with magazine capacity raised from 5 to 10 rounds.')},
   {id:'m2010', name:'M2010 ESR', cal:'.300 Win Mag',           bullet:'215gr', v0:870, bc:.354, mass:.01393, sg:1.8,  sh:.055, kick:4.5, sway:.88,  magMin:5, magMax:25, turret:35, unlock:8, disp:0.7,  barrel:.61, weight:7.5,
-   desc:'美軍 M24 的升級版，改用 .300 Win Mag 麥格農口徑，射程從 800 m 提升到約 1,200 m 以上。'},
-  {id:'t108',  name:'T108', cal:'7.62×51mm NATO',              bullet:'175gr', v0:788, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.7, sway:.95,  magMin:4, magMax:20, turret:30, unlock:10, disp:.75, barrel:.6, weight:5.8, tw:'國造',
-   desc:'由 T93 研改而成的輕型狙擊槍，是海軍陸戰隊的新型號。'},
+   desc:TR('美軍 M24 的升級版，改用 .300 Win Mag 麥格農口徑，射程從 800 m 提升到約 1,200 m 以上。', 'The upgraded US Army M24, rechambered in .300 Win Mag. Effective range went from 800 m to over about 1,200 m.')},
+  {id:'t108',  name:'T108', cal:'7.62×51mm NATO',              bullet:'175gr', v0:788, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.7, sway:.95,  magMin:4, magMax:20, turret:30, unlock:10, disp:.75, barrel:.6, weight:5.8, tw:TR('國造', 'Taiwan'),
+   desc:TR('由 T93 研改而成的輕型狙擊槍，是海軍陸戰隊的新型號。', "A lighter sniper rifle developed from the T93, and a newer model used by Taiwan's Marine Corps.")},
   {id:'awm',   name:'AWM', cal:'.338 Lapua Magnum',            bullet:'300gr', v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5, sway:.82,  magMin:5, magMax:30, turret:40, unlock:15, disp:0.6,  barrel:.69, weight:8.0,
-   desc:'Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。'},
+   desc:TR('Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。', "Accuracy International's magnum version. The heavy, high-BC .338 Lapua bullet is a long-range icon.")},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
-   desc:'為 2,000 m 以上的超長距離而設計，子彈飛到 2,000 m 外仍然超音速。'},
-  {id:'t112',  name:'T112', cal:'12.7×99mm（.50 BMG）',          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:.9, barrel:.74, weight:12, tw:'國造',
-   desc:'205 廠自行研發的 12.7mm 栓動式重型狙擊槍，10 發彈匣、有效射程約 2,000 m。栓動比半自動的 M82A1／M107A1 更精準。'},
-  {id:'m107',  name:'Barrett M107A1', cal:'12.7mm（.50 BMG）', bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.5, sway:.78,  magMin:5, magMax:30, turret:45, unlock:40, disp:1.3, barrel:.74, weight:12.9, tw:'國軍使用',
-   desc:'國軍特定單位使用的 12.7mm 重型狙擊槍，2020 年國軍狙擊競賽也有登場。比 M82A1 輕，設計上可以直接加裝消音器。'},
+   desc:TR('為 2,000 m 以上的超長距離而設計，子彈飛到 2,000 m 外仍然超音速。', 'Designed for extreme range beyond 2,000 m. Its bullet is still supersonic past 2,000 m.')},
+  {id:'t112',  name:'T112', cal:TR('12.7×99mm（.50 BMG）', '12.7×99mm (.50 BMG)'),          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:.9, barrel:.74, weight:12, tw:TR('國造', 'Taiwan'),
+   desc:TR('205 廠自行研發的 12.7mm 栓動式重型狙擊槍，10 發彈匣、有效射程約 2,000 m。栓動比半自動的 M82A1／M107A1 更精準。', "A 12.7mm bolt-action heavy sniper rifle developed by Taiwan's 205th Arsenal, with a 10-round magazine and about 2,000 m effective range. Being bolt-action, it is more accurate than the semi-auto M82A1 / M107A1.")},
+  {id:'m107',  name:'Barrett M107A1', cal:TR('12.7mm（.50 BMG）', '12.7mm (.50 BMG)'), bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.5, sway:.78,  magMin:5, magMax:30, turret:45, unlock:40, disp:1.3, barrel:.74, weight:12.9, tw:TR('國軍使用', 'Taiwan military'),
+   desc:TR('國軍特定單位使用的 12.7mm 重型狙擊槍，2020 年國軍狙擊競賽也有登場。比 M82A1 輕，設計上可以直接加裝消音器。', "A 12.7mm heavy rifle used by certain units of Taiwan's military; it also appeared in their 2020 sniper competition. Lighter than the M82A1 and designed to take a suppressor.")},
   {id:'m82',   name:'Barrett M82A1', cal:'.50 BMG',            bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:8,   sway:.75,  magMin:5, magMax:30, turret:45, unlock:45, disp:1.5, barrel:.74, weight:14,
-   desc:'半自動反器材步槍。最重的子彈、驚人的能量；槍很重所以很穩，但後座力也最大。'},
+   desc:TR('半自動反器材步槍。最重的子彈、驚人的能量；槍很重所以很穩，但後座力也最大。', 'Semi-automatic anti-materiel rifle. The heaviest bullet and enormous energy. Its weight keeps it steady, but it also kicks the hardest.')},
 ];
 const CARTS = {};
 for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
@@ -322,31 +356,31 @@ for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · $
 // ================================================================
 // fx：v0/sway/kick/disp/bc/breath/barrel 為倍率；turret/magMax/weight 為加減；vsd 為初速誤差（m/s）
 const PARTS = {
-  barrel: {label: '槍管', opts: [
-    {id: 'std',   name: '原廠槍管',     unlock: 0,  desc: '原廠規格。'},
-    {id: 'long',  name: '加長重型槍管', unlock: 12, desc: '多 4 吋：初速 +3%；比較重，晃動 −5%。', fx: {v0: 1.03, sway: .95, weight: .8, barrel: 1.12}},
-    {id: 'short', name: '短槍管',       unlock: 12, desc: '輕快好拿，但初速 −5%、晃動 +8%。', fx: {v0: .95, sway: 1.08, weight: -.6, barrel: .84}},
-    {id: 'match', name: '精密浮置槍管', unlock: 26, desc: '手工研磨、槍管不碰護木：散布 −40%。', fx: {disp: .6}},
+  barrel: {label: TR('槍管', 'Barrel'), opts: [
+    {id: 'std',   name: TR('原廠槍管', 'Factory barrel'),     unlock: 0,  desc: TR('原廠規格。', 'Factory spec.')},
+    {id: 'long',  name: TR('加長重型槍管', 'Long heavy barrel'), unlock: 12, desc: TR('多 4 吋：初速 +3%；比較重，晃動 −5%。', '4 inches longer: +3% velocity. Heavier, so −5% sway.'), fx: {v0: 1.03, sway: .95, weight: .8, barrel: 1.12}},
+    {id: 'short', name: TR('短槍管', 'Short barrel'),       unlock: 12, desc: TR('輕快好拿，但初速 −5%、晃動 +8%。', 'Light and handy, but −5% velocity and +8% sway.'), fx: {v0: .95, sway: 1.08, weight: -.6, barrel: .84}},
+    {id: 'match', name: TR('精密浮置槍管', 'Free-floated match barrel'), unlock: 26, desc: TR('手工研磨、槍管不碰護木：散布 −40%。', 'Hand-lapped and not touching the handguard: −40% dispersion.'), fx: {disp: .6}},
   ]},
-  muzzle: {label: '槍口', opts: [
-    {id: 'none',  name: '無',         unlock: 0,  desc: '沒有槍口裝置。'},
-    {id: 'brake', name: '槍口制退器', unlock: 12, desc: '把火藥氣體往兩側排：後座力 −40%。', fx: {kick: .6, brake: 1}},
-    {id: 'supp',  name: '消音器',     unlock: 20, desc: '槍聲變小、後座力 −25%、初速 +1%；前端變重，晃動 +3%。', fx: {kick: .75, v0: 1.01, sway: 1.03, quiet: 1, weight: .6}},
+  muzzle: {label: TR('槍口', 'Muzzle'), opts: [
+    {id: 'none',  name: TR('無', 'None'),         unlock: 0,  desc: TR('沒有槍口裝置。', 'No muzzle device.')},
+    {id: 'brake', name: TR('槍口制退器', 'Muzzle brake'), unlock: 12, desc: TR('把火藥氣體往兩側排：後座力 −40%。', 'Vents gas to the sides: −40% recoil.'), fx: {kick: .6, brake: 1}},
+    {id: 'supp',  name: TR('消音器', 'Suppressor'),     unlock: 20, desc: TR('槍聲變小、後座力 −25%、初速 +1%；前端變重，晃動 +3%。', 'Quieter shots, −25% recoil, +1% velocity. Front-heavy: +3% sway.'), fx: {kick: .75, v0: 1.01, sway: 1.03, quiet: 1, weight: .6}},
   ]},
-  scope: {label: '瞄準鏡', opts: [
-    {id: 'std',  name: '原廠鏡',           unlock: 0,  desc: '原廠瞄準鏡。'},
-    {id: 'rail', name: '20 MOA 傾斜導軌',   unlock: 16, desc: '讓瞄準鏡往前傾，高低轉輪可以往上多調 6 MIL。', fx: {turret: 6}},
-    {id: 'hi',   name: '長距離高倍鏡',     unlock: 32, desc: '最大倍率 +10×，轉輪行程 +5 MIL。', fx: {magMax: 10, turret: 5, scopeBig: 1, weight: .5}},
+  scope: {label: TR('瞄準鏡', 'Scope'), opts: [
+    {id: 'std',  name: TR('原廠鏡', 'Factory scope'),           unlock: 0,  desc: TR('原廠瞄準鏡。', 'The stock scope.')},
+    {id: 'rail', name: TR('20 MOA 傾斜導軌', '20 MOA canted rail'),   unlock: 16, desc: TR('讓瞄準鏡往前傾，高低轉輪可以往上多調 6 MIL。', 'Tilts the scope forward, giving 6 MIL more upward elevation.'), fx: {turret: 6}},
+    {id: 'hi',   name: TR('長距離高倍鏡', 'Long-range high-power scope'),     unlock: 32, desc: TR('最大倍率 +10×，轉輪行程 +5 MIL。', '+10× maximum magnification and +5 MIL of turret travel.'), fx: {magMax: 10, turret: 5, scopeBig: 1, weight: .5}},
   ]},
-  stock: {label: '槍托 / 腳架', opts: [
-    {id: 'std',     name: '原廠',             unlock: 0,  desc: '原廠槍托與腳架。'},
-    {id: 'chassis', name: '可調精密槍托',     unlock: 18, desc: '貼腮高度與托長可調：晃動 −15%。', fx: {sway: .85, weight: .4}},
-    {id: 'heavy',   name: '重型腳架＋後托沙袋', unlock: 40, desc: '晃動 −25%、屏息可以撐更久（+40%）。', fx: {sway: .75, breath: 1.4, weight: 1.2}},
+  stock: {label: TR('槍托 / 腳架', 'Stock / bipod'), short: TR('槍托', 'Stock'), opts: [
+    {id: 'std',     name: TR('原廠', 'Factory'),             unlock: 0,  desc: TR('原廠槍托與腳架。', 'Factory stock and bipod.')},
+    {id: 'chassis', name: TR('可調精密槍托', 'Adjustable precision stock'),     unlock: 18, desc: TR('貼腮高度與托長可調：晃動 −15%。', 'Adjustable cheek rest and length of pull: −15% sway.'), fx: {sway: .85, weight: .4}},
+    {id: 'heavy',   name: TR('重型腳架＋後托沙袋', 'Heavy bipod + rear bag'), unlock: 40, desc: TR('晃動 −25%、屏息可以撐更久（+40%）。', '−25% sway and you can hold your breath longer (+40%).'), fx: {sway: .75, breath: 1.4, weight: 1.2}},
   ]},
-  ammo: {label: '彈藥', opts: [
-    {id: 'std',   name: '原廠彈',         unlock: 0,  desc: '一般工廠彈，初速誤差約 ±4 m/s。'},
-    {id: 'match', name: '比賽級彈',       unlock: 14, desc: '品質穩定：初速誤差 ±1.5 m/s、散布 −20%。', fx: {vsd: 1.5, disp: .8}},
-    {id: 'vld',   name: '高彈道係數彈頭', unlock: 24, desc: '更尖的彈頭：彈道係數 +8%、初速 −3%，初速誤差 ±2.5 m/s。', fx: {bc: 1.08, v0: .97, vsd: 2.5}},
+  ammo: {label: TR('彈藥', 'Ammo'), opts: [
+    {id: 'std',   name: TR('原廠彈', 'Factory ammo'),         unlock: 0,  desc: TR('一般工廠彈，初速誤差約 ±4 m/s。', 'Ordinary factory ammo, velocity spread about ±4 m/s.')},
+    {id: 'match', name: TR('比賽級彈', 'Match ammo'),       unlock: 14, desc: TR('品質穩定：初速誤差 ±1.5 m/s、散布 −20%。', 'Consistent quality: ±1.5 m/s velocity spread, −20% dispersion.'), fx: {vsd: 1.5, disp: .8}},
+    {id: 'vld',   name: TR('高彈道係數彈頭', 'High-BC bullets'), unlock: 24, desc: TR('更尖的彈頭：彈道係數 +8%、初速 −3%，初速誤差 ±2.5 m/s。', 'Sleeker bullets: +8% BC, −3% velocity, ±2.5 m/s velocity spread.'), fx: {bc: 1.08, v0: .97, vsd: 2.5}},
   ]},
 };
 const WORKSHOP_UNLOCK = 10;   // 工房開放需要的星星
@@ -386,76 +420,76 @@ function effGun(id, mods){
 function randn(){ let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 // 關卡分成 5 章。風：[風速 m/s, 從幾點鐘方向吹來]（12 = 從目標吹向你，3 = 從右邊，6 = 從背後，9 = 從左邊）
-const CHAPTERS = ['第一章 · 基礎訓練', '第二章 · 風之谷', '第三章 · 天候與高度', '第四章 · 地球在轉', '第五章 · 極限距離'];
+const CHAPTERS = [TR('第一章 · 基礎訓練', 'Chapter 1 · Basic Training'), TR('第二章 · 風之谷', 'Chapter 2 · Valley of Wind'), TR('第三章 · 天候與高度', 'Chapter 3 · Weather and Altitude'), TR('第四章 · 地球在轉', 'Chapter 4 · The Turning Earth'), TR('第五章 · 極限距離', 'Chapter 5 · Extreme Range')];
 const LEVELS = [
  // ---- 第一章 基礎訓練 ----
- {name:'300 公尺暖身', suggest:'.308 或 6.5mm 就夠', dist:300, plateR:.25, winds:[[.5,3],[.8,3],[.6,3]], gust:true, showWind:true, lat:24, az:90, temp:25, alt:50,
-  desc:'先認識「下墜」。槍在 100 公尺歸零，打 300 公尺子彈會掉下來。打開右邊的「彈道表」，查 300 m 那一行要上調幾格，按 W 調好再開槍。'},
- {name:'400 公尺：用刻度點抬高', suggest:'.308 或 6.5mm 就夠', dist:400, plateR:.25, winds:[[.5,9],[.5,9],[.5,9]], gust:true, showWind:true, lat:24, az:180, temp:24, alt:50,
-  desc:'這次試試不轉刻度：查彈道表要上調幾 MIL，然後直接用十字下方的刻度點（每一格 1 MIL）對準鋼板再開槍。這叫「抬高瞄準」。'},
- {name:'500 公尺：第一次側風', suggest:'.308 或 6.5mm 就夠', dist:500, plateR:.28, winds:[[2,3],[2,3],[2,3]], gust:false, showWind:true, lat:24, az:45, temp:26, alt:50,
-  desc:'右邊吹來 2 m/s 的風，會把子彈往左推。查彈道表「風 1m/s」那一欄，乘以 2，用 D 鍵往右調。'},
- {name:'側風', suggest:'.308 或 6.5mm 就夠', dist:600, plateR:.3, winds:[[4,3],[4,3],[4,3]], gust:false, showWind:true, lat:24, az:0, temp:22, alt:100,
-  desc:'右邊（3 點鐘）吹來 4 m/s 的風，會把子彈往左推。彈道表有「每 1 m/s 側風」要調幾格，乘以 4 就是要往右（D 鍵）調的量。'},
- {name:'700 公尺：斜風', suggest:'.308 或 6.5mm 就夠', dist:700, plateR:.3, winds:[[4,2],[4,2],[4,2]], gust:false, showWind:true, lat:25, az:300, temp:22, alt:100,
-  desc:'風從 2 點鐘方向斜斜吹來。斜風只有一部分會把子彈往旁邊推：2 點鐘大約是全值的 85%。記住：3、9 點全值，2、4、8、10 點約 85%，1、5、7、11 點約 50%。'},
- {name:'800 公尺：熱浪', suggest:'6.5mm 以上', dist:800, plateR:.32, winds:[[2,4],[3,3],[2,2]], gust:true, showWind:true, lat:23, az:150, temp:38, alt:30,
-  desc:'很熱的天氣空氣比較稀薄，子彈掉得比彈道表少一點（彈道表已經用現在的氣溫計算）。瞄準鏡裡的熱浪會讓畫面晃動。'},
+ {name:TR('300 公尺暖身', '300 m Warm-up'), suggest:TR('.308 或 6.5mm 就夠', '.308 or 6.5mm is enough'), dist:300, plateR:.25, winds:[[.5,3],[.8,3],[.6,3]], gust:true, showWind:true, lat:24, az:90, temp:25, alt:50,
+  desc:TR('先認識「下墜」。槍在 100 公尺歸零，打 300 公尺子彈會掉下來。打開右邊的「彈道表」，查 300 m 那一行要上調幾格，按 W 調好再開槍。', 'Meet bullet drop. Your rifle is zeroed at 100 m, so at 300 m the bullet lands low. Open the Dope tab, look up how many clicks up you need on the 300 m row, dial it with W, then fire.')},
+ {name:TR('400 公尺：用刻度點抬高', '400 m: Holdover'), suggest:TR('.308 或 6.5mm 就夠', '.308 or 6.5mm is enough'), dist:400, plateR:.25, winds:[[.5,9],[.5,9],[.5,9]], gust:true, showWind:true, lat:24, az:180, temp:24, alt:50,
+  desc:TR('這次試試不轉刻度：查彈道表要上調幾 MIL，然後直接用十字下方的刻度點（每一格 1 MIL）對準鋼板再開槍。這叫「抬高瞄準」。', "This time, don't dial. Look up how many MIL you need, then place that mark below the crosshair (1 MIL each) on the plate and fire. This is called holding over.")},
+ {name:TR('500 公尺：第一次側風', '500 m: First Crosswind'), suggest:TR('.308 或 6.5mm 就夠', '.308 or 6.5mm is enough'), dist:500, plateR:.28, winds:[[2,3],[2,3],[2,3]], gust:false, showWind:true, lat:24, az:45, temp:26, alt:50,
+  desc:TR('右邊吹來 2 m/s 的風，會把子彈往左推。查彈道表「風 1m/s」那一欄，乘以 2，用 D 鍵往右調。', 'A 2 m/s wind from the right pushes the bullet left. Look up the "Wind 1m/s" column, multiply by 2, and dial right with D.')},
+ {name:TR('側風', 'Crosswind'), suggest:TR('.308 或 6.5mm 就夠', '.308 or 6.5mm is enough'), dist:600, plateR:.3, winds:[[4,3],[4,3],[4,3]], gust:false, showWind:true, lat:24, az:0, temp:22, alt:100,
+  desc:TR('右邊（3 點鐘）吹來 4 m/s 的風，會把子彈往左推。彈道表有「每 1 m/s 側風」要調幾格，乘以 4 就是要往右（D 鍵）調的量。', "A 4 m/s wind from the right (3 o'clock) pushes the bullet left. The dope table shows clicks per 1 m/s of crosswind: multiply by 4 and dial that much to the right (D).")},
+ {name:TR('700 公尺：斜風', '700 m: Quartering Wind'), suggest:TR('.308 或 6.5mm 就夠', '.308 or 6.5mm is enough'), dist:700, plateR:.3, winds:[[4,2],[4,2],[4,2]], gust:false, showWind:true, lat:25, az:300, temp:22, alt:100,
+  desc:TR('風從 2 點鐘方向斜斜吹來。斜風只有一部分會把子彈往旁邊推：2 點鐘大約是全值的 85%。記住：3、9 點全值，2、4、8、10 點約 85%，1、5、7、11 點約 50%。', "The wind comes in at an angle from 2 o'clock. Only part of it pushes the bullet sideways: about 85% at 2 o'clock. Remember: 3 and 9 are full value; 2, 4, 8 and 10 about 85%; 1, 5, 7 and 11 about 50%.")},
+ {name:TR('800 公尺：熱浪', '800 m: Mirage'), suggest:TR('6.5mm 以上', '6.5mm or bigger'), dist:800, plateR:.32, winds:[[2,4],[3,3],[2,2]], gust:true, showWind:true, lat:23, az:150, temp:38, alt:30,
+  desc:TR('很熱的天氣空氣比較稀薄，子彈掉得比彈道表少一點（彈道表已經用現在的氣溫計算）。瞄準鏡裡的熱浪會讓畫面晃動。', 'Hot air is thinner, so the bullet drops a little less (the dope table already uses the current temperature). Heat mirage makes the scope picture shimmer.')},
  // ---- 第二章 風之谷 ----
- {name:'三段風', suggest:'6.5mm 以上', dist:850, plateR:.3, winds:[[2,2],[5,3],[3,4]], gust:true, showWind:true, lat:35, az:200, temp:18, alt:300,
-  desc:'近、中、遠三段的風各不相同，而且會陣陣變化。中段和近段的風影響比較大，因為子彈在那裡被推歪後，還要飛很遠。看準風小一點的時候開槍。'},
- {name:'抓陣風的空檔', suggest:'6.5mm 以上', dist:900, plateR:.3, winds:[[5,9],[6,9],[5,9]], gust:true, showWind:true, lat:36, az:90, temp:16, alt:300,
-  desc:'左邊吹來的強風一陣一陣的。先依平均風速調好，然後盯著風速數字，等風跟你算的差不多時再開槍。'},
- {name:'看旗判風', suggest:'.300 Win Mag 或 .338 以上', dist:1000, plateR:.38, winds:[[3,9],[4,8],[2,10]], gust:true, showWind:false, lat:40, az:120, temp:15, alt:400,
-  desc:'這關不顯示風速，只能看風旗。旗子垂下＝幾乎沒風；斜飄＝中等；接近水平＝很強。旗子往哪飄，子彈就往哪偏。瞄準鏡往左右轉可以看到場上的旗。'},
- {name:'左右夾擊', suggest:'.300 Win Mag 或 .338 以上', dist:1100, plateR:.4, winds:[[4,3],[1,12],[4,9]], gust:true, showWind:true, lat:40, az:20, temp:14, alt:400,
-  desc:'近段風從右邊來、遠段風從左邊來，兩邊會互相抵消一部分。近段的風影響比較大，所以最後還是會稍微往左偏。'},
- {name:'頂風', suggest:'.338 以上', dist:1200, plateR:.42, winds:[[6,12],[5,1],[4,11]], gust:true, showWind:true, lat:45, az:30, temp:8, alt:200,
-  desc:'迎面吹來（12 點鐘）的風幾乎不會讓子彈左右偏，但會讓子彈變慢，掉得比彈道表多一點。注意 1 點和 11 點的風還是有一點側向分量。'},
- {name:'順風', suggest:'.338 以上', dist:1300, plateR:.42, winds:[[6,6],[7,5],[6,7]], gust:true, showWind:false, lat:45, az:210, temp:10, alt:200,
-  desc:'風從背後吹來，子彈會飛得比較快、掉得比較少。這關不顯示風速：看旗子是不是往目標方向飄。'},
+ {name:TR('三段風', 'Three Winds'), suggest:TR('6.5mm 以上', '6.5mm or bigger'), dist:850, plateR:.3, winds:[[2,2],[5,3],[3,4]], gust:true, showWind:true, lat:35, az:200, temp:18, alt:300,
+  desc:TR('近、中、遠三段的風各不相同，而且會陣陣變化。中段和近段的風影響比較大，因為子彈在那裡被推歪後，還要飛很遠。看準風小一點的時候開槍。', 'Near, middle and far winds are all different, and they gust. The near and middle winds matter more, because a bullet pushed off course there still has a long way to fly. Fire when the wind eases.')},
+ {name:TR('抓陣風的空檔', 'Between the Gusts'), suggest:TR('6.5mm 以上', '6.5mm or bigger'), dist:900, plateR:.3, winds:[[5,9],[6,9],[5,9]], gust:true, showWind:true, lat:36, az:90, temp:16, alt:300,
+  desc:TR('左邊吹來的強風一陣一陣的。先依平均風速調好，然後盯著風速數字，等風跟你算的差不多時再開槍。', 'A strong wind gusts from the left. Dial for the average first, then watch the wind numbers and fire when they match what you dialed.')},
+ {name:TR('看旗判風', 'Read the Flags'), suggest:TR('.300 Win Mag 或 .338 以上', '.300 Win Mag, .338 or bigger'), dist:1000, plateR:.38, winds:[[3,9],[4,8],[2,10]], gust:true, showWind:false, lat:40, az:120, temp:15, alt:400,
+  desc:TR('這關不顯示風速，只能看風旗。旗子垂下＝幾乎沒風；斜飄＝中等；接近水平＝很強。旗子往哪飄，子彈就往哪偏。瞄準鏡往左右轉可以看到場上的旗。', 'No wind numbers here, only flags. Hanging down = almost no wind; at an angle = moderate; nearly level = strong. The bullet drifts the way the flag points. Pan the scope left and right to find the flags.')},
+ {name:TR('左右夾擊', 'Opposing Winds'), suggest:TR('.300 Win Mag 或 .338 以上', '.300 Win Mag, .338 or bigger'), dist:1100, plateR:.4, winds:[[4,3],[1,12],[4,9]], gust:true, showWind:true, lat:40, az:20, temp:14, alt:400,
+  desc:TR('近段風從右邊來、遠段風從左邊來，兩邊會互相抵消一部分。近段的風影響比較大，所以最後還是會稍微往左偏。', 'Near wind from the right, far wind from the left: they partly cancel out. The near wind matters more, so the bullet still ends up slightly left.')},
+ {name:TR('頂風', 'Headwind'), suggest:TR('.338 以上', '.338 or bigger'), dist:1200, plateR:.42, winds:[[6,12],[5,1],[4,11]], gust:true, showWind:true, lat:45, az:30, temp:8, alt:200,
+  desc:TR('迎面吹來（12 點鐘）的風幾乎不會讓子彈左右偏，但會讓子彈變慢，掉得比彈道表多一點。注意 1 點和 11 點的風還是有一點側向分量。', "Wind straight at you (12 o'clock) barely moves the bullet sideways, but it slows it down, so it drops a bit more than the table says. Winds from 1 and 11 o'clock still have a small sideways part.")},
+ {name:TR('順風', 'Tailwind'), suggest:TR('.338 以上', '.338 or bigger'), dist:1300, plateR:.42, winds:[[6,6],[7,5],[6,7]], gust:true, showWind:false, lat:45, az:210, temp:10, alt:200,
+  desc:TR('風從背後吹來，子彈會飛得比較快、掉得比較少。這關不顯示風速：看旗子是不是往目標方向飄。', 'Wind from behind keeps the bullet faster, so it drops less. No wind numbers here: check whether the flags blow toward the target.')},
  // ---- 第三章 天候與高度 ----
- {name:'寒冬', suggest:'.338 以上', dist:1200, plateR:.42, winds:[[2,3],[3,4],[2,3]], gust:true, showWind:true, lat:58, az:100, temp:-20, alt:300,
-  desc:'零下 20 度空氣又冷又重，子彈減速更快，掉得比平常多。彈道表會用現在的氣溫重新計算，記得重新查。'},
- {name:'高原', suggest:'.338 以上', dist:1300, plateR:.42, winds:[[3,9],[4,9],[3,8]], gust:true, showWind:true, lat:30, az:250, temp:5, alt:3200,
-  desc:'海拔 3,200 公尺，空氣稀薄，子彈幾乎不怎麼減速，同樣距離掉得比海平面少很多。'},
- {name:'沙漠烈日', suggest:'.338 以上', dist:1400, plateR:.45, winds:[[3,4],[5,3],[4,2]], gust:true, showWind:true, lat:27, az:60, temp:45, alt:600,
-  desc:'45 度的高溫：空氣稀薄、熱浪很強，鋼板在鏡頭裡會晃。'},
- {name:'山谷強風', suggest:'.338 以上', dist:1500, plateR:.48, winds:[[8,3],[10,3],[7,4]], gust:true, showWind:true, lat:42, az:340, temp:12, alt:1500,
-  desc:'山谷裡的風又大又亂。這種風速下要調很多格，風偏轉輪不夠時，記得用十字的橫向刻度補。'},
- {name:'霧中看旗', suggest:'.338 以上', dist:1500, plateR:.48, winds:[[4,10],[6,9],[3,8]], gust:true, showWind:false, lat:50, az:270, temp:6, alt:800,
-  desc:'不顯示風速，三段的風都從左邊來但強弱不同。仔細看三支旗子各自飄多高。'},
- {name:'第三章測驗', suggest:'.338 或 .375', dist:1600, plateR:.5, winds:[[3,2],[5,4],[2,3]], gust:true, showWind:false, lat:47, az:135, temp:-8, alt:2200,
-  desc:'低溫＋高海拔＋看旗判風。先想清楚：低溫會讓子彈掉多一點，高海拔會讓子彈掉少一點，哪一個影響比較大？答案就在彈道表裡。'},
+ {name:TR('寒冬', 'Deep Winter'), suggest:TR('.338 以上', '.338 or bigger'), dist:1200, plateR:.42, winds:[[2,3],[3,4],[2,3]], gust:true, showWind:true, lat:58, az:100, temp:-20, alt:300,
+  desc:TR('零下 20 度空氣又冷又重，子彈減速更快，掉得比平常多。彈道表會用現在的氣溫重新計算，記得重新查。', 'At −20°C the air is cold and dense. The bullet slows faster and drops more than usual. The dope table is recalculated for the temperature, so look it up again.')},
+ {name:TR('高原', 'High Plateau'), suggest:TR('.338 以上', '.338 or bigger'), dist:1300, plateR:.42, winds:[[3,9],[4,9],[3,8]], gust:true, showWind:true, lat:30, az:250, temp:5, alt:3200,
+  desc:TR('海拔 3,200 公尺，空氣稀薄，子彈幾乎不怎麼減速，同樣距離掉得比海平面少很多。', '3,200 m above sea level. The air is thin and the bullet barely slows, so it drops much less than at sea level.')},
+ {name:TR('沙漠烈日', 'Desert Sun'), suggest:TR('.338 以上', '.338 or bigger'), dist:1400, plateR:.45, winds:[[3,4],[5,3],[4,2]], gust:true, showWind:true, lat:27, az:60, temp:45, alt:600,
+  desc:TR('45 度的高溫：空氣稀薄、熱浪很強，鋼板在鏡頭裡會晃。', '45°C heat: thin air and heavy mirage, so the plate shimmers in the scope.')},
+ {name:TR('山谷強風', 'Valley Wind'), suggest:TR('.338 以上', '.338 or bigger'), dist:1500, plateR:.48, winds:[[8,3],[10,3],[7,4]], gust:true, showWind:true, lat:42, az:340, temp:12, alt:1500,
+  desc:TR('山谷裡的風又大又亂。這種風速下要調很多格，風偏轉輪不夠時，記得用十字的橫向刻度補。', "Wind in the valley is strong and messy. You'll need a lot of clicks; if the windage turret runs out, hold off with the horizontal marks.")},
+ {name:TR('霧中看旗', 'Flags in the Fog'), suggest:TR('.338 以上', '.338 or bigger'), dist:1500, plateR:.48, winds:[[4,10],[6,9],[3,8]], gust:true, showWind:false, lat:50, az:270, temp:6, alt:800,
+  desc:TR('不顯示風速，三段的風都從左邊來但強弱不同。仔細看三支旗子各自飄多高。', 'No wind numbers. All three winds come from the left but with different strength. Look closely at how high each flag flies.')},
+ {name:TR('第三章測驗', 'Chapter 3 Exam'), suggest:TR('.338 或 .375', '.338 or .375'), dist:1600, plateR:.5, winds:[[3,2],[5,4],[2,3]], gust:true, showWind:false, lat:47, az:135, temp:-8, alt:2200,
+  desc:TR('低溫＋高海拔＋看旗判風。先想清楚：低溫會讓子彈掉多一點，高海拔會讓子彈掉少一點，哪一個影響比較大？答案就在彈道表裡。', 'Cold, high altitude and flags only. Think first: cold makes the bullet drop more, altitude makes it drop less. Which wins? The answer is in the dope table.')},
  // ---- 第四章 地球在轉 ----
- {name:'往北打', suggest:'.338 或 .375', dist:1700, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:60, az:0, temp:8, alt:100,
-  desc:'完全沒有風，但子彈還是會偏右：子彈右旋造成「旋轉偏移」，地球自轉造成「科氏力」。在北半球，兩個都往右推。'},
- {name:'看不見的力', suggest:'.375 或 .50 BMG', dist:1800, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:62, az:0, temp:5, alt:100,
-  desc:'完全沒有風，但子彈還是會偏右：<br>① 子彈右旋，飛久了會慢慢往右偏（旋轉偏移）。<br>② 子彈飛了好幾秒，地球在底下轉（科氏力）。北半球往北打，兩個都往右推。<br>彈道表有這兩欄可以查。'},
- {name:'往東打', suggest:'.375 或 .50 BMG', dist:1900, plateR:.5, winds:[[1,3],[1.5,3],[1,3]], gust:true, showWind:true, lat:5, az:90, temp:30, alt:20,
-  desc:'在赤道附近往東打。地球自轉不只讓子彈左右偏，往東打時子彈會「變輕」、打得比較高（艾特沃斯效應）。看看彈道表的「地球↕」欄。'},
- {name:'往西打', suggest:'.375 或 .50 BMG', dist:1900, plateR:.5, winds:[[1,9],[1,9],[1,9]], gust:true, showWind:true, lat:5, az:270, temp:30, alt:20,
-  desc:'同一個地方改往西打：子彈會「變重」，打得比預期低。跟上一關比比看彈道表的「地球↕」欄。'},
- {name:'南半球', suggest:'.375 或 .50 BMG', dist:2000, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:-45, az:0, temp:12, alt:200,
-  desc:'南半球的科氏力方向相反，會把子彈往左推；但子彈右旋還是往右偏。兩個互相抵消一部分，結果偏得比北半球少。'},
- {name:'赤道', suggest:'.375 或 .50 BMG', dist:2000, plateR:.55, winds:[[2,3],[2,3],[2,3]], gust:true, showWind:true, lat:0, az:0, temp:32, alt:10,
-  desc:'在赤道上往正北打，科氏力的左右偏移幾乎是零，只剩旋轉偏移和風。'},
+ {name:TR('往北打', 'Shooting North'), suggest:TR('.338 或 .375', '.338 or .375'), dist:1700, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:60, az:0, temp:8, alt:100,
+  desc:TR('完全沒有風，但子彈還是會偏右：子彈右旋造成「旋轉偏移」，地球自轉造成「科氏力」。在北半球，兩個都往右推。', "No wind at all, yet the bullet still drifts right. Its right-hand spin causes spin drift, and the Earth's rotation causes the Coriolis effect. In the northern hemisphere both push right.")},
+ {name:TR('看不見的力', 'Invisible Forces'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1800, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:62, az:0, temp:5, alt:100,
+  desc:TR('完全沒有風，但子彈還是會偏右：<br>① 子彈右旋，飛久了會慢慢往右偏（旋轉偏移）。<br>② 子彈飛了好幾秒，地球在底下轉（科氏力）。北半球往北打，兩個都往右推。<br>彈道表有這兩欄可以查。', 'No wind at all, yet the bullet still drifts right:<br>① The bullet spins to the right and slowly drifts right in a long flight (spin drift).<br>② The bullet flies for several seconds while the Earth turns underneath (Coriolis). Shooting north in the northern hemisphere, both push right.<br>The dope table has a column for each.')},
+ {name:TR('往東打', 'Shooting East'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1900, plateR:.5, winds:[[1,3],[1.5,3],[1,3]], gust:true, showWind:true, lat:5, az:90, temp:30, alt:20,
+  desc:TR('在赤道附近往東打。地球自轉不只讓子彈左右偏，往東打時子彈會「變輕」、打得比較高（艾特沃斯效應）。看看彈道表的「地球↕」欄。', "Shooting east near the equator. The Earth's rotation doesn't only move bullets sideways: shooting east makes the bullet \"lighter\", so it hits high (Eötvös effect). Check the \"Earth↕\" column in the dope table.")},
+ {name:TR('往西打', 'Shooting West'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1900, plateR:.5, winds:[[1,9],[1,9],[1,9]], gust:true, showWind:true, lat:5, az:270, temp:30, alt:20,
+  desc:TR('同一個地方改往西打：子彈會「變重」，打得比預期低。跟上一關比比看彈道表的「地球↕」欄。', 'Same place, now shooting west: the bullet gets "heavier" and hits low. Compare the "Earth↕" column with the previous level.')},
+ {name:TR('南半球', 'Southern Hemisphere'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2000, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:-45, az:0, temp:12, alt:200,
+  desc:TR('南半球的科氏力方向相反，會把子彈往左推；但子彈右旋還是往右偏。兩個互相抵消一部分，結果偏得比北半球少。', 'In the southern hemisphere the Coriolis effect is reversed and pushes the bullet left, but spin drift still goes right. They partly cancel, so the drift is smaller than in the north.')},
+ {name:TR('赤道', 'Equator'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2000, plateR:.55, winds:[[2,3],[2,3],[2,3]], gust:true, showWind:true, lat:0, az:0, temp:32, alt:10,
+  desc:TR('在赤道上往正北打，科氏力的左右偏移幾乎是零，只剩旋轉偏移和風。', 'Shooting due north on the equator, the sideways Coriolis drift is almost zero. Only spin drift and wind remain.')},
  // ---- 第五章 極限距離 ----
- {name:'沒有風，還是打偏', suggest:'.375 或 .50 BMG', dist:2200, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:64, az:0, temp:4, alt:50,
-  desc:'2.2 公里、零風速、風偏歸零。照彈道表只調高低的話，子彈會往右偏 1 公尺多。把旋轉偏移和地球自轉一起算進去。'},
- {name:'雪山', suggest:'.375 或 .50 BMG', dist:2300, plateR:.58, winds:[[3,9],[5,8],[3,9]], gust:true, showWind:true, lat:46, az:160, temp:-12, alt:2800,
-  desc:'高海拔讓子彈飛得更遠，但低溫又把它拉回來一點。強風從左前方吹來。'},
- {name:'暴風', suggest:'.375 CheyTac 或 .50 BMG', dist:2400, plateR:.6, winds:[[7,3],[9,2],[6,4]], gust:true, showWind:true, lat:38, az:80, temp:10, alt:500,
-  desc:'超長距離加上強風，子彈要飛 4 秒以上。風速一直在變，抓好時機。'},
- {name:'極限 2.5 公里', suggest:'.375 CheyTac 或 .50 BMG', dist:2500, plateR:.6, winds:[[3,8],[4,9],[2.5,7]], gust:true, showWind:false, lat:52, az:315, temp:-5, alt:1200,
-  desc:'所有效應一次來：低溫、高海拔、三段風（不顯示數字）、旋轉偏移、地球自轉。'},
- {name:'2.75 公里', suggest:'.375 CheyTac（建議改裝瞄準鏡）', dist:2750, plateR:.7, winds:[[2,3],[3,4],[2,3]], gust:true, showWind:true, lat:55, az:20, temp:8, alt:1800,
-  desc:'很多槍的高低轉輪已經不夠了。到武器工房裝「20 MOA 傾斜導軌」或「長距離高倍鏡」，或用十字刻度補。'},
- {name:'終極 3 公里', suggest:'.375 CheyTac（建議改裝瞄準鏡）', dist:3000, plateR:.8, winds:[[3,9],[4,10],[3,8]], gust:true, showWind:false, lat:61, az:350, temp:-10, alt:2500,
-  desc:'3 公里，子彈要飛 5 秒以上。不顯示風速、低溫、高海拔、地球自轉全部都在。這是最後的考驗。'},
+ {name:TR('沒有風，還是打偏', 'No Wind, Still a Miss'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2200, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:64, az:0, temp:4, alt:50,
+  desc:TR('2.2 公里、零風速、風偏歸零。照彈道表只調高低的話，子彈會往右偏 1 公尺多。把旋轉偏移和地球自轉一起算進去。', "2.2 km, zero wind, zero windage. If you only dial elevation from the table, the bullet lands more than 1 m to the right. Add in spin drift and the Earth's rotation.")},
+ {name:TR('雪山', 'Snowy Peak'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2300, plateR:.58, winds:[[3,9],[5,8],[3,9]], gust:true, showWind:true, lat:46, az:160, temp:-12, alt:2800,
+  desc:TR('高海拔讓子彈飛得更遠，但低溫又把它拉回來一點。強風從左前方吹來。', 'High altitude lets the bullet fly farther, but the cold pulls some of that back. Strong wind from the front left.')},
+ {name:TR('暴風', 'Storm'), suggest:TR('.375 CheyTac 或 .50 BMG', '.375 CheyTac or .50 BMG'), dist:2400, plateR:.6, winds:[[7,3],[9,2],[6,4]], gust:true, showWind:true, lat:38, az:80, temp:10, alt:500,
+  desc:TR('超長距離加上強風，子彈要飛 4 秒以上。風速一直在變，抓好時機。', 'Extreme range plus strong wind, with more than 4 seconds of flight. The wind keeps changing, so pick your moment.')},
+ {name:TR('極限 2.5 公里', 'Extreme 2.5 km'), suggest:TR('.375 CheyTac 或 .50 BMG', '.375 CheyTac or .50 BMG'), dist:2500, plateR:.6, winds:[[3,8],[4,9],[2.5,7]], gust:true, showWind:false, lat:52, az:315, temp:-5, alt:1200,
+  desc:TR('所有效應一次來：低溫、高海拔、三段風（不顯示數字）、旋轉偏移、地球自轉。', "Everything at once: cold, high altitude, three winds (no numbers), spin drift and the Earth's rotation.")},
+ {name:TR('2.75 公里', '2.75 km'), suggest:TR('.375 CheyTac（建議改裝瞄準鏡）', '.375 CheyTac (scope upgrade advised)'), dist:2750, plateR:.7, winds:[[2,3],[3,4],[2,3]], gust:true, showWind:true, lat:55, az:20, temp:8, alt:1800,
+  desc:TR('很多槍的高低轉輪已經不夠了。到武器工房裝「20 MOA 傾斜導軌」或「長距離高倍鏡」，或用十字刻度補。', 'Many rifles run out of elevation here. Fit a 20 MOA canted rail or a long-range high-power scope in the Workshop, or use the reticle marks.')},
+ {name:TR('終極 3 公里', 'The Ultimate 3 km'), suggest:TR('.375 CheyTac（建議改裝瞄準鏡）', '.375 CheyTac (scope upgrade advised)'), dist:3000, plateR:.8, winds:[[3,9],[4,10],[3,8]], gust:true, showWind:false, lat:61, az:350, temp:-10, alt:2500,
+  desc:TR('3 公里，子彈要飛 5 秒以上。不顯示風速、低溫、高海拔、地球自轉全部都在。這是最後的考驗。', "3 km, with more than 5 seconds of flight. No wind numbers, cold, high altitude and the Earth's rotation, all together. This is the final test.")},
 ];
 
-const CLOCK_NAMES = {12:'12 點（迎面）',1:'1 點',2:'2 點',3:'3 點（右側）',4:'4 點',5:'5 點',6:'6 點（背後）',7:'7 點',8:'8 點',9:'9 點（左側）',10:'10 點',11:'11 點'};
+const CLOCK_NAMES = {12:TR('12 點（迎面）', "12 o'clock (headwind)"),1:TR('1 點', "1 o'clock"),2:TR('2 點', "2 o'clock"),3:TR('3 點（右側）', "3 o'clock (right)"),4:TR('4 點', "4 o'clock"),5:TR('5 點', "5 o'clock"),6:TR('6 點（背後）', "6 o'clock (tailwind)"),7:TR('7 點', "7 o'clock"),8:TR('8 點', "8 o'clock"),9:TR('9 點（左側）', "9 o'clock (left)"),10:TR('10 點', "10 o'clock"),11:TR('11 點', "11 o'clock")};
 
 // ================================================================
 //  儲存
@@ -588,7 +622,7 @@ function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; 
 function buildScenario(src, idx, tIdx = -1){
   levelIdx = idx; tutIdx = tIdx;
   S = {
-    name: tIdx >= 0 ? `新手教學 ${tIdx+1} · ${src.name}` : idx >= 0 ? `第 ${idx+1} 關 · ${src.name}` : '自由練習',
+    name: tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
     desc: src.desc || '',
     cart: equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
     winds: src.winds.map(w => ({spd: w[0], clock: w[1]})),
@@ -625,6 +659,7 @@ function buildScenario(src, idx, tIdx = -1){
   rangeRead = null; ended = false;
   tutStep = 0; tutT = 0; aimMoved = 0;
   if(S.tut) tutPrepare(); else renderTutCard();
+  showEndBar(false);
   preloadSfx();
   refreshAll();
 }
@@ -885,7 +920,7 @@ function drawScene(view, g){
     ctx.strokeStyle = 'rgba(242,178,58,.9)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(q.sx, q.sy, 6, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = 'rgba(242,178,58,.95)'; ctx.font = '12px sans-serif';
-    ctx.fillText('上一發', q.sx + 9, q.sy - 6);
+    ctx.fillText(TR('上一發', 'Last shot'), q.sx + 9, q.sy - 6);
   }
   // 子彈
   let outInfo = null;
@@ -937,13 +972,13 @@ function drawScene(view, g){
     ctx.restore();
     ctx.fillStyle = '#f2b23a'; ctx.font = 'bold 13px "Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
     const ly = Math.sin(outInfo.ang) < 0 ? ay + 26 : ay - 18;
-    ctx.fillText(`子彈在視野外 · ${Math.round(outInfo.x).toLocaleString()} m`, ax, ly);
+    ctx.fillText(`${TR(`子彈在視野外`, `Bullet out of view`)} · ${Math.round(outInfo.x).toLocaleString()} m`, ax, ly);
     ctx.textAlign = 'left';
   }
   // 測距
   if(rangeRead && T - rangeRead.t < 5){
     ctx.fillStyle = 'rgba(0,0,0,.55)';
-    const txt = rangeRead.d ? `測距  ${Math.round(rangeRead.d).toLocaleString()} m` : '測距  ---';
+    const txt = rangeRead.d ? `${TR(`測距 `, `Range `)} ${Math.round(rangeRead.d).toLocaleString()} m` : TR('測距  ---', 'Range  ---');
     ctx.font = 'bold 14px "Microsoft JhengHei",sans-serif';
     const tw = ctx.measureText(txt).width;
     ctx.fillRect(g.cx + 30, g.cy - 40, tw + 14, 24);
@@ -1157,7 +1192,8 @@ function onImpact(){
       const after = starsTotal();
       newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
     }
-    setTimeout(() => showLevelEnd(stars > 0, stars, hits), 2600);
+    const sc = S;
+    setTimeout(() => { if(S === sc) showLevelEnd(stars > 0, stars, hits); }, 2600);
   }
 }
 
@@ -1172,80 +1208,80 @@ function onTarget(){ const v = viewDir(); return Math.hypot(v.y, v.p) <= S.plate
 function aimedAt(s){ return s.aimErr <= .05; }                    // 開槍時十字在靶心 5 cm 內
 function boxCheck(s, e, w){
   const b = B();
-  if(s.dialE !== e || s.dialW !== w) return `轉輪要在：高低 ${e ? '上 ' + e : '0'}、風偏 ${w ? '右 ' + w : '0'}（剛才是高低 ${s.dialE}、風偏 ${s.dialW}）`;
-  if(!aimedAt(s)) return '開槍時十字要對準靶心（黑點）';
+  if(s.dialE !== e || s.dialW !== w) return TR(`轉輪要在：高低 ${e ? '上 ' + e : '0'}、風偏 ${w ? '右 ' + w : '0'}（剛才是高低 ${s.dialE}、風偏 ${s.dialW}）`, `Turrets should be: elevation ${e ? 'up ' + e : '0'}, windage ${w ? 'right ' + w : '0'} (you had elevation ${s.dialE}, windage ${s.dialW})`);
+  if(!aimedAt(s)) return TR('開槍時十字要對準靶心（黑點）', 'Keep the crosshair on the bullseye (black dot) when you fire');
   return true;
 }
 // 歸零教學的判定：離靶心 8 cm 內過關，沒過就直接說該怎麼做
 function zeroShot(s){
-  if(!s.atT) return '沒打到靶紙，十字對準靶心再試一次';
+  if(!s.atT) return TR('沒打到靶紙，十字對準靶心再試一次', 'Missed the paper. Put the crosshair on the bullseye and try again');
   const {y, z} = s.atT;
   if(Math.hypot(y, z) <= .08) return true;
-  if(!aimedAt(s)) return '開槍時十字沒有對準靶心：屏息，等十字停在黑點上再開槍';
+  if(!aimedAt(s)) return TR('開槍時十字沒有對準靶心：屏息，等十字停在黑點上再開槍', 'The crosshair was off the bullseye. Hold your breath and fire when it rests on the black dot');
   const e = clk(-y / S.dist), w = clk(-z / S.dist), t = [];
-  if(e) t.push((e > 0 ? '往上' : '往下') + `調 ${Math.abs(e)} 格`);
-  if(w) t.push((w > 0 ? '往右' : '往左') + `調 ${Math.abs(w)} 格`);
-  return `還差一點：${t.join('、')}，再開一槍`;
+  if(e) t.push((e > 0 ? TR('往上', 'up') : TR('往下', 'down')) + TR(`調 ${Math.abs(e)} 格`, ` ${Math.abs(e)} clicks`));
+  if(w) t.push((w > 0 ? TR('往右', 'right') : TR('往左', 'left')) + TR(`調 ${Math.abs(w)} 格`, ` ${Math.abs(w)} clicks`));
+  return TR(`還差一點：${t.join('、')}，再開一槍`, `Almost: dial ${t.join(', ')} and fire again `);
 }
 const TUTORIALS = [
- {name: '基本操作', dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
-  desc: '先熟悉瞄準鏡：移動、放大、對準、屏息、開槍。100 m 的鋼板不用調任何刻度，十字對準就會打中。',
+ {name: TR('基本操作', 'Basics'), dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: TR('先熟悉瞄準鏡：移動、放大、對準、屏息、開槍。100 m 的鋼板不用調任何刻度，十字對準就會打中。', "Get to know the scope: move, zoom, aim, hold your breath, fire. At 100 m you don't need to dial anything. Put the crosshair on the plate and you will hit it."),
   steps: [
-   {text: () => '移動滑鼠看看四周（先點一下畫面鎖定滑鼠，按 Esc 可以放開）', frame: () => aimMoved > .01},
-   {text: () => '用滑鼠滾輪（或 E 鍵）把倍率放大到 12× 以上', frame: () => mag >= 12},
-   {text: () => '把十字中心對準鋼板', frame: () => onTarget()},
-   {text: () => '按住 Shift（或滑鼠右鍵）屏息，晃動會變很小', frame: () => holding && breath < .9},
-   {text: () => '屏息時按左鍵或空白鍵開槍，打中鋼板', shot: s => s.hit || '沒打中：先屏息，等十字穩住再開槍'},
-   {text: () => '打開右邊的「設定」分頁：可以切換 MIL／MOA、調音量、開關彈道動畫（按 P 可以開關側欄）', frame: () => curTab === 'settings'},
+   {text: () => TR('移動滑鼠看看四周（先點一下畫面鎖定滑鼠，按 Esc 可以放開）', 'Move the mouse to look around (click the screen first to lock the mouse; Esc releases it)'), frame: () => aimMoved > .01},
+   {text: () => TR('用滑鼠滾輪（或 E 鍵）把倍率放大到 12× 以上', 'Zoom in to 12× or more with the mouse wheel (or the E key)'), frame: () => mag >= 12},
+   {text: () => TR('把十字中心對準鋼板', 'Put the center of the crosshair on the plate'), frame: () => onTarget()},
+   {text: () => TR('按住 Shift（或滑鼠右鍵）屏息，晃動會變很小', 'Hold Shift (or the right mouse button) to hold your breath and steady the scope'), frame: () => holding && breath < .9},
+   {text: () => TR('屏息時按左鍵或空白鍵開槍，打中鋼板', 'While holding your breath, left-click or press Space to fire and hit the plate'), shot: s => s.hit || TR('沒打中：先屏息，等十字穩住再開槍', 'Missed: hold your breath first and fire when the crosshair settles')},
+   {text: () => TR('打開右邊的「設定」分頁：可以切換 MIL／MOA、調音量、開關彈道動畫（按 P 可以開關側欄）', 'Open the Settings tab on the right: switch MIL / MOA, change the volume, toggle the trajectory animation (P shows or hides the side panel)'), frame: () => curTab === 'settings'},
   ]},
- {name: '歸零', dist: 100, plateR: .5, target: 'paper', zeroing: true, misalign: {p: -.0034, y: .0023},
+ {name: TR('歸零', 'Zeroing'), dist: 100, plateR: .5, target: 'paper', zeroing: true, misalign: {p: -.0034, y: .0023},
   winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
-  desc: '新裝上去的瞄準鏡，十字和子彈落點不會剛好一樣。「歸零」就是調整瞄準鏡，讓 100 m 時十字中心＝彈著點。<br>靶紙每一小格是 10 cm，在 100 m 剛好是 1 MIL。',
+  desc: TR('新裝上去的瞄準鏡，十字和子彈落點不會剛好一樣。「歸零」就是調整瞄準鏡，讓 100 m 時十字中心＝彈著點。<br>靶紙每一小格是 10 cm，在 100 m 剛好是 1 MIL。', "On a newly mounted scope, the crosshair and the point of impact don't match yet. Zeroing means adjusting the scope until they are the same at 100 m.<br>Each small square on the paper is 10 cm, which is exactly 1 MIL at 100 m."),
   steps: [
-   {text: () => '瞄準靶心（中間的黑點），開一槍', shot: s => (s.atT && s.hit) || '要打在靶紙上，再試一次'},
-   {text: () => `看彈孔離靶心幾格（每格 10 cm＝1 MIL＝${clk(MIL)} 格）。「結果」分頁也會告訴你。用 W/S、A/D 把轉輪往反方向調過去`,
+   {text: () => TR('瞄準靶心（中間的黑點），開一槍', 'Aim at the bullseye (the black dot) and fire one shot'), shot: s => (s.atT && s.hit) || TR('要打在靶紙上，再試一次', 'You need to hit the paper. Try again')},
+   {text: () => TR(`看彈孔離靶心幾格（每格 10 cm＝1 MIL＝${clk(MIL)} 格）。「結果」分頁也會告訴你。用 W/S、A/D 把轉輪往反方向調過去`, `See how many squares the hole is from the bullseye (one square = 10 cm = 1 MIL = ${clk(MIL)} clicks). The Result tab tells you too. Use W/S and A/D to dial the opposite way`),
     frame: () => Math.abs(S.off.p + dialE * clickRad()) <= 3 * clickRad() && Math.abs(S.off.y + dialW * clickRad()) <= 3 * clickRad()},
-   {text: () => '十字重新對準靶心，再開一槍：應該打在靶心 8 cm 內', shot: s => zeroShot(s)},
-   {text: () => '按 Z：把轉輪轉回 0，但瞄準點不變（真的瞄準鏡是鬆開轉輪蓋、重新對到 0）。以後所有刻度都從這裡算起',
+   {text: () => TR('十字重新對準靶心，再開一槍：應該打在靶心 8 cm 內', 'Put the crosshair back on the bullseye and fire again: it should land within 8 cm'), shot: s => zeroShot(s)},
+   {text: () => TR('按 Z：把轉輪轉回 0，但瞄準點不變（真的瞄準鏡是鬆開轉輪蓋、重新對到 0）。以後所有刻度都從這裡算起', 'Press Z: the turrets go back to 0 but your aim stays the same (on a real scope you loosen the turret cap and reset it to 0). All dialing now counts from here'),
     frame: () => {
       if(dialE !== 0 || dialW !== 0) return false;
       if(Math.abs(S.off.p) <= .0006 && Math.abs(S.off.y) <= .0006) return true;
       // 轉輪是 0 但其實沒調準（例如手動轉回 0）：退回調整那一步，不要卡住
-      tutStep = 1; tutT = 0; renderTutCard(); showToast('瞄準鏡還沒調準，再照彈孔調一次轉輪', 'miss');
+      tutStep = 1; tutT = 0; renderTutCard(); showToast(TR('瞄準鏡還沒調準，再照彈孔調一次轉輪', 'The scope is not adjusted yet. Dial again according to the bullet hole'), 'miss');
       return false;
     }},
-   {text: () => '最後打一槍確認：轉輪在 0，也會打在靶心', shot: s => zeroShot(s)},
+   {text: () => TR('最後打一槍確認：轉輪在 0，也會打在靶心', 'Fire one last shot to confirm: with the turrets at 0 it should still hit the bullseye'), shot: s => zeroShot(s)},
   ],
-  done: '瞄準鏡歸零完成！現在這把槍在 100 m 時，十字中心就是彈著點。'},
- {name: '箱型測試', dist: 100, plateR: .5, target: 'paper', box: true,
+  done: TR('瞄準鏡歸零完成！現在這把槍在 100 m 時，十字中心就是彈著點。', 'Your scope is zeroed! At 100 m, this rifle now hits right where the crosshair points.')},
+ {name: TR('箱型測試', 'Box Test'), dist: 100, plateR: .5, target: 'paper', box: true,
   winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
-  desc: '檢查瞄準鏡的轉輪準不準：十字一直對準靶心，只轉轉輪，四發彈孔會圍成一個正方形（藍色虛線），最後一發回到起點。<br>也順便記住：在 100 m，0.1 MIL 的一格＝1 cm。',
+  desc: TR('檢查瞄準鏡的轉輪準不準：十字一直對準靶心，只轉轉輪，四發彈孔會圍成一個正方形（藍色虛線），最後一發回到起點。<br>也順便記住：在 100 m，0.1 MIL 的一格＝1 cm。', 'Check that the turrets track correctly: keep the crosshair on the bullseye and only turn the turrets. Four shots form a square (blue dashed line) and the last returns to the start.<br>Also remember: at 100 m, one 0.1 MIL click = 1 cm.'),
   steps: [
-   {text: () => '轉輪在 0（不是的話按 Z），對準靶心開第 1 槍：這是起點', shot: s => boxCheck(s, 0, 0)},
-   {text: () => `按 W 往上調 ${B()} 格（2 MIL ≈ 20 cm），十字仍然對準靶心，開槍`, shot: s => boxCheck(s, B(), 0)},
-   {text: () => `按 D 往右調 ${B()} 格，對準靶心開槍`, shot: s => boxCheck(s, B(), B())},
-   {text: () => `按 S 往下調回 0（${B()} 格），對準靶心開槍`, shot: s => boxCheck(s, 0, B())},
-   {text: () => `按 A 往左調回 0（${B()} 格），對準靶心開槍：應該回到第 1 發附近`, shot: s => boxCheck(s, 0, 0)},
+   {text: () => TR('轉輪在 0（不是的話按 Z），對準靶心開第 1 槍：這是起點', 'Turrets at 0 (press Z if not). Aim at the bullseye and fire shot 1: this is the start'), shot: s => boxCheck(s, 0, 0)},
+   {text: () => TR(`按 W 往上調 ${B()} 格（2 MIL ≈ 20 cm），十字仍然對準靶心，開槍`, `Press W to dial up ${B()} clicks (2 MIL ≈ 20 cm), keep the crosshair on the bullseye and fire`), shot: s => boxCheck(s, B(), 0)},
+   {text: () => TR(`按 D 往右調 ${B()} 格，對準靶心開槍`, `Press D to dial right ${B()} clicks, aim at the bullseye and fire`), shot: s => boxCheck(s, B(), B())},
+   {text: () => TR(`按 S 往下調回 0（${B()} 格），對準靶心開槍`, `Press S to dial back down to 0 (${B()} clicks), aim at the bullseye and fire`), shot: s => boxCheck(s, 0, B())},
+   {text: () => TR(`按 A 往左調回 0（${B()} 格），對準靶心開槍：應該回到第 1 發附近`, `Press A to dial back left to 0 (${B()} clicks), aim at the bullseye and fire: it should land near shot 1`), shot: s => boxCheck(s, 0, 0)},
   ],
-  done: '四個彈孔圍成方形、最後一發回到起點：代表轉輪每一格都準。這就是箱型測試，換了瞄準鏡都可以這樣檢查。'},
- {name: '測距與彈道表', dist: 300, plateR: .25, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
-  desc: '遠一點的目標，子彈會往下掉。先測距，再查彈道表，把高低轉輪往上調。',
+  done: TR('四個彈孔圍成方形、最後一發回到起點：代表轉輪每一格都準。這就是箱型測試，換了瞄準鏡都可以這樣檢查。', 'Four holes in a square and the last one back at the start: every click is true. That is the box test, and you can check any new scope this way.')},
+ {name: TR('測距與彈道表', 'Ranging and the Dope Table'), dist: 300, plateR: .25, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
+  desc: TR('遠一點的目標，子彈會往下掉。先測距，再查彈道表，把高低轉輪往上調。', 'On farther targets the bullet drops. Measure the range, look it up in the dope table, then dial the elevation up.'),
   steps: [
-   {text: () => '十字對準鋼板，按 R 雷射測距', frame: () => rangeRead && rangeRead.d && Math.abs(rangeRead.d - S.dist) < 2},
-   {text: () => '按 T 打開彈道表，找 300 m 那一行的「高低」欄', frame: () => curTab === 'table'},
-   {text: () => '照彈道表按 W 調高低，十字重新對準鋼板', frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW) <= 1},
-   {text: () => '屏息、開槍，打中鋼板', shot: s => s.hit || '沒打中：看「結果」分頁，確認高低格數'},
+   {text: () => TR('十字對準鋼板，按 R 雷射測距', 'Put the crosshair on the plate and press R to laser the range'), frame: () => rangeRead && rangeRead.d && Math.abs(rangeRead.d - S.dist) < 2},
+   {text: () => TR('按 T 打開彈道表，找 300 m 那一行的「高低」欄', 'Press T to open the dope table and find the Elev column on the 300 m row'), frame: () => curTab === 'table'},
+   {text: () => TR('照彈道表按 W 調高低，十字重新對準鋼板', 'Press W to dial the elevation from the table, then put the crosshair back on the plate'), frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW) <= 1},
+   {text: () => TR('屏息、開槍，打中鋼板', 'Hold your breath, fire, and hit the plate'), shot: s => s.hit || TR('沒打中：看「結果」分頁，確認高低格數', 'Missed: open the Result tab and check your elevation clicks')},
   ],
-  done: '這就是遠距離射擊的基本流程：測距 → 查表 → 調轉輪 → 對準 → 屏息開槍。'},
- {name: '風偏修正', dist: 300, plateR: .25, winds: [[4, 9], [4, 9], [4, 9]], gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
-  desc: '風從左邊（9 點鐘）吹來 4 m/s，會把子彈往右推，所以風偏轉輪要往左調。',
+  done: TR('這就是遠距離射擊的基本流程：測距 → 查表 → 調轉輪 → 對準 → 屏息開槍。', 'That is the basic long-range routine: range → look up → dial → aim → hold your breath and fire.')},
+ {name: TR('風偏修正', 'Wind Correction'), dist: 300, plateR: .25, winds: [[4, 9], [4, 9], [4, 9]], gust: false, showWind: true, lat: 25, az: 90, temp: 22, alt: 50,
+  desc: TR('風從左邊（9 點鐘）吹來 4 m/s，會把子彈往右推，所以風偏轉輪要往左調。', "A 4 m/s wind from the left (9 o'clock) pushes the bullet right, so dial the windage left."),
   steps: [
-   {text: () => '看左下角：三段風都是 4 m/s、箭頭往右吹；場上的紅白風向袋也往右飄', frame: () => tutT > 3},
-   {text: () => '打開彈道表（T），看 300 m 的「風1m/s」那一欄，乘以 4', frame: () => curTab === 'table'},
-   {text: () => '用 W 調好高低（跟上一關一樣），再用 A 往左調風偏', frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW - clk(S.needW)) <= 2},
-   {text: () => '對準鋼板，屏息、開槍', shot: s => s.hit || '沒打中：看「結果」分頁的「風偏」那一行'},
+   {text: () => TR('看左下角：三段風都是 4 m/s、箭頭往右吹；場上的紅白風向袋也往右飄', 'Look at the wind card: all three winds are 4 m/s and the arrows point right. The red and white windsocks blow right too'), frame: () => tutT > 3},
+   {text: () => TR('打開彈道表（T），看 300 m 的「風1m/s」那一欄，乘以 4', 'Open the dope table (T), find "Wind 1m/s" on the 300 m row, and multiply by 4'), frame: () => curTab === 'table'},
+   {text: () => TR('用 W 調好高低（跟上一關一樣），再用 A 往左調風偏', 'Press W to set the elevation (same as the last lesson), then press A to dial the windage left'), frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW - clk(S.needW)) <= 2},
+   {text: () => TR('對準鋼板，屏息、開槍', 'Aim at the plate, hold your breath and fire'), shot: s => s.hit || TR('沒打中：看「結果」分頁的「風偏」那一行', 'Missed: check the Wind line in the Result tab')},
   ],
-  done: '教學全部完成！接下來的關卡會有陣風、更遠的距離，還有地球自轉。祝好運。'},
+  done: TR('教學全部完成！接下來的關卡會有陣風、更遠的距離，還有地球自轉。祝好運。', 'All tutorials done! The levels ahead bring gusts, longer distances and the turning Earth. Good luck.')},
 ];
 
 // 算出這一關正確答案（不給玩家看，用來判斷有沒有調對）
@@ -1262,8 +1298,9 @@ function tutAdvance(){
   if(tutStep >= steps.length){
     save.tut = save.tut || {}; save.tut[tutIdx] = true; persist();
     renderTutCard();
-    setTimeout(showTutDone, 1800);
-  } else { showToast('✔ 完成！下一步'); renderTutCard(); }
+    const sc = S;
+    setTimeout(() => { if(S === sc) showTutDone(); }, 1800);   // 這段時間內已經重新開始的話就不跳視窗
+  } else { showToast(TR('✔ 完成！下一步', '✔ Done! Next step')); renderTutCard(); }
   if(curTab === 'mission') renderTab();
 }
 function tutFrame(dt){
@@ -1286,7 +1323,7 @@ function renderTutCard(){
   card.classList.remove('hidden');
   const steps = S.tut.steps;
   card.innerHTML = `<div class="tt">${S.name}<span>${Math.min(tutStep, steps.length)} / ${steps.length}</span></div>` +
-    (tutStep < steps.length ? `<div class="now">▶ ${mt(steps[tutStep].text())}</div>` : `<div class="now hit">✔ ${S.tut.done || '教學完成！'}</div>`) +
+    (tutStep < steps.length ? `<div class="now">▶ ${mt(steps[tutStep].text())}</div>` : `<div class="now hit">✔ ${S.tut.done || TR('教學完成！', 'Tutorial complete!')}</div>`) +
     `<div class="dots">${steps.map((_, i) => `<i class="${i < tutStep ? 'd' : i === tutStep ? 'c' : ''}"></i>`).join('')}</div>`;
 }
 function tutAllDone(){ return TUTORIALS.every((_, i) => (save.tut || {})[i]); }
@@ -1294,13 +1331,14 @@ function startTutorial(i){ buildScenario(TUTORIALS[i], -1, i); setTab('mission')
 function showTutDone(){
   const i = tutIdx, next = i + 1 < TUTORIALS.length;
   openOverlay(`<div class="modal" style="text-align:center;max-width:520px">
-    <h2>✔ 教學完成：${TUTORIALS[i].name}</h2>
-    <p>${TUTORIALS[i].done || '做得好！'}</p>
+    <h2>${TR(`✔ 教學完成：`, `✔ Tutorial complete: `)}${TUTORIALS[i].name}</h2>
+    <p>${TUTORIALS[i].done || TR('做得好！', 'Well done!')}</p>
     <div class="btns" style="justify-content:center">
-      ${next ? `<button class="primary" id="tNext">下一個教學：${TUTORIALS[i + 1].name}</button>` : '<button class="primary" id="tLevels">開始第 1 關</button>'}
-      <button id="tStay">留在這裡多練習</button><button id="tMenu">選單</button></div></div>`);
+      ${next ? `<button class="primary" id="tNext">${TR(`下一個教學：`, `Next: `)}${TUTORIALS[i + 1].name}</button>` : '<button class="primary" id="tLevels">' + TR('開始第 1 關', 'Start level 1') + '</button>'}
+      <button id="tRetry">${TR(`再來一次`, `Try again`)}</button><button id="tStay">${TR(`留在這裡多練習`, `Keep practicing here`)}</button><button id="tMenu">${TR(`選單`, `Menu`)}</button></div></div>`);
   const n = $('#tNext'); if(n) n.onclick = () => { closeOverlay(); startTutorial(i + 1); };
   const l = $('#tLevels'); if(l) l.onclick = () => showBrief(0);
+  $('#tRetry').onclick = () => { closeOverlay(); startTutorial(i); };
   $('#tStay').onclick = () => closeOverlay();
   $('#tMenu').onclick = showMenu;
 }
@@ -1310,25 +1348,25 @@ function zeroDial(){
     const c = clickRad();
     S.off.p += dialE * c; S.off.y += dialW * c;
     aim.p -= dialE * c; aim.y -= dialW * c;
-    showToast('轉輪歸零：瞄準點不變，現在這個位置就是新的 0');
+    showToast(TR('轉輪歸零：瞄準點不變，現在這個位置就是新的 0', 'Turrets zeroed: your aim stays the same and this is the new 0'));
   }
   dialE = 0; dialW = 0; refreshHUD();
 }
 
 // 星星：5 發裡命中 1～2 發 ★、3 發 ★★、4～5 發 ★★★
 function levelHits(){ return shots.filter(x => x.hit).length; }
-function shotDots(){ return shots.slice().reverse().map(x => `<span class="hd ${x.hit ? 'h' : 'm'}" title="${resultLine(x)}">${x.hit ? '✔' : '✘'}<small>第 ${x.n} 發</small></span>`).join(''); }
+function shotDots(){ return shots.slice().reverse().map(x => `<span class="hd ${x.hit ? 'h' : 'm'}" title="${resultLine(x)}">${x.hit ? '✔' : '✘'}<small>${TR(`第 ${x.n} 發`, `Shot ${x.n}`)}</small></span>`).join(''); }
 function starsFor(h){ return h >= 4 ? 3 : h >= 3 ? 2 : h >= 1 ? 1 : 0; }
-const STAR_RULE = '每關打完 5 發才結算：命中 1～2 發 ★、3 發 ★★、4 發以上 ★★★。';
+const STAR_RULE = TR('每關打完 5 發才結算：命中 1～2 發 ★、3 發 ★★、4 發以上 ★★★。', 'You are scored after 5 shots: 1–2 hits ★, 3 hits ★★, 4 or more ★★★. ');
 
 function cm(m){ const a = Math.abs(m); return a >= 1 ? a.toFixed(2) + ' m' : Math.round(a * 100) + ' cm'; }
-function resultLine(s){
-  if(s.hit) return `命中！飛行 ${s.impact.t.toFixed(2)} 秒`;
-  if(s.short) return `打到地上，落在目標前 ${Math.round(S.dist - s.impact.x)} m`;
+function resultLine(s, brief){
+  if(s.hit) return TR(`命中！飛行 ${s.impact.t.toFixed(2)} 秒`, `Hit! Flight time ${s.impact.t.toFixed(2)} s`);
+  if(s.short) return TR(`打到地上，落在目標前 ${Math.round(S.dist - s.impact.x)} m`, `Hit the ground ${Math.round(S.dist - s.impact.x)} m short of the target`);
   const a = s.atT, parts = [];
-  if(Math.abs(a.y) >= .005) parts.push((a.y > 0 ? '偏高 ' : '偏低 ') + cm(a.y));
-  if(Math.abs(a.z) >= .005) parts.push((a.z > 0 ? '偏右 ' : '偏左 ') + cm(a.z));
-  return '未命中 · ' + parts.join('、');
+  if(Math.abs(a.y) >= .005) parts.push((a.y > 0 ? TR('偏高 ', 'High ') : TR('偏低 ', 'Low ')) + cm(a.y));
+  if(Math.abs(a.z) >= .005) parts.push((a.z > 0 ? TR('偏右 ', 'Right ') : TR('偏左 ', 'Left ')) + cm(a.z));
+  return (brief ? '' : TR('未命中 · ', 'Miss · ')) + parts.join(TR('、', ', '));
 }
 
 function laserRange(){
@@ -1418,7 +1456,7 @@ function frame(now){
     drawScene(view, g);
     // 滑鼠沒鎖定時提示（例如按了 Esc 之後）
     if(!MOBILE && document.pointerLockElement !== cv && overlay.classList.contains('hidden') && !dragging){
-      const txt = '點一下畫面，用滑鼠瞄準';
+      const txt = TR('點一下畫面，用滑鼠瞄準', 'Click the screen to aim with the mouse');
       ctx.font = 'bold 15px "Microsoft JhengHei",sans-serif';
       const tw = ctx.measureText(txt).width, x = g.cx - tw / 2 - 14, y = g.cy + g.R * .42;
       ctx.fillStyle = 'rgba(8,10,13,.75)'; ctx.beginPath(); ctx.roundRect(x, y, tw + 28, 32, 16); ctx.fill();
@@ -1440,12 +1478,24 @@ function frame(now){
 //  HUD
 // ================================================================
 const $ = s => document.querySelector(s);
+if(EN){      // 寫死在 HTML 裡的文字
+  document.documentElement.lang = 'en'; document.title = 'Long-Range Sniper Ballistics';
+  $('#hint').innerHTML = `<kbd>Click screen</kbd> lock mouse and aim · <kbd>Left click</kbd>/<kbd>Space</kbd> fire · <kbd>Shift</kbd> hold breath<br>
+    <kbd>W</kbd><kbd>S</kbd> elevation · <kbd>A</kbd><kbd>D</kbd> windage · <kbd>Z</kbd> reset turrets<br>
+    <kbd>Wheel</kbd>/<kbd>Q</kbd><kbd>E</kbd> zoom · <kbd>R</kbd> range · <kbd>T</kbd> dope table · <kbd>V</kbd> trajectory · <kbd>P</kbd> side panel · <kbd>Esc</kbd> release mouse`;
+  $('#trajCard .th b').textContent = 'Trajectory'; $('#trajX').title = 'Close (V toggles it)';
+  const caps = document.querySelectorAll('#trajCard .cap'); caps[0].textContent = 'Top view (sideways exaggerated)'; caps[1].textContent = 'Side view (height)';
+  $('#trajCard .lg').innerHTML = '<span class="dot" style="background:#6fa8dc"></span>Gravity + drag <span class="dot" style="background:#7cc47a"></span>+ wind <span class="dot" style="background:#f2b23a"></span>Actual';
+  document.querySelectorAll('#dialCard .lbl').forEach((e, i) => e.textContent = ['Elev', 'Wind', 'Zoom'][i]);
+  $('#dialCard [data-d=z]').textContent = 'Zero';
+  document.querySelectorAll('#tabs button').forEach((e, i) => e.textContent = ['Mission', 'Result', 'Dope', 'Settings'][i]);
+}
 const windCv = $('#windCv'), wctx = windCv.getContext('2d');
 
 function drawWindCard(){
   const c = wctx, w = windCv.width, h = windCv.height;
   c.clearRect(0, 0, w, h);
-  const names = ['近', '中', '遠'];
+  const names = [TR('近', 'Near'), TR('中', 'Mid'), TR('遠', 'Far')];
   for(let i = 0; i < 3; i++){
     const wn = windNow(i), ox = 10 + i * 80;
     c.fillStyle = '#8b96a3'; c.font = '12px "Microsoft JhengHei",sans-serif';
@@ -1474,40 +1524,40 @@ function drawWindCard(){
 function dialText(clicks, posWord, negWord){
   if(clicks === 0) return '0';
   const word = clicks > 0 ? posWord : negWord;
-  return `${word} ${Math.abs(clicks)} 格 · ${(Math.abs(clicks) * clickRad() / unitRad()).toFixed(prefs.unit === 'MIL' ? 1 : 2)}`;
+  return `${word} ${Math.abs(clicks)}${TR(` 格 · `, ` clk · `)}${(Math.abs(clicks) * clickRad() / unitRad()).toFixed(prefs.unit === 'MIL' ? 1 : 2)}`;
 }
 function refreshHUD(){
   if(!S) return;
-  $('#dialE').textContent = dialText(dialE, '▲ 上', '▼ 下');
-  $('#dialW').textContent = dialText(dialW, '右', '左');
+  $('#dialE').textContent = dialText(dialE, TR('▲ 上', '▲ Up'), TR('▼ 下', '▼ Dn'));
+  $('#dialW').textContent = dialText(dialW, TR('右', 'R'), TR('左', 'L'));
   $('#magV').textContent = mag.toFixed(1) + '×';
   const wt = $('#windTxt');
-  if(S.showWind) wt.innerHTML = `<b>風速</b><br>近 / 中 / 遠<br>上方 = 目標方向<br><span style="color:#f2b23a">箭頭 = 風吹往</span>`;
-  else wt.innerHTML = `<b>看旗判風</b><br>這關不顯示風速，觀察旗子飄的方向和角度`;
+  if(S.showWind) wt.innerHTML = TR(`<b>風速</b><br>近 / 中 / 遠<br>上方 = 目標方向<br><span style="color:#f2b23a">箭頭 = 風吹往</span>`, `<b>Wind</b><br>near / mid / far<br>Up = target<br><span style="color:#f2b23a">Arrow = blows to</span>`);
+  else wt.innerHTML = TR(`<b>看旗判風</b><br>這關不顯示風速，觀察旗子飄的方向和角度`, `<b>Read the flags</b><br>No numbers here. Watch the flags.`);
 }
 function updateStatus(){
   const left = S.rounds === Infinity ? '∞' : (S.rounds - shotsUsed);
   let line, big, sub;
   if(state === 'flight' && shot){
     const ft = Math.min((T - shot.t0) * prefs.timeScale, shot.impact.t);
-    line = `第 ${shot.n} 發 · 飛行中`; big = ft.toFixed(2) + ' s';
+    line = TR(`第 ${shot.n} 發 · 飛行中`, `Shot ${shot.n} · In flight`); big = ft.toFixed(2) + ' s';
     const b = sampleT(shot.act.path, ft);
     sub = `${Math.round(b.x).toLocaleString()} m · ${Math.round(b.v || 0)} m/s`;
   } else if(shot){
-    line = `第 ${shot.n} 發 · ${shot.hit ? '命中' : '未命中'}`; big = (shot.atT ? shot.atT.t : shot.impact.t).toFixed(2) + ' s';
-    sub = `${levelIdx >= 0 ? `命中 ${levelHits()} / ${shotsUsed}　|　` : ""}剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+    line = `${TR(`第 ${shot.n} 發 · `, `Shot ${shot.n} · `)}${shot.hit ? TR('命中', 'Hit') : TR('未命中', 'Miss')}`; big = (shot.atT ? shot.atT.t : shot.impact.t).toFixed(2) + ' s';
+    sub = `${levelIdx >= 0 ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
   } else {
-    line = `目標 ${S.dist.toLocaleString()} m`; big = '準備';
-    sub = `${levelIdx >= 0 ? `命中 ${levelHits()} / ${shotsUsed}　|　` : ""}剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`;
+    line = TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`); big = TR('準備', 'Ready');
+    sub = `${levelIdx >= 0 ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
   }
   $('#stLine').textContent = line; $('#stBig').textContent = big; $('#stSub').textContent = sub;
 }
-function azName(a){ const n = ['北','東北','東','東南','南','西南','西','西北']; return n[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
+function azName(a){ const n = [TR('北', 'N'),TR('東北', 'NE'),TR('東', 'E'),TR('東南', 'SE'),TR('南', 'S'),TR('西南', 'SW'),TR('西', 'W'),TR('西北', 'NW')]; return n[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
 function refreshTop(){
   if(!S) return;
-  const lat = S.lat >= 0 ? `北緯 ${S.lat}°` : `南緯 ${-S.lat}°`;
-  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · 目標 ${S.dist.toLocaleString()} m · ${S.target === 'paper' ? '靶紙寬' : '鋼板直徑'} ${Math.round(S.plateR * 200)} cm<br>` +
-    `${lat} · 射向 ${azName(S.az)}（${S.az}°） · ${S.temp}°C · 海拔 ${S.alt} m` + (S.fxCor ? '' : ' · <span style="color:#e2604f">地球已停止轉動</span>');
+  const lat = S.lat >= 0 ? TR(`北緯 ${S.lat}°`, `${S.lat}°N`) : TR(`南緯 ${-S.lat}°`, `${-S.lat}°S`);
+  $('#topinfo').innerHTML = `<b>${S.name}</b><br>${S.gun.name} · ${TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`)} · ${S.target === 'paper' ? TR('靶紙寬', 'Paper width') : TR('鋼板直徑', 'Plate size')} ${Math.round(S.plateR * 200)} cm<br>` +
+    `${lat} · ${TR(`射向 ${azName(S.az)}（${S.az}°）`, `Facing ${azName(S.az)} (${S.az}°)`)} · ${S.temp}°C · ${TR(`海拔 `, `Alt `)}${S.alt} m` + (S.fxCor ? '' : ' · <span style="color:#e2604f">' + TR('地球已停止轉動', 'Earth stopped') + '</span>');
 }
 let toastTimer = 0;
 function showToast(txt, cls){
@@ -1529,7 +1579,7 @@ function renderTab(){
   const body = $('#tabBody');
   if(!S){ body.innerHTML = ''; return; }
   if(curTab === 'mission') body.innerHTML = missionHTML();
-  else if(curTab === 'result') { body.innerHTML = resultHTML(); drawCharts(); }
+  else if(curTab === 'result') { body.innerHTML = (ended && levelIdx >= 0 ? `<div class="btns endRow">${endBtns()}</div>` : '') + resultHTML(); bindEnd(body); drawCharts(); }
   else if(curTab === 'table') body.innerHTML = tableHTML();
   else if(curTab === 'settings'){ body.innerHTML = settingsHTML(); bindSettings(); }
 }
@@ -1539,26 +1589,26 @@ function missionHTML(){
   let h = `<h3>${S.name}</h3>`;
   if(S.desc) h += `<p>${S.desc}</p>`;
   if(S.tut){
-    h += `<h4>教學步驟</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${mt(st.text())}</li>`).join('')}</ol>`;
+    h += `<h4>${TR(`教學步驟`, `Steps`)}</h4><ol class="tutList">${S.tut.steps.map((st, i) => `<li class="${i < tutStep ? 'hit' : i === tutStep ? 'cur' : 'muted'}">${i < tutStep ? '✔ ' : ''}${mt(st.text())}</li>`).join('')}</ol>`;
   }
-  if(MOBILE) h += MOBILE_HELP; else h += `<h4>操作</h4><div class="keys">
-    <kbd>點畫面</kbd><span>鎖定滑鼠，移動瞄準（Esc 放開）</span>
-    <kbd>左鍵 / 空白</kbd><span>開槍</span>
-    <kbd>Shift / 右鍵</kbd><span>按住屏息，晃動變很小（最多約 7 秒）</span>
-    <kbd>W / S</kbd><span>高低刻度上 / 下 1 格</span>
-    <kbd>A / D</kbd><span>風偏刻度左 / 右 1 格</span>
-    <kbd>Z</kbd><span>刻度歸零</span>
-    <kbd>滾輪 / Q E</kbd><span>倍率</span>
-    <kbd>R</kbd><span>雷射測距（十字中心）</span>
-    <kbd>V</kbd><span>顯示 / 隱藏彈道動畫</span>
-    <kbd>方向鍵</kbd><span>微調瞄準</span></div>`;
-  h += `<h4>重點</h4><p class="muted">調刻度會讓<b>畫面</b>移動（槍沒有動，是瞄準線動了），調完要把十字重新放回鋼板上再開槍。也可以不調刻度，直接用十字下方的刻度點「抬高瞄準」。</p>`;
+  if(MOBILE) h += MOBILE_HELP; else h += `<h4>${TR(`操作`, `Controls`)}</h4><div class="keys">
+    <kbd>${TR(`點畫面`, `Click screen`)}</kbd><span>${TR(`鎖定滑鼠，移動瞄準（Esc 放開）`, `Lock the mouse and aim (Esc to release)`)}</span>
+    <kbd>${TR(`左鍵 / 空白`, `Left click / Space`)}</kbd><span>${TR(`開槍`, `Fire`)}</span>
+    <kbd>${TR(`Shift / 右鍵`, `Shift / Right click`)}</kbd><span>${TR(`按住屏息，晃動變很小（最多約 7 秒）`, `Hold your breath to steady the scope (about 7 s)`)}</span>
+    <kbd>W / S</kbd><span>${TR(`高低刻度上 / 下 1 格`, `Elevation up / down 1 click`)}</span>
+    <kbd>A / D</kbd><span>${TR(`風偏刻度左 / 右 1 格`, `Windage left / right 1 click`)}</span>
+    <kbd>Z</kbd><span>${TR(`刻度歸零`, `Reset turrets to 0`)}</span>
+    <kbd>${TR(`滾輪 / Q E`, `Wheel / Q E`)}</kbd><span>${TR(`倍率`, `Zoom`)}</span>
+    <kbd>R</kbd><span>${TR(`雷射測距（十字中心）`, `Laser rangefinder (crosshair)`)}</span>
+    <kbd>V</kbd><span>${TR(`顯示 / 隱藏彈道動畫`, `Show / hide trajectory animation`)}</span>
+    <kbd>${TR(`方向鍵`, `Arrow keys`)}</kbd><span>${TR(`微調瞄準`, `Fine aiming`)}</span></div>`;
+  h += `<h4>${TR(`重點`, `Key point`)}</h4><p class="muted">${TR(`調刻度會讓<b>畫面</b>移動（槍沒有動，是瞄準線動了），調完要把十字重新放回鋼板上再開槍。也可以不調刻度，直接用十字下方的刻度點「抬高瞄準」。`, `Dialing moves the <b>view</b> (the line of sight moves, not the rifle). After dialing, put the crosshair back on the plate before firing. Or skip dialing and hold over with the marks below the crosshair. `)}</p>`;
   if(shots.length){
-    h += `<h4>射擊紀錄</h4><div class="log">`;
-    for(const s of shots) h += `<div><span>第 ${s.n} 發</span><span class="${s.hit ? 'hit' : 'miss'}">${s.hit ? '命中' : resultLine(s).replace('未命中 · ', '')}</span></div>`;
+    h += `<h4>${TR(`射擊紀錄`, `Shot log`)}</h4><div class="log">`;
+    for(const s of shots) h += `<div><span>${TR(`第 ${s.n} 發`, `Shot ${s.n}`)}</span><span class="${s.hit ? 'hit' : 'miss'}">${s.hit ? TR('命中', 'Hit') : resultLine(s, true)}</span></div>`;
     h += `</div>`;
   }
-  h += `<div class="btns"><button id="btnMenu">回選單</button><button id="btnArm">倉庫換槍</button><button id="btnWork">工房改槍</button><button id="btnRestart">重新開始</button></div>`;
+  h += `<div class="btns"><button id="btnMenu">${TR(`回選單`, `Menu`)}</button><button id="btnArm">${TR(`倉庫換槍`, `Change rifle`)}</button><button id="btnWork">${TR(`工房改槍`, `Workshop`)}</button><button id="btnRestart">${TR(`重新開始`, `Restart`)}</button></div>`;
   setTimeout(() => {
     const m = $('#btnMenu'), r = $('#btnRestart'), a = $('#btnArm');
     if(m) m.onclick = showMenu;
@@ -1572,38 +1622,38 @@ function missionHTML(){
 function fmtClicks(rad){ const n = Math.round(rad / clickRad()); return n; }
 function resultHTML(){
   const s = shots[0];
-  if(!s) return `<p class="muted">開第一槍之後，這裡會顯示彈道軌跡和偏差分析。</p>`;
-  let h = `<div class="big ${s.hit ? 'hit' : 'miss'}">${s.hit ? '命中' : '未命中'}</div><div>${resultLine(s)}</div>`;
+  if(!s) return `<p class="muted">${TR(`開第一槍之後，這裡會顯示彈道軌跡和偏差分析。`, `After your first shot, the trajectory and a breakdown of the miss appear here. `)}</p>`;
+  let h = `<div class="big ${s.hit ? 'hit' : 'miss'}">${s.hit ? TR('命中', 'Hit') : TR('未命中', 'Miss')}</div><div>${resultLine(s)}</div>`;
   if(s.atT){
-    h += `<div class="muted">飛行 ${s.atT.t.toFixed(2)} s · 到達速度 ${Math.round(s.atT.v)} m/s（${s.atT.v < STD_ATM.a ? '已低於音速' : '仍超音速'}） · 能量 ${Math.round(.5 * S.gun.mass * s.atT.v * s.atT.v).toLocaleString()} J${s.dv != null ? ` · 這發初速誤差 ${s.dv >= 0 ? "+" : ""}${s.dv.toFixed(1)} m/s` : ""}</div>`;
+    h += `<div class="muted">${TR(`飛行 ${s.atT.t.toFixed(2)} s · 到達速度 ${Math.round(s.atT.v)} m/s（${s.atT.v < STD_ATM.a ? '已低於音速' : '仍超音速'}） · 能量 `, `Flight ${s.atT.t.toFixed(2)} s · Impact speed ${Math.round(s.atT.v)} m/s (${s.atT.v < STD_ATM.a ? 'subsonic' : 'supersonic'}) · Energy `)}${Math.round(.5 * S.gun.mass * s.atT.v * s.atT.v).toLocaleString()} J${s.dv != null ? ` · ${TR(`這發初速誤差`, `Velocity error`)} ${s.dv >= 0 ? "+" : ""}${s.dv.toFixed(1)} m/s` : ""}</div>`;
   }
-  h += `<h4>側面看（高度）</h4><canvas id="chSide" width="356" height="150"></canvas>`;
-  h += `<h4>從上往下看（左右，放大顯示）</h4><canvas id="chTop" width="356" height="250"></canvas>`;
-  h += `<div class="muted" style="font-size:12px"><span class="dot" style="background:#6fa8dc"></span>只算重力＋空氣阻力　<span class="dot" style="background:#7cc47a"></span>＋風　<span class="dot" style="background:#f2b23a"></span>實際（＋旋轉＋地球自轉）</div>`;
+  h += `<h4>${TR(`側面看（高度）`, `Side view (height)`)}</h4><canvas id="chSide" width="356" height="150"></canvas>`;
+  h += `<h4>${TR(`從上往下看（左右，放大顯示）`, `Top view (sideways, exaggerated)`)}</h4><canvas id="chTop" width="356" height="250"></canvas>`;
+  h += `<div class="muted" style="font-size:12px"><span class="dot" style="background:#6fa8dc"></span>${TR(`只算重力＋空氣阻力　`, `Gravity + drag only &nbsp;`)}<span class="dot" style="background:#7cc47a"></span>${TR(`＋風　`, `+ wind &nbsp;`)}<span class="dot" style="background:#f2b23a"></span>${TR(`實際（＋旋轉＋地球自轉）`, `Actual (+ spin + Earth)`)}</div>`;
   if(s.comps){
     const c = s.comps, D = S.dist;
-    const row = (name, col, v) => `<div class="comp"><span><span class="dot" style="background:${col}"></span>${name}</span><span>${lr(v.z)}${Math.abs(v.y) >= .005 ? '，' + ud(v.y) : ''}</span></div>`;
-    h += `<h4>為什麼偏？（在 ${D.toLocaleString()} m 處）</h4>`;
-    if(s.drop != null) h += `<div class="comp"><span>重力下墜（相對槍管）</span><span>${cm(s.drop)}（${fmtAng(s.drop / D)}）</span></div>`;
-    h += row('瞄準、刻度與槍的散布（不計風、旋轉、自轉）', '#6fa8dc', c.base);
-    if(s.winds) h += row('風偏', '#7cc47a', c.wind);
-    if(S.fxSpin) h += row('旋轉偏移', '#e2a1e8', c.spin);
-    if(s.cor) h += row('地球自轉（科氏力）', '#f2b23a', c.cor);
+    const row = (name, col, v) => `<div class="comp"><span><span class="dot" style="background:${col}"></span>${name}</span><span>${lr(v.z)}${Math.abs(v.y) >= .005 ? TR('，', ', ') + ud(v.y) : ''}</span></div>`;
+    h += `<h4>${TR(`為什麼偏？（在 ${D.toLocaleString()} m 處）`, `What moved the bullet? (at ${D.toLocaleString()} m)`)}</h4>`;
+    if(s.drop != null) h += `<div class="comp"><span>${TR(`重力下墜（相對槍管）`, `Gravity drop (from the bore)`)}</span><span>${TR(`${cm(s.drop)}（${fmtAng(s.drop / D)}）`, `${cm(s.drop)} (${fmtAng(s.drop / D)})`)}</span></div>`;
+    h += row(TR('瞄準、刻度與槍的散布（不計風、旋轉、自轉）', 'Aim, dialing and rifle dispersion'), '#6fa8dc', c.base);
+    if(s.winds) h += row(TR('風偏', 'Wind'), '#7cc47a', c.wind);
+    if(S.fxSpin) h += row(TR('旋轉偏移', 'Spin drift'), '#e2a1e8', c.spin);
+    if(s.cor) h += row(TR('地球自轉（科氏力）', "Earth's rotation (Coriolis)"), '#f2b23a', c.cor);
     const a = s.atT;
     const ce = -a.y / D, cw = -a.z / D;
     if(!s.hit){
       const ne = fmtClicks(ce), nw = fmtClicks(cw);
-      h += `<h4>下一發怎麼修正</h4><p>高低 <b>${ne === 0 ? '不用動' : (ne > 0 ? '上調 ' : '下調 ') + Math.abs(ne) + ' 格'}</b>、風偏 <b>${nw === 0 ? '不用動' : (nw > 0 ? '右調 ' : '左調 ') + Math.abs(nw) + ' 格'}</b><br>
-        <span class="muted">（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回鋼板上。）</span></p>`;
+      h += `<h4>${TR(`下一發怎麼修正`, `Correction for the next shot`)}</h4><p>${TR(`高低 <b>`, `Elevation <b>`)}${ne === 0 ? TR('不用動', 'no change') : (ne > 0 ? TR('上調 ', 'up ') : TR('下調 ', 'down ')) + Math.abs(ne) + TR(' 格', ' clicks')}${TR(`</b>、風偏 <b>`, `</b>, windage <b>`)}${nw === 0 ? TR('不用動', 'no change') : (nw > 0 ? TR('右調 ', 'right ') : TR('左調 ', 'left ')) + Math.abs(nw) + TR(' 格', ' clicks')}</b><br>
+        <span class="muted">${TR(`（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回鋼板上。）`, `(${prefs.unit === 'MIL' ? '0.1 MIL per click' : '1/4 MOA per click'}. The wind changes, so treat this as a guide. Put the crosshair back on the plate after dialing.)`)}</span></p>`;
     }
   } else if(s.short){
-    h += `<p class="muted">子彈還沒飛到目標就落地了，仰角太低。看彈道表確認要上調幾格。</p>`;
+    h += `<p class="muted">${TR(`子彈還沒飛到目標就落地了，仰角太低。看彈道表確認要上調幾格。`, `The bullet hit the ground before reaching the target. Check the dope table for how far to dial up. `)}</p>`;
   }
-  h += `<p class="muted" style="font-size:12px">這發的設定：高低 ${dialText(s.dialE, '上', '下')}、風偏 ${dialText(s.dialW, '右', '左')}（${s.unit}）</p>`;
+  h += `<p class="muted" style="font-size:12px">${TR(`這發的設定：高低 ${dialText(s.dialE, '上', '下')}、風偏 ${dialText(s.dialW, '右', '左')}（${s.unit}）`, `Settings for this shot: elevation ${dialText(s.dialE, 'Up', 'Down')}, windage ${dialText(s.dialW, 'R', 'L')} (${s.unit})`)}</p>`;
   return h;
 }
-function lr(z){ return Math.abs(z) < .005 ? '左右 0' : (z > 0 ? '右 ' : '左 ') + cm(z); }
-function ud(y){ return (y > 0 ? '高 ' : '低 ') + cm(y); }
+function lr(z){ return Math.abs(z) < .005 ? TR('左右 0', '0') : (z > 0 ? TR('右 ', 'R ') : TR('左 ', 'L ')) + cm(z); }
+function ud(y){ return (y > 0 ? TR('高 ', 'high ') : TR('低 ', 'low ')) + cm(y); }
 
 function drawCharts(){
   const s = shots[0]; if(!s) return;
@@ -1643,11 +1693,11 @@ function drawTraj(sideCv, topCv, s, ft){
   const X = x => pad + (x / xMax) * (w - pad - 8), Y = y => 8 + (yMax - y) / (yMax - yMin) * (h - 30);
   g.fillStyle = '#0b0e12'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#2a333d'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(xMax), Y(0)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#8b96a3'; g.font = '11px sans-serif'; g.fillText('瞄準線', X(0) + 4, Y(0) - 4);
+  g.fillStyle = '#8b96a3'; g.font = '11px sans-serif'; g.fillText(TR('瞄準線', 'Line of sight'), X(0) + 4, Y(0) - 4);
   g.fillStyle = '#ecebe4'; g.fillRect(X(S.dist) - 2, Y(S.plateR), 4, Math.max(2, Y(-S.plateR) - Y(S.plateR)));
   for(const se of series) line(g, se, q => X(q.x), q => Y(q.y));
   g.fillStyle = '#8b96a3';
-  g.fillText(`最高 ${cm(yMax / 1.08)}`, w - 90, 18);
+  g.fillText(`${TR(`最高 `, `Max `)}${cm(yMax / 1.08)}`, w - 90, 18);
   g.fillText('0', X(0) - 6, h - 6); g.fillText(`${S.dist.toLocaleString()} m`, X(S.dist) - 30, h - 6);
   // 俯視（往上 = 往目標）
   c = topCv; g = c.getContext('2d'); w = c.width; h = c.height;
@@ -1660,12 +1710,12 @@ function drawTraj(sideCv, topCv, s, ft){
   g.fillStyle = '#ecebe4'; g.fillRect(ZX(-S.plateR), ZY(S.dist) - 2, Math.max(3, ZX(S.plateR) - ZX(-S.plateR)), 4);
   g.fillStyle = '#8b96a3'; g.font = '11px sans-serif';
   g.fillText(`${S.dist.toLocaleString()} m`, ZX(S.plateR) + 6, ZY(S.dist) + 4);
-  g.fillText('你', ZX(0) - 6, h - 6);
-  g.fillText(`左右範圍 ±${cm(zMax)}（放大顯示）`, 6, 14);
+  g.fillText(TR('你', 'You'), ZX(0) - 6, h - 6);
+  g.fillText(TR(`左右範圍 ±${cm(zMax)}（放大顯示）`, `Width ±${cm(zMax)} (exaggerated)`), 6, 14);
   for(const se of series) line(g, se, q => ZX(q.z + (se.spin ? sd(q.t) : 0)), q => ZY(q.x));
   if(s.atT && done){ g.fillStyle = '#f2b23a'; g.beginPath(); g.arc(ZX(s.atT.z), ZY(S.dist), 4, 0, Math.PI * 2); g.fill(); }
   g.fillStyle = '#f2b23a'; g.beginPath(); g.moveTo(w - 18, 14); g.lineTo(w - 24, 26); g.lineTo(w - 12, 26); g.fill();
-  g.fillStyle = '#8b96a3'; g.fillText('目標', w - 30, 40);
+  g.fillStyle = '#8b96a3'; g.fillText(TR('目標', 'Target'), w - 30, 40);
 }
 
 // 射擊後的彈道動畫小視窗
@@ -1682,21 +1732,21 @@ function updateTraj(){
   if(flying){
     const b = sampleT(shot.act.path, ft);
     $('#trajInfo').textContent = `${Math.round(b.x).toLocaleString()} m · ${ft.toFixed(2)} s`;
-    $('#trajSum').innerHTML = '<span class="muted">飛行中…</span>';
+    $('#trajSum').innerHTML = '<span class="muted">' + TR('飛行中…', 'In flight…') + '</span>';
     trajDrawnDone = null;
   } else {
     trajDrawnDone = shot;
-    $('#trajInfo').textContent = `飛行 ${(shot.atT ? shot.atT.t : shot.impact.t).toFixed(2)} s`;
+    $('#trajInfo').textContent = `${TR(`飛行 `, `Flight `)}${(shot.atT ? shot.atT.t : shot.impact.t).toFixed(2)} s`;
     let h = `<b class="${shot.hit ? 'hit' : 'miss'}">${resultLine(shot)}</b>`;
     const c = shot.comps;
     if(c){
       const parts = [];
-      if(shot.winds && Math.abs(c.wind.z) >= .01) parts.push('風 ' + lr(c.wind.z));
-      if(S.fxSpin) parts.push('旋轉 ' + lr(c.spin.z));
-      if(shot.cor) parts.push('地球自轉 ' + lr(c.cor.z) + (Math.abs(c.cor.y) >= .02 ? '、' + ud(c.cor.y) : ''));
+      if(shot.winds && Math.abs(c.wind.z) >= .01) parts.push(TR('風 ', 'Wind ') + lr(c.wind.z));
+      if(S.fxSpin) parts.push(TR('旋轉 ', 'Spin ') + lr(c.spin.z));
+      if(shot.cor) parts.push(TR('地球自轉 ', 'Earth ') + lr(c.cor.z) + (Math.abs(c.cor.y) >= .02 ? TR('、', ', ') + ud(c.cor.y) : ''));
       if(parts.length) h += `<br><span class="muted">${parts.join(' · ')}</span>`;
       if(S.fxSpin && shot.cor && Math.abs(c.cor.z) >= .05 && Math.sign(c.cor.z) === Math.sign(c.spin.z))
-        h += `<br><span style="color:var(--amber)">旋轉＋地球自轉：兩個都往${c.spin.z > 0 ? '右' : '左'}推</span>`;
+        h += `<br><span style="color:var(--amber)">${TR(`旋轉＋地球自轉：兩個都往${c.spin.z > 0 ? '右' : '左'}推`, `Spin + Earth: both push ${c.spin.z > 0 ? 'right' : 'left'}`)}</span>`;
     }
     $('#trajSum').innerHTML = h;
   }
@@ -1717,10 +1767,10 @@ function tableHTML(){
   ds.sort((a, b) => a - b);
   const cr = clickRad();
   const cl = (rad) => { const n = Math.round(rad / cr); return n; };
-  let h = `<h3>彈道表</h3><p class="muted" style="font-size:12px">${cart.name}${cart.modded ? "（已改裝）" : ""}，${cart.zero} m 歸零，${S.temp}°C、海拔 ${S.alt} m。<br>
-    單位：格（${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}）。「上」是高低要往上調；「右」是風偏要往右調。<br>
-    風：每 1 m/s 從<b>右邊</b>吹來的全值側風（左邊來的風就往反方向調）。</p>
-    <table class="dope"><tr><th>距離</th><th>下墜</th><th>高低</th><th>風1m/s</th><th>旋轉</th>${cor ? '<th>地球↔</th><th>地球↕</th>' : ''}<th>秒</th></tr>`;
+  let h = `<h3>${TR(`彈道表</h3>`, `Dope Table</h3>`)}<p class="muted" style="font-size:12px">${cart.name}${cart.modded ? TR('（已改裝）', ' (modified)') : ""}${TR(`，${cart.zero} m 歸零，${S.temp}°C、海拔 ${S.alt} m。`, `, ${cart.zero} m zero, ${S.temp}°C, altitude ${S.alt} m. `)}<br>
+    ${TR(`單位：格（${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}）。「上」是高低要往上調；「右」是風偏要往右調。`, `Unit: clicks (${prefs.unit === 'MIL' ? '1 click = 0.1 MIL' : '1 click = 1/4 MOA'}). U / D = dial elevation up / down; R / L = dial windage right / left. `)}<br>
+    ${TR(`風：每 1 m/s 從<b>右邊</b>吹來的全值側風（左邊來的風就往反方向調）。`, `Wind: per 1 m/s of full crosswind from the <b>right</b> (dial the other way for wind from the left). `)}</p>
+    <table class="dope"><tr><th>${TR(`距離</th>`, `m</th>`)}<th>${TR(`下墜</th>`, `Drop</th>`)}<th>${TR(`高低</th>`, `Elev</th>`)}<th>${TR(`風1m/s`, `Wind 1m/s`)}</th><th>${TR(`旋轉</th>`, `Spin</th>`)}${cor ? '<th>' + TR('地球↔', 'Earth↔') + '</th><th>' + TR('地球↕', 'Earth↕') + '</th>' : ''}<th>${TR(`秒</th>`, `s</th>`)}</tr>`;
   for(const d of ds){
     const b = sampleX(base.path, d); if(!b) continue;
     const wv = sampleX(wind.path, d);
@@ -1728,10 +1778,10 @@ function tableHTML(){
     const wz = cl(-(wv.z - b.z) / d);
     const sp = S.fxSpin ? cl(-spinDrift(b.t, cart.sg) / d) : 0;
     let corTd = '';
-    if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgn(cl(-(c.z - b.z) / d), '右', '左')}</td><td>${sgn(cl(-(c.y - b.y) / d), '上', '下')}</td>`; }
-    h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgn(e, '上', '下')}</td><td>${sgn(wz, '右', '左')}</td><td>${sgn(sp, '右', '左')}</td>${corTd}<td title="速度 ${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
+    if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgn(cl(-(c.z - b.z) / d), TR('右', 'R'), TR('左', 'L'))}</td><td>${sgn(cl(-(c.y - b.y) / d), TR('上', 'U'), TR('下', 'D'))}</td>`; }
+    h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgn(e, TR('上', 'U'), TR('下', 'D'))}</td><td>${sgn(wz, TR('右', 'R'), TR('左', 'L'))}</td><td>${sgn(sp, TR('右', 'R'), TR('左', 'L'))}</td>${corTd}<td title="${TR(`速度 `, `Speed `)}${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
   }
-  h += `</table><p class="muted" style="font-size:12px">在目標距離（橘色那行）：把「高低」＋「旋轉」＋「地球」加起來再加上風，就是要調的總格數。</p>`;
+  h += `</table><p class="muted" style="font-size:12px">${TR(`在目標距離（橘色那行）：把「高低」＋「旋轉」＋「地球」加起來再加上風，就是要調的總格數。`, `On the target row (orange): dial Elev + Earth↕ for elevation, and wind + Spin + Earth↔ for windage. `)}</p>`;
   return h;
 }
 function sgn(n, pos, neg){ return n === 0 ? '0' : (n > 0 ? pos : neg) + ' ' + Math.abs(n); }
@@ -1743,28 +1793,29 @@ function settingsHTML(){
   const F = lock ? S : free;
   const clockOpts = sel => Object.keys(CLOCK_NAMES).map(k => `<option value="${k}" ${+k === +sel ? 'selected' : ''}>${CLOCK_NAMES[k]}</option>`).join('');
   const winds = lock ? S.winds.map(w => [w.spd, w.clock]) : free.winds;
-  let h = `<h3>設定</h3>
-    <h4>顯示與操作</h4>
-    <div class="row"><label>刻度單位</label><select id="sUnit"><option ${prefs.unit === 'MIL' ? 'selected' : ''}>MIL</option><option ${prefs.unit === 'MOA' ? 'selected' : ''}>MOA</option></select></div>
-    <div class="row"><label>子彈時間</label><select id="sTs">${[[1, '正常速度'], [.5, '0.5 倍慢動作'], [.25, '0.25 倍慢動作']].map(o => `<option value="${o[0]}" ${prefs.timeScale == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
-    <div class="row"><label>音量</label><input id="sVol" type="range" min="0" max="100" step="5" value="${prefs.vol}"><span id="sVolV">${prefs.vol}%</span></div>
-    <div class="row"><label>滑鼠靈敏度</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.1" value="${prefs.sens}"></div>
-    <div class="row"><label>畫質</label><select id="sQ">${[[.35, '低（較順）'], [.5, '中'], [.75, '高']].map(o => `<option value="${o[0]}" ${prefs.quality == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
-    <div class="row"><label>上一發標記</label><input id="sLast" type="checkbox" ${prefs.showLast ? 'checked' : ''}></div>
-    <div class="row"><label>彈道動畫</label><input id="sTraj" type="checkbox" ${prefs.trajAnim ? 'checked' : ''}><span class="muted">每次開槍都顯示（V 鍵臨時開關）</span></div>
-    <h4>射擊環境 ${lock ? '<span class="muted">（關卡模式不能改，到自由練習可以自訂）</span>' : ''}</h4>
-    <div class="row"><label>使用的槍</label><span>${S.gun.name}</span><button id="fArmory">去倉庫換槍</button></div>
-    <div class="row"><label>距離 (m)</label><input id="fDist" type="number" min="100" max="3000" step="10" value="${F.dist}" ${dis}></div>
-    <div class="row"><label>鋼板直徑</label><select id="fPlate" ${dis}>${[.15, .25, .3, .4, .5, .6, .8].map(r => `<option value="${r}" ${Math.abs(F.plateR - r) < 1e-6 ? 'selected' : ''}>${r * 200} cm</option>`).join('')}</select></div>
-    ${['近段', '中段', '遠段'].map((n, i) => `<div class="row"><label>${n}風</label><input id="fWs${i}" type="number" min="0" max="20" step="0.5" value="${winds[i][0]}" ${dis}> m/s 從 <select id="fWd${i}" ${dis}>${clockOpts(winds[i][1])}</select></div>`).join('')}
-    <div class="row"><label>陣風變化</label><input id="fGust" type="checkbox" ${F.gust ? 'checked' : ''} ${dis}> <label style="min-width:0">顯示風速</label><input id="fShowW" type="checkbox" ${F.showWind ? 'checked' : ''} ${dis}></div>
-    <div class="row"><label>緯度</label><input id="fLat" type="number" min="-89" max="89" step="1" value="${F.lat}" ${dis}><span class="muted">正 = 北半球</span></div>
-    <div class="row"><label>射擊方向</label><input id="fAz" type="number" min="0" max="359" step="5" value="${F.az}" ${dis}><span class="muted">0 北、90 東、180 南、270 西</span></div>
-    <div class="row"><label>氣溫 °C</label><input id="fTemp" type="number" min="-30" max="50" step="1" value="${F.temp}" ${dis}><label style="min-width:0">海拔 m</label><input id="fAlt" type="number" min="0" max="4500" step="50" value="${F.alt}" ${dis}></div>
-    <h4>物理效果</h4>
-    <div class="row"><input id="fxW" type="checkbox" ${F.fxWind ? 'checked' : ''} ${dis}><span>風</span><input id="fxS" type="checkbox" ${F.fxSpin ? 'checked' : ''} ${dis}><span>旋轉偏移</span></div>
-    <div class="row"><button id="fEarth" class="earth ${F.fxCor ? '' : 'off'}" ${dis}>${F.fxCor ? '🌍 地球正常自轉中 —— 點我讓它停止轉動' : '🛑 地球已停止轉動 —— 點我恢復自轉'}</button></div>
-    ${lock ? '' : '<div class="btns"><button class="primary" id="fApply">套用並重新開始</button><button id="fReset">恢復預設</button></div>'}`;
+  let h = `${TR(`<h3>設定</h3>`, `<h3>Settings</h3>`)}
+    <div class="row"><label>語言 Language</label><select id="sLang"><option value="zh" ${EN ? '' : 'selected'}>繁體中文</option><option value="en" ${EN ? 'selected' : ''}>English</option></select></div>
+    <h4>${TR(`顯示與操作`, `Display and controls`)}</h4>
+    <div class="row"><label>${TR(`刻度單位`, `Turret unit`)}</label><select id="sUnit"><option ${prefs.unit === 'MIL' ? 'selected' : ''}>MIL</option><option ${prefs.unit === 'MOA' ? 'selected' : ''}>MOA</option></select></div>
+    <div class="row"><label>${TR(`子彈時間`, `Bullet time`)}</label><select id="sTs">${[[1, TR('正常速度', 'Normal speed')], [.5, TR('0.5 倍慢動作', '0.5× slow motion')], [.25, TR('0.25 倍慢動作', '0.25× slow motion')]].map(o => `<option value="${o[0]}" ${prefs.timeScale == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+    <div class="row"><label>${TR(`音量`, `Volume`)}</label><input id="sVol" type="range" min="0" max="100" step="5" value="${prefs.vol}"><span id="sVolV">${prefs.vol}%</span></div>
+    <div class="row"><label>${TR(`滑鼠靈敏度`, `Sensitivity`)}</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.1" value="${prefs.sens}"></div>
+    <div class="row"><label>${TR(`畫質`, `Quality`)}</label><select id="sQ">${[[.35, TR('低（較順）', 'Low (smoother)')], [.5, TR('中', 'Mid')], [.75, TR('高', 'High')]].map(o => `<option value="${o[0]}" ${prefs.quality == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+    <div class="row"><label>${TR(`上一發標記`, `Mark last shot`)}</label><input id="sLast" type="checkbox" ${prefs.showLast ? 'checked' : ''}></div>
+    <div class="row"><label>${TR(`彈道動畫`, `Trajectory animation`)}</label><input id="sTraj" type="checkbox" ${prefs.trajAnim ? 'checked' : ''}><span class="muted">${TR(`每次開槍都顯示（V 鍵臨時開關）`, `Shown on every shot (V toggles it)`)}</span></div>
+    <h4>${TR(`射擊環境 `, `Environment `)}${lock ? '<span class="muted">' + TR('（關卡模式不能改，到自由練習可以自訂）', '(locked in levels; customize it in Free Practice)') + '</span>' : ''}</h4>
+    <div class="row"><label>${TR(`使用的槍`, `Rifle`)}</label><span>${S.gun.name}</span><button id="fArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
+    <div class="row"><label>${TR(`距離 (m)`, `Distance (m)`)}</label><input id="fDist" type="number" min="100" max="3000" step="10" value="${F.dist}" ${dis}></div>
+    <div class="row"><label>${TR(`鋼板直徑`, `Plate size`)}</label><select id="fPlate" ${dis}>${[.15, .25, .3, .4, .5, .6, .8].map(r => `<option value="${r}" ${Math.abs(F.plateR - r) < 1e-6 ? 'selected' : ''}>${r * 200} cm</option>`).join('')}</select></div>
+    ${[TR('近段', 'Near'), TR('中段', 'Mid'), TR('遠段', 'Far')].map((n, i) => `<div class="row"><label>${TR(`${n}風`, `${n} wind`)}</label><input id="fWs${i}" type="number" min="0" max="20" step="0.5" value="${winds[i][0]}" ${dis}>${TR(` m/s 從 `, ` m/s from `)}<select id="fWd${i}" ${dis}>${clockOpts(winds[i][1])}</select></div>`).join('')}
+    <div class="row"><label>${TR(`陣風變化`, `Gusts`)}</label><input id="fGust" type="checkbox" ${F.gust ? 'checked' : ''} ${dis}> <label style="min-width:0">${TR(`顯示風速`, `Show wind speed`)}</label><input id="fShowW" type="checkbox" ${F.showWind ? 'checked' : ''} ${dis}></div>
+    <div class="row"><label>${TR(`緯度`, `Latitude`)}</label><input id="fLat" type="number" min="-89" max="89" step="1" value="${F.lat}" ${dis}><span class="muted">${TR(`正 = 北半球`, `Positive = north`)}</span></div>
+    <div class="row"><label>${TR(`射擊方向`, `Direction`)}</label><input id="fAz" type="number" min="0" max="359" step="5" value="${F.az}" ${dis}><span class="muted">${TR(`0 北、90 東、180 南、270 西`, `0 N, 90 E, 180 S, 270 W`)}</span></div>
+    <div class="row"><label>${TR(`氣溫 °C`, `Temp °C`)}</label><input id="fTemp" type="number" min="-30" max="50" step="1" value="${F.temp}" ${dis}><label style="min-width:0">${TR(`海拔 m`, `Altitude m`)}</label><input id="fAlt" type="number" min="0" max="4500" step="50" value="${F.alt}" ${dis}></div>
+    <h4>${TR(`物理效果`, `Physics`)}</h4>
+    <div class="row"><input id="fxW" type="checkbox" ${F.fxWind ? 'checked' : ''} ${dis}>${TR(`<span>風</span>`, `<span>Wind</span>`)}<input id="fxS" type="checkbox" ${F.fxSpin ? 'checked' : ''} ${dis}><span>${TR(`旋轉偏移`, `Spin drift`)}</span></div>
+    <div class="row"><button id="fEarth" class="earth ${F.fxCor ? '' : 'off'}" ${dis}>${F.fxCor ? TR('🌍 地球正常自轉中 —— 點我讓它停止轉動', '🌍 The Earth is turning. Tap to stop it') : TR('🛑 地球已停止轉動 —— 點我恢復自轉', '🛑 The Earth has stopped. Tap to start it')}</button></div>
+    ${lock ? '' : '<div class="btns"><button class="primary" id="fApply">' + TR('套用並重新開始', 'Apply and restart') + '</button><button id="fReset">' + TR('恢復預設', 'Defaults') + '</button></div>'}`;
   return h;
 }
 function bindSettings(){
@@ -1774,6 +1825,7 @@ function bindSettings(){
     dialE = Math.round(dialE * old / nw); dialW = Math.round(dialW * old / nw);
     persist(); refreshHUD(); renderTutCard();
   });
+  on('sLang', 'change', e => setLang(e.target.value));
   on('sTs', 'change', e => { prefs.timeScale = +e.target.value; persist(); });
   on('sVol', 'input', e => { prefs.vol = +e.target.value; $('#sVolV').textContent = prefs.vol + '%'; persist(); });
   on('sSens', 'input', e => { prefs.sens = +e.target.value; persist(); });
@@ -1793,8 +1845,8 @@ function bindSettings(){
     free.fxWind = $('#fxW').checked; free.fxSpin = $('#fxS').checked;
   };
   on('fEarth', 'click', () => { read(); free.fxCor = !free.fxCor; save.free = free; persist(); startFree(); setTab('settings');
-    showToast(free.fxCor ? '地球恢復自轉了' : '地球停止轉動了 —— 科氏力消失'); });
-  on('fApply', 'click', () => { read(); save.free = free; persist(); startFree(); setTab('settings'); showToast('已套用新設定'); });
+    showToast(free.fxCor ? TR('地球恢復自轉了', 'The Earth is turning again') : TR('地球停止轉動了 —— 科氏力消失', 'The Earth stopped: no more Coriolis')); });
+  on('fApply', 'click', () => { read(); save.free = free; persist(); startFree(); setTab('settings'); showToast(TR('已套用新設定', 'New settings applied')); });
   on('fReset', 'click', () => { Object.assign(free, defaultFree); save.free = free; persist(); startFree(); setTab('settings'); });
 }
 
@@ -1802,11 +1854,17 @@ function bindSettings(){
 //  選單 / 關卡
 // ================================================================
 const overlay = $('#overlay');
-function openOverlay(html){
+// key：同一個畫面重畫時（例如工房換零件），保留原本捲到的位置，不會跳回最上面
+let overlayKey = '';
+function openOverlay(html, key = ''){
   if(document.pointerLockElement) document.exitPointerLock();
+  const SC = '.modal, .lvScroll, [data-keep]';
+  const old = key && key === overlayKey ? [...overlay.querySelectorAll(SC)].map(e => [e.scrollTop, e.scrollLeft]) : [];
   overlay.innerHTML = html;
   overlay.style.background = S ? '' : '#07090b';
   overlay.classList.remove('hidden');
+  overlayKey = key;
+  if(old.length) overlay.querySelectorAll(SC).forEach((e, i) => { if(old[i]){ e.scrollTop = old[i][0]; e.scrollLeft = old[i][1]; } });
 }
 // 關掉選單回到遊戲時，直接鎖定滑鼠（按按鈕那一下就算使用者操作，瀏覽器允許鎖定）
 function lockPointer(){
@@ -1841,9 +1899,9 @@ const FS = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projec
 function tutDone(){ return TUTORIALS.filter((_, i) => (save.tut || {})[i]).length; }
 function cleanName(n){ return String(n || '').trim().replace(/\s+/g, ' '); }
 function nameProblem(n){
-  if(n.length < 2) return 'ID 至少 2 個字';
-  if(n.length > 16) return 'ID 最多 16 個字';
-  if(/[\/\\.#$\[\]`<>]/.test(n)) return 'ID 不能有 / \\ . # $ [ ] ` < > 這些符號';
+  if(n.length < 2) return TR('ID 至少 2 個字', 'The ID needs at least 2 characters');
+  if(n.length > 16) return TR('ID 最多 16 個字', 'The ID can have at most 16 characters');
+  if(/[\/\\.#$\[\]`<>]/.test(n)) return TR('ID 不能有 / \\ . # $ [ ] ` < > 這些符號', 'The ID cannot contain / \\ . # $ [ ] ` < >');
   return '';
 }
 
@@ -1922,7 +1980,7 @@ async function lbSetName(name){
     const oldName = lb.name, oldSecret = lb.secret;
     try{ await lbWrite(name, {create: true}); }
     catch(e){
-      if(e.status === 'FAILED_PRECONDITION' || e.status === 'ALREADY_EXISTS' || e.status === 'NOT_FOUND') throw new Error('這個 ID 已經有人用了，換一個吧');
+      if(e.status === 'FAILED_PRECONDITION' || e.status === 'ALREADY_EXISTS' || e.status === 'NOT_FOUND') throw Object.assign(new Error(TR('這個 ID 已經有人用了，換一個吧', 'That ID is taken. Try another one')), {taken: true});
       throw e;
     }
     const newSecretNow = lb.secret;
@@ -1945,7 +2003,7 @@ function lbSync(){
   clearTimeout(lbTimer);
   lbTimer = setTimeout(async () => {
     try{ await lbWrite(lb.name); lb.sent = now; lbPersist(); }
-    catch(e){ console.warn('排行榜上傳失敗', e.message); }
+    catch(e){ console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
   }, 6000);
 }
 function fsVal(v){ return v.integerValue != null ? +v.integerValue : v.stringValue != null ? v.stringValue : v.timestampValue || null; }
@@ -1976,22 +2034,22 @@ async function lbMyRank(stars){
 function showIdPrompt(backFn){
   const first = !lb.name;
   openOverlay(`<div class="modal" style="max-width:440px">
-    <h2>${first ? '輸入你的 ID' : '更改 ID'}</h2>
-    <p class="muted">排行榜會用這個名字顯示你的星星數。2～16 個字，中英文都可以，不能和別人重複。</p>
-    <input id="idIn" maxlength="16" value="${escH(lb.name)}" placeholder="例如：鷹眼" autocomplete="off"
+    <h2>${first ? TR('輸入你的 ID', 'Enter your ID') : TR('更改 ID', 'Change ID')}</h2>
+    <p class="muted">${TR(`排行榜會用這個名字顯示你的星星數。2～16 個字，中英文都可以，不能和別人重複。`, `The leaderboard shows your stars under this name. 2–16 characters, and it must be unique. `)}</p>
+    <input id="idIn" maxlength="16" value="${escH(lb.name)}" placeholder="${TR(`例如：鷹眼`, `e.g. Hawkeye`)}" autocomplete="off"
       style="width:100%;font-size:18px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--txt)">
     <p id="idErr" class="miss" style="min-height:20px;margin:6px 0"></p>
-    <div class="btns"><button class="primary" id="idOk">確定</button>
-      <button id="idSkip">${first ? '略過（不上排行榜）' : '取消'}</button></div></div>`);
+    <div class="btns"><button class="primary" id="idOk">${TR(`確定`, `OK`)}</button>
+      <button id="idSkip">${first ? TR('略過（不上排行榜）', 'Skip (no leaderboard)') : TR('取消', 'Cancel')}</button></div></div>`);
   const inp = $('#idIn'), err = $('#idErr'), ok = $('#idOk');
   setTimeout(() => inp.focus(), 50);
   const go = async () => {
     const n = cleanName(inp.value), p = nameProblem(n);
     if(p){ err.textContent = p; return; }
     if(!lbOn()){ lb.name = n; lbPersist(); (backFn || showMenu)(); return; }
-    ok.disabled = true; err.textContent = '連線中…';
-    try{ await lbSetName(n); showToast(`ID 設定為「${n}」`); (backFn || showMenu)(); }
-    catch(e){ err.textContent = e.message.includes('已經有人') ? e.message : '連線失敗：' + e.message; ok.disabled = false; }
+    ok.disabled = true; err.textContent = TR('連線中…', 'Connecting…');
+    try{ await lbSetName(n); showToast(TR(`ID 設定為「${n}」`, `ID set to "${n}"`)); (backFn || showMenu)(); }
+    catch(e){ err.textContent = e.taken ? e.message : TR('連線失敗：', 'Connection failed: ') + e.message; ok.disabled = false; }
   };
   ok.onclick = go;
   inp.onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') go(); };
@@ -2002,10 +2060,10 @@ function showIdPrompt(backFn){
 async function showLeaderboard(backFn){
   const back = backFn || showMenu;
   openOverlay(`<div class="modal" style="max-width:560px">
-    <h2>排行榜</h2>
-    <div id="lbBody"><p class="muted">${lbOn() ? '讀取中…' : '排行榜還沒設定好（缺少 Firebase 設定）。'}</p></div>
-    <div class="btns"><button id="lbBack">返回</button><button id="lbName">${lb.name ? `更改 ID（${escH(lb.name)}）` : '設定 ID'}</button>
-      ${lbOn() ? '<button id="lbRe">重新整理</button>' : ''}</div></div>`);
+    <h2>${TR(`排行榜</h2>`, `Leaderboard</h2>`)}
+    <div id="lbBody"><p class="muted">${lbOn() ? TR('讀取中…', 'Loading…') : TR('排行榜還沒設定好（缺少 Firebase 設定）。', 'The leaderboard is not set up (missing Firebase settings). ')}</p></div>
+    <div class="btns"><button id="lbBack">${TR(`返回`, `Back`)}</button><button id="lbName">${lb.name ? TR(`更改 ID（${escH(lb.name)}）`, `Change ID (${escH(lb.name)})`) : TR('設定 ID', 'Set ID')}</button>
+      ${lbOn() ? '<button id="lbRe">' + TR('重新整理', 'Refresh') + '</button>' : ''}</div></div>`);
   $('#lbBack').onclick = back;
   $('#lbName').onclick = () => showIdPrompt(() => showLeaderboard(backFn));
   if(!lbOn()) return;
@@ -2014,23 +2072,23 @@ async function showLeaderboard(backFn){
     const rows = await lbTop(50);
     const body = $('#lbBody'); if(!body) return;
     const me = starsTotal();
-    let h = `<table class="lbT"><tr><th>名次</th><th>ID</th><th>★ 星星</th><th>教學</th></tr>`;
+    let h = `<table class="lbT"><tr><th>${TR(`名次`, `Rank`)}</th><th>ID</th><th>${TR(`★ 星星`, `★ Stars`)}</th><th>${TR(`教學</th>`, `Tutorials</th>`)}</tr>`;
     let rank = 0, prev = null;
     rows.forEach((r, i) => {
       if(r.stars !== prev){ rank = i + 1; prev = r.stars; }
       const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
-      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>（你）</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td></tr>`;
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td></tr>`;
     });
     h += '</table>';
-    if(!rows.length) h = '<p class="muted">還沒有人上榜，成為第一個吧！</p>';
+    if(!rows.length) h = '<p class="muted">' + TR('還沒有人上榜，成為第一個吧！', 'Nobody is on the board yet. Be the first!') + '</p>';
     if(lb.name && !rows.some(r => nameKey(r.name) === nameKey(lb.name))){
       const rk = await lbMyRank(me);
-      if(rk) h += `<p style="margin-top:10px">你：<b>${escH(lb.name)}</b>　★ ${me}　第 <b>${rk}</b> 名</p>`;
+      if(rk) h += `<p style="margin-top:10px">${TR(`你：<b>${escH(lb.name)}</b>　★ ${me}　第 <b>${rk}</b> 名`, `You: <b>${escH(lb.name)}</b> &nbsp;★ ${me} &nbsp;Rank <b>${rk}</b>`)}</p>`;
     }
-    if(!lb.name) h += `<p class="muted" style="margin-top:10px">設定 ID 之後，你的星星就會出現在這裡。</p>`;
+    if(!lb.name) h += `<p class="muted" style="margin-top:10px">${TR(`設定 ID 之後，你的星星就會出現在這裡。`, `Set an ID and your stars will appear here. `)}</p>`;
     body.innerHTML = h;
   }catch(e){
-    const body = $('#lbBody'); if(body) body.innerHTML = `<p class="miss">讀取失敗：${escH(e.message)}</p>`;
+    const body = $('#lbBody'); if(body) body.innerHTML = `<p class="miss">${TR(`讀取失敗：`, `Could not load: `)}${escH(e.message)}</p>`;
   }
 }
 // 第一次進遊戲：請玩家輸入 ID
@@ -2041,31 +2099,32 @@ function showMenu(){
   const total = starsTotal(), max = LEVELS.length * 3;
   openOverlay(`<div class="modal title">
     <div class="ttl">
-      <h1>遠距狙擊彈道模擬器</h1>
-      <div class="muted">重力、空氣阻力、三段風、旋轉偏移、地球自轉：每一項都用真實公式計算。</div>
+      <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
+      <div class="muted">${TR(`重力、空氣阻力、三段風、旋轉偏移、地球自轉：每一項都用真實公式計算。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. `)}</div>
     </div>
     <div class="titleGrid">
       <div class="menuBtns">
-        ${tutAllDone() ? '' : `<button class="primary big" id="mTut">新手教學<small>　建議第一次先玩（${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}）</small></button>`}
-        <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">開始任務</button>
-        <button class="big" id="mFree">自由練習</button>
-        <button class="big" id="mArmory">倉庫（換槍）</button>
-        <button class="big" id="mWork">武器工房（改槍）${total < WORKSHOP_UNLOCK ? `<small class="muted">　🔒 ★${WORKSHOP_UNLOCK} 開放</small>` : ""}</button>
-        <button class="big" id="mLb">排行榜</button>
-        <button class="big" id="mFs">${isFS() ? '離開全螢幕' : '全螢幕'}</button>
-        <button class="big" id="mHelp">操作說明</button>
-        ${S ? '<button class="big" id="mBack">回到射擊</button>' : ''}
+        ${tutAllDone() ? '' : `<button class="primary big" id="mTut">${TR(`新手教學<small>　建議第一次先玩（${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}）`, `Tutorial<small> &nbsp;Start here (${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length})`)}</small></button>`}
+        <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">${TR(`開始任務`, `Missions`)}</button>
+        <button class="big" id="mFree">${TR(`自由練習`, `Free Practice`)}</button>
+        <button class="big" id="mArmory">${TR(`倉庫（換槍）`, `Armory (rifles)`)}</button>
+        <button class="big" id="mWork">${TR(`武器工房（改槍）`, `Workshop (mods)`)}${total < WORKSHOP_UNLOCK ? `<small class="muted">${TR(`　🔒 ★${WORKSHOP_UNLOCK} 開放`, ` &nbsp;🔒 needs ★${WORKSHOP_UNLOCK}`)}</small>` : ""}</button>
+        <button class="big" id="mLb">${TR(`排行榜</button>`, `Leaderboard</button>`)}
+        <button class="big" id="mFs">${isFS() ? TR('離開全螢幕', 'Exit fullscreen') : TR('全螢幕', 'Fullscreen')}</button>
+        <button class="big" id="mHelp">${TR(`操作說明`, `How to play`)}</button>
+        <button class="big" id="mLang">${EN ? '🌐 切換中文' : '🌐 English'}</button>
+        ${S ? '<button class="big" id="mBack">' + TR('回到射擊', 'Back to range') + '</button>' : ''}
       </div>
       <div class="equipCard">
-        <div class="muted">目前裝備</div>
+        <div class="muted">${TR(`目前裝備`, `Equipped`)}</div>
         <canvas id="eqCv" width="340" height="96"></canvas>
         <div class="rn">${r.name}</div>
-        <div class="muted">${r.cal} · ${r.bullet} · 初速 ${r.v0} m/s</div>
-        <div class="muted" style="margin-top:6px">${lb.name ? `ID：<b style="color:var(--text)">${escH(lb.name)}</b>` : '還沒設定 ID'}</div>
-        <div class="starLine">★ ${total} / ${max}　<span class="muted">已解鎖 ${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} 把槍</span></div>
+        <div class="muted">${r.cal} · ${r.bullet} · ${TR(`初速 ${r.v0} m/s`, `${r.v0} m/s`)}</div>
+        <div class="muted" style="margin-top:6px">${lb.name ? `${TR(`ID：<b`, `ID: <b`)} style="color:var(--text)">${escH(lb.name)}</b>` : TR('還沒設定 ID', 'No ID yet')}</div>
+        <div class="starLine">★ ${total} / ${max}${TR(`　<span class="muted">已解鎖 ${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} 把槍`, ` &nbsp;<span class="muted">${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} rifles unlocked`)}</span></div>
       </div>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:18px">${STAR_RULE}星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。</p>
+    <p class="muted" style="font-size:12px;margin-top:18px">${STAR_RULE}${TR(`星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。`, `Stars unlock new rifles in the Armory. Sound starts at 20%; change it in Settings during play. `)}</p>
   </div>`);
   drawRifle($('#eqCv'), effGun(r.id));
   $('#mLevels').onclick = showLevels;
@@ -2074,6 +2133,7 @@ function showMenu(){
   $('#mArmory').onclick = () => showArmory(false);
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
+  $('#mLang').onclick = () => setLang(EN ? 'zh' : 'en');
   $('#mLb').onclick = () => showLeaderboard();
   $('#mFs').onclick = () => { toggleFS(); setTimeout(showMenu, 400); };
   const bk = $('#mBack'); if(bk) bk.onclick = closeOverlay;
@@ -2084,8 +2144,8 @@ function showLevels(){
   let lv = '';
   save.tut = save.tut || {};
   const tdone = TUTORIALS.filter((_, i) => save.tut[i]).length;
-  lv += `<h4 class="chap">新手教學<span>完成 ${tdone} / ${TUTORIALS.length}</span></h4><div class="levels">`;
-  TUTORIALS.forEach((t, i) => { lv += `<button class="lv tut" data-tut="${i}"><div class="n">教學 ${i + 1} · ${t.dist} m</div><div class="t">${t.name}</div><div class="sg">${t.target === 'paper' ? '靶紙' : '鋼板'}・不計星星</div><div class="s">${save.tut[i] ? '✔ 已完成' : '　'}</div></button>`; });
+  lv += `<h4 class="chap">${TR(`新手教學<span>完成 ${tdone}`, `Tutorial<span>Done ${tdone}`)} / ${TUTORIALS.length}</span></h4><div class="levels">`;
+  TUTORIALS.forEach((t, i) => { lv += `<button class="lv tut" data-tut="${i}"><div class="n">${TR(`教學 ${i + 1} · `, `Lesson ${i + 1} · `)}${t.dist} m</div><div class="t">${t.name}</div><div class="sg">${t.target === 'paper' ? TR('靶紙', 'Paper target') : TR('鋼板', 'Steel plate')}${TR(`・不計星星`, ` · no stars`)}</div><div class="s">${save.tut[i] ? TR('✔ 已完成', '✔ Done') : TR('　', ' ')}</div></button>`; });
   lv += '</div>';
   const per = Math.ceil(LEVELS.length / CHAPTERS.length);
   CHAPTERS.forEach((ch, c) => {
@@ -2094,15 +2154,15 @@ function showLevels(){
     lv += `<h4 class="chap">${ch}<span>★ ${got} / ${ids.length * 3}</span></h4><div class="levels">`;
     for(const i of ids){
       const L = LEVELS[i], st = save.progress[i] || 0;
-      lv += `<button class="lv" data-lv="${i}"><div class="n">第 ${i + 1} 關 · ${L.dist.toLocaleString()} m</div><div class="t">${L.name}</div><div class="sg">建議：${L.suggest}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></button>`;
+      lv += `<button class="lv" data-lv="${i}"><div class="n">${TR(`第 ${i + 1} 關 · `, `Level ${i + 1} · `)}${L.dist.toLocaleString()} m</div><div class="t">${L.name}</div><div class="sg">${TR(`建議：`, `Suggested: `)}${L.suggest}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></button>`;
     }
     lv += '</div>';
   });
   openOverlay(`<div class="modal">
-    <h2>選擇任務</h2>
-    <div class="muted">使用中的槍：${equipped().name}（${equipped().cal}）。建議口徑只是參考，用什麼槍由你決定。</div>
+    <h2>${TR(`選擇任務`, `Choose a mission`)}</h2>
+    <div class="muted">${TR(`使用中的槍：${equipped().name}（${equipped().cal}）。建議口徑只是參考，用什麼槍由你決定。`, `Current rifle: ${equipped().name} (${equipped().cal}). Suggested calibers are only advice. Use whatever you like. `)}</div>
     <div class="lvScroll">${lv}</div>
-    <div class="btns"><button id="lBack">返回</button><button id="lArmory">去倉庫換槍</button></div>
+    <div class="btns"><button id="lBack">${TR(`返回`, `Back`)}</button><button id="lArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
   </div>`);
   overlay.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => showBrief(+b.dataset.lv));
   overlay.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { closeOverlay(); startTutorial(+b.dataset.tut); });
@@ -2187,30 +2247,30 @@ function showArmory(inGame, backFn){
     const un = isUnlocked(r0), st = rifleStats(r), on = r.id === cur.id;
     cards += `<div class="gun ${un ? '' : 'locked'} ${on ? 'on' : ''}">
       <canvas width="300" height="86" data-gun="${r.id}"></canvas>
-      <div class="gh"><b>${r.name}</b>${on ? '<span class="tag">使用中</span>' : ''}${r.modded ? '<span class="tag mod">已改裝</span>' : ''}${r.tw ? `<span class="tag tw">${r.tw}</span>` : ''}</div>
+      <div class="gh"><b>${r.name}</b>${on ? '<span class="tag">' + TR('使用中', 'In use') + '</span>' : ''}${r.modded ? '<span class="tag mod">' + TR('已改裝', 'Modified') + '</span>' : ''}${r.tw ? `<span class="tag tw">${r.tw}</span>` : ''}</div>
       <div class="muted">${r.cal} · ${r.bullet} · ${r.weight} kg</div>
-      ${bar('初速', r.v0 - 600, maxV - 600)}
-      ${bar('抗風（彈道係數）', r.bc, maxBC)}
-      ${bar('穩定（晃動小）', 1.1 - r.sway, .35)}
-      ${bar('後座力', r.kick, maxKick)}
-      <div class="gi">倍率 ${r.magMin}–${r.magMax}× · 高低轉輪 ${r.turret} MIL<br>
-        轉輪可調到 約 ${Math.round(st.turretReach / 50) * 50} m · 超音速到 約 ${Math.round(st.superReach / 50) * 50} m<br>
-        1,000 m：下墜 ${st.d1000.toFixed(1)} MIL · 能量 ${Math.round(st.e1000).toLocaleString()} J</div>
+      ${bar(TR('初速', 'Velocity'), r.v0 - 600, maxV - 600)}
+      ${bar(TR('抗風（彈道係數）', 'Wind resistance'), r.bc, maxBC)}
+      ${bar(TR('穩定（晃動小）', 'Stability'), 1.1 - r.sway, .35)}
+      ${bar(TR('後座力', 'Recoil'), r.kick, maxKick)}
+      <div class="gi">${TR(`倍率 ${r.magMin}–${r.magMax}× · 高低轉輪 ${r.turret} MIL`, `Zoom ${r.magMin}–${r.magMax}× · Elevation ${r.turret} MIL`)}<br>
+        ${TR(`轉輪可調到 約 ${Math.round(st.turretReach / 50) * 50} m · 超音速到 約 ${Math.round(st.superReach / 50) * 50} m`, `Dials to about ${Math.round(st.turretReach / 50) * 50} m · Supersonic to about ${Math.round(st.superReach / 50) * 50} m`)}<br>
+        ${TR(`1,000 m：下墜 ${st.d1000.toFixed(1)} MIL · 能量 `, `At 1,000 m: drop ${st.d1000.toFixed(1)} MIL · energy `)}${Math.round(st.e1000).toLocaleString()} J</div>
       <div class="gd">${r.desc}</div>
-      ${un ? (on ? '<button disabled>已裝備</button>' : `<button class="primary" data-eq="${r.id}">裝備</button>`)
-           : `<button disabled>🔒 需要 ★ ${r.unlock}（目前 ${total}）</button>`}
+      ${un ? (on ? '<button disabled>' + TR('已裝備', 'Equipped') + '</button>' : `<button class="primary" data-eq="${r.id}">${TR(`裝備</button>`, `Equip</button>`)}`)
+           : `<button disabled>🔒 ${TR(`需要 ★ ${r.unlock}（目前 ${total}）`, `Needs ★ ${r.unlock} (you have ${total})`)}</button>`}
     </div>`;
   }
   openOverlay(`<div class="modal wide">
-    <h2>倉庫</h2>
-    <div class="muted">★ ${total}　· 過關拿星星可以解鎖更強的槍。${inGame ? '<span style="color:var(--amber)">換槍會重新開始目前這一局。</span>' : ''}</div>
+    <h2>${TR(`倉庫</h2>`, `Armory</h2>`)}
+    <div class="muted">${TR(`★ ${total}　· 過關拿星星可以解鎖更強的槍。`, `★ ${total} · Earn stars in levels to unlock better rifles. `)}${inGame ? '<span style="color:var(--amber)">' + TR('換槍會重新開始目前這一局。', 'Changing rifles restarts the current round. ') + '</span>' : ''}</div>
     <div class="armory">${cards}</div>
-    <div class="btns"><button id="aBack">${inGame ? '回到射擊' : '返回'}</button><button id="aWork">去武器工房改槍</button></div>
-  </div>`);
+    <div class="btns"><button id="aBack">${inGame ? TR('回到射擊', 'Back to range') : TR('返回', 'Back')}</button><button id="aWork">${TR(`去武器工房改槍`, `Go to the Workshop`)}</button></div>
+  </div>`, 'armory');
   overlay.querySelectorAll('canvas[data-gun]').forEach(c => { drawRifle(c, effGun(c.dataset.gun), !isUnlocked(CARTS[c.dataset.gun])); });
   overlay.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
     save.equipped = b.dataset.eq; persist();
-    if(inGame && S){ restartCurrent(); closeOverlay(); showToast(`已換上 ${equipped().name}（${equipped().cal}）`); }
+    if(inGame && S){ restartCurrent(); closeOverlay(); showToast(TR(`已換上 ${equipped().name}（${equipped().cal}）`, `Now using ${equipped().name} (${equipped().cal})`)); }
     else showArmory(inGame, backFn);
   });
   $('#aBack').onclick = inGame ? closeOverlay : (backFn || showMenu);
@@ -2218,7 +2278,7 @@ function showArmory(inGame, backFn){
 }
 
 // 武器工房
-let wsRifle = null;
+let wsRifle = null, wsSlot = 'barrel';
 function showWorkshop(inGame, backFn){
   const total = starsTotal();
   const back = () => {
@@ -2226,9 +2286,9 @@ function showWorkshop(inGame, backFn){
     else (backFn || showMenu)();
   };
   if(total < WORKSHOP_UNLOCK){
-    openOverlay(`<div class="modal" style="max-width:480px;text-align:center"><h2>🔒 武器工房</h2>
-      <p>收集 ★ ${WORKSHOP_UNLOCK} 開放工房（目前 ★ ${total}）。<br>開放後可以替每把槍換槍管、槍口裝置、瞄準鏡、槍托和彈藥，還能調歸零距離與裝藥量。</p>
-      <div class="btns" style="justify-content:center"><button id="wBack">返回</button></div></div>`);
+    openOverlay(`<div class="modal" style="max-width:480px;text-align:center"><h2>🔒 ${TR(`武器工房`, `Workshop`)}</h2>
+      <p>${TR(`收集 ★ ${WORKSHOP_UNLOCK} 開放工房（目前 ★ ${total}）。<br>開放後可以替每把槍換槍管、槍口裝置、瞄準鏡、槍托和彈藥，還能調歸零距離與裝藥量。`, `Collect ★ ${WORKSHOP_UNLOCK} to open the Workshop (you have ★ ${total}).<br>Then you can change each rifle's barrel, muzzle device, scope, stock and ammo, and tune the zero distance and powder charge. `)}</p>
+      <div class="btns" style="justify-content:center"><button id="wBack">${TR(`返回`, `Back`)}</button></div></div>`);
     $('#wBack').onclick = back; return;
   }
   const unlocked = RIFLES.filter(isUnlocked);
@@ -2250,14 +2310,15 @@ function showWorkshop(inGame, backFn){
   const hl = total >= HANDLOAD_UNLOCK;
   const c = m.charge;
   let warn = '';
-  if(c > 2) warn = `<span class="miss">裝藥太多、膛壓過高：初速變不穩定（誤差 ±${g.vsd.toFixed(1)} m/s）</span>`;
-  else if(c < -2) warn = `<span style="color:var(--amber)">裝藥太少、燃燒不完全：初速變不穩定（誤差 ±${g.vsd.toFixed(1)} m/s）</span>`;
-  else warn = `<span class="muted">±2% 以內最穩定。裝越多初速越快，但後座力也越大。</span>`;
-  const tune = `<div class="slot"><div class="sl">歸零距離</div><div class="chips">${ZEROS.map(z => `<button class="chip ${m.zero === z ? 'on' : ''}" data-zero="${z}">${z} m</button>`).join('')}</div>
-      <div class="sd">在這個距離，十字中心＝彈著點（不用調刻度）。遠距離為主的話，歸零在 200～300 m 可以少轉幾格。</div></div>
-    <div class="slot"><div class="sl">手工裝填（裝藥量）</div>
-      ${hl ? `<div class="row"><input id="wCharge" type="range" min="-4" max="4" step="0.5" value="${c}" style="flex:1"><b style="min-width:150px">${c > 0 ? '+' : ''}${c.toFixed(1)}%　初速 ${g.v0.toFixed(0)} m/s</b></div><div class="sd">${warn}</div>`
-           : `<div class="sd">🔒 收集 ★ ${HANDLOAD_UNLOCK} 開放（目前 ★ ${total}）</div>`}
+  if(c > 2) warn = `<span class="miss">${TR(`裝藥太多、膛壓過高：初速變不穩定（誤差 ±${g.vsd.toFixed(1)} m/s）`, `Too much powder, pressure too high: velocity gets inconsistent (±${g.vsd.toFixed(1)} m/s)`)}</span>`;
+  else if(c < -2) warn = `<span style="color:var(--amber)">${TR(`裝藥太少、燃燒不完全：初速變不穩定（誤差 ±${g.vsd.toFixed(1)} m/s）`, `Too little powder, poor burn: velocity gets inconsistent (±${g.vsd.toFixed(1)} m/s)`)}</span>`;
+  else warn = `<span class="muted">${TR(`±2% 以內最穩定。裝越多初速越快，但後座力也越大。`, `Most consistent within ±2%. More powder means more speed, but also more recoil. `)}</span>`;
+  const tune = `<div class="slot"><div class="sl">${TR(`歸零距離`, `Zero distance`)}</div><div class="chips">${ZEROS.map(z => `<button class="chip ${m.zero === z ? 'on' : ''}" data-zero="${z}">${z} m</button>`).join('')}</div>
+      <div class="sd">${TR(`在這個距離，十字中心＝彈著點（不用調刻度）。遠距離為主的話，歸零在 200～300 m 可以少轉幾格。`, `At this distance the bullet hits exactly at the crosshair with no dialing. For long range, a 200–300 m zero saves you some clicks. `)}</div></div>
+    <div class="slot"><div class="sl">${TR(`手工裝填（裝藥量）`, `Handloading (powder charge)`)}</div>
+      ${hl ? MOBILE ? `<div class="wsStep"><button data-ch="-0.5" ${c <= -4 ? 'disabled' : ''}>−</button><b>${c > 0 ? '+' : ''}${c.toFixed(1)}${TR(`%　初速 `, `% · `)}${g.v0.toFixed(0)} m/s</b><button data-ch="0.5" ${c >= 4 ? 'disabled' : ''}>${TR(`＋`, `+`)}</button></div><div class="sd">${warn}</div>`
+       : `<div class="row"><input id="wCharge" type="range" min="-4" max="4" step="0.5" value="${c}" style="flex:1"><b style="min-width:150px">${c > 0 ? '+' : ''}${c.toFixed(1)}${TR(`%　初速 `, `% · `)}${g.v0.toFixed(0)} m/s</b></div><div class="sd">${warn}</div>`
+           : `<div class="sd">${TR(`🔒 收集 ★ ${HANDLOAD_UNLOCK} 開放（目前 ★ ${total}）`, `🔒 Needs ★ ${HANDLOAD_UNLOCK} (you have ★ ${total})`)}</div>`}
     </div>`;
   // 數據比較
   const rowS = (name, a, bb, fmt, better) => {
@@ -2265,49 +2326,74 @@ function showWorkshop(inGame, backFn){
     return `<tr><td>${name}</td><td>${fmt(a)}</td><td class="${cls}">${fmt(bb)}</td></tr>`;
   };
   const f0 = v => v.toFixed(0), f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), f3 = v => v.toFixed(3);
-  const stats = `<table class="cmp"><tr><th></th><th>原廠</th><th>改裝後</th></tr>
-    ${rowS('初速 m/s', b0.v0, g.v0, f0, 'up')}
-    ${rowS('彈道係數 G7', b0.bc, g.bc, f3, 'up')}
-    ${rowS('散布 MOA', b0.disp, g.disp, f2, 'down')}
-    ${rowS('初速誤差 ±m/s', b0.vsd, g.vsd, f1, 'down')}
-    ${rowS('晃動', b0.sway, g.sway, f2, 'down')}
-    ${rowS('屏息時間 秒', 7 * b0.breath, 7 * g.breath, f1, 'up')}
-    ${rowS('後座力', b0.kick, g.kick, f1, 'down')}
-    ${rowS('最大倍率 ×', b0.magMax, g.magMax, f0, 'up')}
-    ${rowS('高低轉輪 MIL', b0.turret, g.turret, f0, 'up')}
-    ${rowS('重量 kg', b0.weight, g.weight, f1, 'down')}
-    ${rowS('轉輪可調到 m', st0.turretReach, st.turretReach, v => (Math.round(v / 50) * 50).toLocaleString(), 'up')}
-    ${rowS('超音速到 m', st0.superReach, st.superReach, v => (Math.round(v / 50) * 50).toLocaleString(), 'up')}
-    ${rowS('1,000 m 能量 J', st0.e1000, st.e1000, v => Math.round(v).toLocaleString(), 'up')}
-  </table><div class="muted" style="font-size:11px;margin-top:6px">綠色＝變好、紅色＝變差。散布是槍本身的精度：1 MOA 約等於 100 m 外 2.9 cm、1,000 m 外 29 cm。</div>`;
+  const stats = `<table class="cmp"><tr><th></th><th>${TR(`原廠`, `Factory`)}</th><th>${TR(`改裝後`, `Modified`)}</th></tr>
+    ${rowS(TR('初速 m/s', 'Velocity m/s'), b0.v0, g.v0, f0, 'up')}
+    ${rowS(TR('彈道係數 G7', 'G7 BC'), b0.bc, g.bc, f3, 'up')}
+    ${rowS(TR('散布 MOA', 'Dispersion MOA'), b0.disp, g.disp, f2, 'down')}
+    ${rowS(TR('初速誤差 ±m/s', 'Velocity spread ±m/s'), b0.vsd, g.vsd, f1, 'down')}
+    ${rowS(TR('晃動', 'Sway'), b0.sway, g.sway, f2, 'down')}
+    ${rowS(TR('屏息時間 秒', 'Breath hold s'), 7 * b0.breath, 7 * g.breath, f1, 'up')}
+    ${rowS(TR('後座力', 'Recoil'), b0.kick, g.kick, f1, 'down')}
+    ${rowS(TR('最大倍率 ×', 'Max zoom ×'), b0.magMax, g.magMax, f0, 'up')}
+    ${rowS(TR('高低轉輪 MIL', 'Elevation MIL'), b0.turret, g.turret, f0, 'up')}
+    ${rowS(TR('重量 kg', 'Weight kg'), b0.weight, g.weight, f1, 'down')}
+    ${rowS(TR('轉輪可調到 m', 'Dials to m'), st0.turretReach, st.turretReach, v => (Math.round(v / 50) * 50).toLocaleString(), 'up')}
+    ${rowS(TR('超音速到 m', 'Supersonic to m'), st0.superReach, st.superReach, v => (Math.round(v / 50) * 50).toLocaleString(), 'up')}
+    ${rowS(TR('1,000 m 能量 J', 'Energy at 1,000 m J'), st0.e1000, st.e1000, v => Math.round(v).toLocaleString(), 'up')}
+  </table><div class="muted" style="font-size:11px;margin-top:6px">${TR(`綠色＝變好、紅色＝變差。散布是槍本身的精度：1 MOA 約等於 100 m 外 2.9 cm、1,000 m 外 29 cm。`, `Green = better, red = worse. Dispersion is the rifle's own accuracy: 1 MOA is about 2.9 cm at 100 m, or 29 cm at 1,000 m. `)}</div>`;
   const list = RIFLES.map(r => {
     const un = isUnlocked(r);
-    return `<button class="wsGun ${r.id === id ? 'on' : ''}" ${un ? '' : 'disabled'} data-ws="${r.id}">${un ? '' : '🔒 '}${r.name}<small>${r.tw ? '' : ''}${r.cal}${un && isModded(getMods(r.id)) ? ' · 已改裝' : ''}</small></button>`;
+    return `<button class="wsGun ${r.id === id ? 'on' : ''}" ${un ? '' : 'disabled'} data-ws="${r.id}">${un ? '' : '🔒 '}${r.name}<small>${r.tw ? '' : ''}${r.cal}${un && isModded(getMods(r.id)) ? TR(' · 已改裝', ' · Modified') : ''}</small></button>`;
   }).join('');
-  openOverlay(`<div class="modal wide">
-    <h2>武器工房</h2>
-    <div class="muted">★ ${total}　· 每把槍的改裝分開儲存，改完立刻生效。零件會隨星星越來越多。${inGame ? '<span style="color:var(--amber)">回到射擊時會重新開始這一局。</span>' : ''}</div>
+  if(MOBILE){
+    const tabs = [...Object.keys(PARTS).map(k => [k, PARTS[k].short || PARTS[k].label]), ['tune', TR('微調', 'Tuning')]];
+    const opts = wsSlot === 'tune' ? tune : PARTS[wsSlot].opts.map(o => {
+      const lock = total < o.unlock, on = m[wsSlot] === o.id;
+      return `<button class="wsOpt ${on ? 'on' : ''}" ${lock ? 'disabled' : ''} data-slot="${wsSlot}" data-opt="${o.id}"><b>${on ? '✔ ' : ''}${o.name}</b>${lock ? `${TR(`　🔒 ★`, ` 🔒 ★`)}${o.unlock}` : ''}<small>${o.desc}</small></button>`;
+    }).join('');
+    openOverlay(`<div class="modal wide wsM">
+      <div class="wsTop"><button id="wBack">‹ ${inGame ? TR('回到射擊', 'Back to range') : TR('返回', 'Back')}</button><b>${TR(`武器工房`, `Workshop`)}</b><span class="muted">★ ${total}</span><span class="sp"></span>
+        <button id="wReset">${TR(`恢復原廠`, `Reset`)}</button>${id === equipped().id ? '<span class="tag">' + TR('使用中', 'In use') + '</span>' : '<button class="primary" id="wEquip">' + TR('裝備這把槍', 'Equip this rifle') + '</button>'}</div>
+      <div class="wsBody">
+        <div class="wsL">
+          <div class="wsPick"><button id="wPrev">◀</button><select id="wSel">${RIFLES.map(r => `<option value="${r.id}" ${r.id === id ? 'selected' : ''} ${isUnlocked(r) ? '' : 'disabled'}>${isUnlocked(r) ? '' : '🔒 '}${r.name}</option>`).join('')}</select><button id="wNext">▶</button></div>
+          <canvas id="wsCv" width="640" height="150"></canvas>
+          <div class="wsStats" data-keep>${stats}</div>
+        </div>
+        <div class="wsR">
+          <div class="wsTabs" data-keep>${tabs.map(([k, n]) => `<button class="${k === wsSlot ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
+          <div class="wsOpts" data-keep>${opts}</div>
+        </div>
+      </div></div>`, 'ws');
+    const step = n => { const i = unlocked.findIndex(r => r.id === id); wsRifle = unlocked[(i + n + unlocked.length) % unlocked.length].id; showWorkshop(inGame, backFn); };
+    $('#wPrev').onclick = () => step(-1); $('#wNext').onclick = () => step(1);
+    $('#wSel').onchange = e => { wsRifle = e.target.value; showWorkshop(inGame, backFn); };
+    overlay.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { wsSlot = b.dataset.tab; showWorkshop(inGame, backFn); $('.wsOpts').scrollTop = 0; });
+  } else openOverlay(`<div class="modal wide">
+    <h2>${TR(`武器工房`, `Workshop`)}</h2>
+    <div class="muted">${TR(`★ ${total}　· 每把槍的改裝分開儲存，改完立刻生效。零件會隨星星越來越多。`, `★ ${total} · Each rifle keeps its own mods and changes apply at once. Stars unlock more parts. `)}${inGame ? '<span style="color:var(--amber)">' + TR('回到射擊時會重新開始這一局。', 'Going back to the range restarts this round. ') + '</span>' : ''}</div>
     <div class="ws">
       <div class="wsList">${list}</div>
       <div class="wsMain">
-        <div class="wsHead"><b>${CARTS[id].name}</b>${id === equipped().id ? '<span class="tag">使用中</span>' : ''}</div>
+        <div class="wsHead"><b>${CARTS[id].name}</b>${id === equipped().id ? '<span class="tag">' + TR('使用中', 'In use') + '</span>' : ''}</div>
         <canvas id="wsCv" width="640" height="150"></canvas>
         ${slots}${tune}
       </div>
       <div class="wsStats">${stats}</div>
     </div>
     <div class="btns">
-      <button id="wBack">${inGame ? '回到射擊' : '返回'}</button>
-      <button id="wReset">恢復原廠</button>
-      ${id === equipped().id ? '' : '<button class="primary" id="wEquip">裝備這把槍</button>'}
+      <button id="wBack">${inGame ? TR('回到射擊', 'Back to range') : TR('返回', 'Back')}</button>
+      <button id="wReset">${TR(`恢復原廠`, `Reset`)}</button>
+      ${id === equipped().id ? '' : '<button class="primary" id="wEquip">' + TR('裝備這把槍', 'Equip this rifle') + '</button>'}
     </div>
-  </div>`);
+  </div>`, 'ws');
   drawRifle($('#wsCv'), g);
   const redraw = () => { persist(); showWorkshop(inGame, backFn); };
   overlay.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => { wsRifle = b.dataset.ws; showWorkshop(inGame, backFn); });
   overlay.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { m[b.dataset.slot] = b.dataset.opt; redraw(); });
   overlay.querySelectorAll('[data-zero]').forEach(b => b.onclick = () => { m.zero = +b.dataset.zero; redraw(); });
   const ch = $('#wCharge'); if(ch) ch.onchange = () => { m.charge = +ch.value; redraw(); };
+  overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { m.charge = Math.max(-4, Math.min(4, m.charge + +b.dataset.ch)); redraw(); });
   $('#wReset').onclick = () => { save.mods[id] = {}; getMods(id); redraw(); };
   const eq = $('#wEquip'); if(eq) eq.onclick = () => { save.equipped = id; redraw(); };
   $('#wBack').onclick = back;
@@ -2315,54 +2401,54 @@ function showWorkshop(inGame, backFn){
 
 function showHelp(){
   openOverlay(`<div class="modal">
-    <h2>操作說明</h2>
+    <h2>${TR(`操作說明`, `How to play`)}</h2>
     <div class="keys">
-      <kbd>點畫面</kbd><span>鎖定滑鼠，移動瞄準（Esc 放開）</span>
-      <kbd>左鍵 / 空白</kbd><span>開槍</span>
-      <kbd>Shift / 右鍵</kbd><span>按住屏息，晃動變很小（最多約 7 秒）</span>
-      <kbd>W / S</kbd><span>高低刻度上 / 下 1 格</span>
-      <kbd>A / D</kbd><span>風偏刻度左 / 右 1 格</span>
-      <kbd>Z</kbd><span>刻度歸零</span>
-      <kbd>滾輪 / Q E</kbd><span>倍率</span>
-      <kbd>R</kbd><span>雷射測距</span>
-      <kbd>T</kbd><span>彈道表</span>
-      <kbd>V</kbd><span>彈道動畫開關</span>
-      <kbd>P</kbd><span>側欄開關</span>
+      <kbd>${TR(`點畫面`, `Click screen`)}</kbd><span>${TR(`鎖定滑鼠，移動瞄準（Esc 放開）`, `Lock the mouse and aim (Esc to release)`)}</span>
+      <kbd>${TR(`左鍵 / 空白`, `Left click / Space`)}</kbd><span>${TR(`開槍`, `Fire`)}</span>
+      <kbd>${TR(`Shift / 右鍵`, `Shift / Right click`)}</kbd><span>${TR(`按住屏息，晃動變很小（最多約 7 秒）`, `Hold your breath to steady the scope (about 7 s)`)}</span>
+      <kbd>W / S</kbd><span>${TR(`高低刻度上 / 下 1 格`, `Elevation up / down 1 click`)}</span>
+      <kbd>A / D</kbd><span>${TR(`風偏刻度左 / 右 1 格`, `Windage left / right 1 click`)}</span>
+      <kbd>Z</kbd><span>${TR(`刻度歸零`, `Reset turrets to 0`)}</span>
+      <kbd>${TR(`滾輪 / Q E`, `Wheel / Q E`)}</kbd><span>${TR(`倍率`, `Zoom`)}</span>
+      <kbd>R</kbd><span>${TR(`雷射測距`, `Laser rangefinder`)}</span>
+      <kbd>T</kbd><span>${TR(`彈道表`, `Dope table`)}</span>
+      <kbd>V</kbd><span>${TR(`彈道動畫開關`, `Toggle trajectory animation`)}</span>
+      <kbd>P</kbd><span>${TR(`側欄開關`, `Toggle side panel`)}</span>
     </div>
-    <h4 style="color:var(--amber)">打中遠距離目標的步驟</h4>
-    <p>① 按 R 測距 → ② 打開彈道表，查這個距離要上調幾格 → ③ 看風旗或風速，算風偏要調幾格 → ④ 用 W/S、A/D 調好，十字放回鋼板 → ⑤ 按住 Shift 屏息，開槍。<br>
-    打偏了看彈道動畫和「結果」分頁，它會告訴你下一發要調幾格。</p>
-    <h4 style="color:var(--amber)">致謝</h4>
-    <p class="muted" style="font-size:12px">槍聲：The Free Firearm Sound Library（Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney），CC0 公眾領域授權。</p>
-    <div class="btns"><button id="hBack">返回</button></div>
+    <h4 style="color:var(--amber)">${TR(`打中遠距離目標的步驟`, `How to hit a distant target`)}</h4>
+    <p>${TR(`① 按 R 測距 → ② 打開彈道表，查這個距離要上調幾格 → ③ 看風旗或風速，算風偏要調幾格 → ④ 用 W/S、A/D 調好，十字放回鋼板 → ⑤ 按住 Shift 屏息，開槍。`, `① Press R for the range → ② look up the elevation in the dope table → ③ read the flags or wind speed and work out the windage → ④ dial with W/S and A/D, then put the crosshair back on the plate → ⑤ hold Shift to hold your breath, and fire. `)}<br>
+    ${TR(`打偏了看彈道動畫和「結果」分頁，它會告訴你下一發要調幾格。`, `If you miss, the trajectory animation and the Result tab tell you how many clicks to correct. `)}</p>
+    <h4 style="color:var(--amber)">${TR(`致謝`, `Credits`)}</h4>
+    <p class="muted" style="font-size:12px">${TR(`槍聲：The Free Firearm Sound Library（Ben Jaszczak、Brian Nelson、Kevin Heras、Matthew Nanney），CC0 公眾領域授權。`, `Gunshots: The Free Firearm Sound Library (Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney), CC0 public domain. `)}</p>
+    <div class="btns"><button id="hBack">${TR(`返回`, `Back`)}</button></div>
   </div>`);
   $('#hBack').onclick = showMenu;
 }
 
 function showBrief(i){
   const L = LEVELS[i], r = equipped();
-  const lat = L.lat >= 0 ? `北緯 ${L.lat}°` : `南緯 ${-L.lat}°`;
+  const lat = L.lat >= 0 ? TR(`北緯 ${L.lat}°`, `${L.lat}°N`) : TR(`南緯 ${-L.lat}°`, `${-L.lat}°S`);
   // 用你的槍估算這個距離要調多少（不算風）
   const atm = atmosphere(L.temp, L.alt);
   const gg = effGun(r.id);
   const res = simulate({cart: gg, atm, elev: zeroAngle(gg), yaw: 0, winds: null, cor: null, targetX: L.dist, maxX: L.dist + 5, dt: .001});
   const need = res.at ? -res.at.y / L.dist / MIL : 99;
   let note;
-  if(need <= gg.turret) note = `<span class="hit">轉輪夠用：這個距離大約要上調 ${need.toFixed(1)} MIL（轉輪最多 ${gg.turret}）。</span>`;
-  else if(need <= gg.turret + 10) note = `<span style="color:var(--amber)">轉輪不太夠：大約要 ${need.toFixed(1)} MIL，轉輪只有 ${gg.turret}，剩下要用十字下方刻度抬高瞄準。</span>`;
-  else note = `<span class="miss">這把槍很難打到：大約要 ${need.toFixed(1)} MIL，遠超過轉輪 ${gg.turret} MIL ＋ 十字刻度。</span>`;
+  if(need <= gg.turret) note = `<span class="hit">${TR(`轉輪夠用：這個距離大約要上調 ${need.toFixed(1)} MIL（轉輪最多 ${gg.turret}）。`, `Enough turret travel: you need about ${need.toFixed(1)} MIL up (max ${gg.turret}). `)}</span>`;
+  else if(need <= gg.turret + 10) note = `<span style="color:var(--amber)">${TR(`轉輪不太夠：大約要 ${need.toFixed(1)} MIL，轉輪只有 ${gg.turret}，剩下要用十字下方刻度抬高瞄準。`, `Not quite enough travel: you need about ${need.toFixed(1)} MIL and the turret has ${gg.turret}. Hold over with the reticle marks for the rest. `)}</span>`;
+  else note = `<span class="miss">${TR(`這把槍很難打到：大約要 ${need.toFixed(1)} MIL，遠超過轉輪 ${gg.turret} MIL ＋ 十字刻度。`, `Very hard with this rifle: you need about ${need.toFixed(1)} MIL, far more than the ${gg.turret} MIL turret plus the reticle marks. `)}</span>`;
   openOverlay(`<div class="modal">
-    <div class="muted">第 ${i + 1} 關</div><h2>${L.name}</h2>
+    <div class="muted">${TR(`第 ${i + 1} 關`, `Level ${i + 1}`)}</div><h2>${L.name}</h2>
     <p>${L.desc}</p>
     <div class="keys" style="margin-top:12px">
-      <span class="muted">建議口徑</span><span>${L.suggest}</span>
-      <span class="muted">你的槍</span><span>${r.name}（${r.cal}）</span>
+      <span class="muted">${TR(`建議口徑`, `Suggested caliber`)}</span><span>${L.suggest}</span>
+      <span class="muted">${TR(`你的槍`, `Your rifle`)}</span><span>${TR(`${r.name}（${r.cal}）`, `${r.name} (${r.cal})`)}</span>
       <span class="muted"></span><span>${note}</span>
-      <span class="muted">距離</span><span>${L.dist.toLocaleString()} m · 鋼板直徑 ${Math.round(L.plateR * 200)} cm</span>
-      <span class="muted">位置</span><span>${lat} · 射向 ${azName(L.az)}（${L.az}°）</span>
-      <span class="muted">天氣</span><span>${L.temp}°C · 海拔 ${L.alt} m${L.showWind ? '' : ' · 不顯示風速'}</span>
+      <span class="muted">${TR(`距離</span>`, `Distance</span>`)}<span>${L.dist.toLocaleString()} m · ${TR(`鋼板直徑`, `Plate size`)} ${Math.round(L.plateR * 200)} cm</span>
+      <span class="muted">${TR(`位置`, `Location`)}</span><span>${lat} · ${TR(`射向 ${azName(L.az)}（${L.az}°）`, `Facing ${azName(L.az)} (${L.az}°)`)}</span>
+      <span class="muted">${TR(`天氣`, `Weather`)}</span><span>${L.temp}°C · ${TR(`海拔 `, `Alt `)}${L.alt} m${L.showWind ? '' : TR(' · 不顯示風速', ' · no wind numbers')}</span>
     </div>
-    <div class="btns"><button class="primary" id="bGo">開始</button><button id="bArm">換槍</button><button id="bBack">返回</button></div></div>`);
+    <div class="btns"><button class="primary" id="bGo">${TR(`開始</button>`, `Start</button>`)}<button id="bArm">${TR(`換槍</button>`, `Change rifle</button>`)}<button id="bBack">${TR(`返回`, `Back`)}</button></div></div>`);
   $('#bGo').onclick = () => { closeOverlay(); startLevel(i); };
   $('#bArm').onclick = () => showArmory(false, () => showBrief(i));
   $('#bBack').onclick = showLevels;
@@ -2372,22 +2458,36 @@ function showLevelEnd(ok, stars, hits){
   if(document.pointerLockElement) document.exitPointerLock();
   const hasNext = levelIdx + 1 < LEVELS.length;
   overlay.innerHTML = `<div class="modal" style="text-align:center;max-width:460px">
-    <h2>${ok ? '任務完成' : '任務失敗'}</h2>
-    ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>5 發命中 <b>${hits}</b> 發（${S.dist.toLocaleString()} m）。</p><div class="hitRow">${shotDots()}</div><p class="muted" style="font-size:12px">${STAR_RULE}</p>` : `<p>5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。</p><div class="hitRow">${shotDots()}</div>`}
-    ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">🔓 解鎖新槍：${newUnlocks.map(r => `${r.name}（${r.cal}）`).join('、')}！到倉庫裝備看看。</p>` : ''}
+    <h2>${ok ? TR('任務完成', 'Mission complete') : TR('任務失敗', 'Mission failed')}</h2>
+    ${ok ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><p>${TR(`5 發命中 <b>${hits}</b> 發（${S.dist.toLocaleString()} m）。`, `<b>${hits}</b> of 5 shots hit (${S.dist.toLocaleString()} m). `)}</p><div class="hitRow">${shotDots()}</div><p class="muted" style="font-size:12px">${STAR_RULE}</p>` : `<p>${TR(`5 發都沒有命中。看看「結果」裡的偏差分析，再試一次。`, `All 5 shots missed. Check the breakdown in the Result tab and try again. `)}</p><div class="hitRow">${shotDots()}</div>`}
+    ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">${TR(`🔓 解鎖新槍：${newUnlocks.map(r => `${r.name}（${r.cal}）`).join('、')}！到倉庫裝備看看。`, `🔓 New rifle unlocked: ${newUnlocks.map(r => `${r.name} (${r.cal})`).join(', ')}! Equip it in the Armory. `)}</p>` : ''}
     <div class="btns" style="justify-content:center">
-      ${ok && hasNext ? '<button class="primary" id="eNext">下一關</button>' : ''}
-      <button id="eRetry" ${ok ? '' : 'class="primary"'}>重玩</button>
-      <button id="eView">看結果</button>
-      ${newUnlocks.length ? '<button id="eArm">去倉庫</button>' : ''}
-      <button id="eMenu">選單</button></div></div>`;
+      ${ok && hasNext ? '<button class="primary" id="eNext">' + TR('下一關', 'Next level') + '</button>' : ''}
+      <button id="eRetry" ${ok && hasNext ? '' : 'class="primary"'}>${TR(`↻ 再來一次`, `↻ Try again`)}</button>
+      <button id="eView">${TR(`看結果`, `View result`)}</button>
+      ${newUnlocks.length ? '<button id="eArm">' + TR('去倉庫', 'Armory') + '</button>' : ''}
+      <button id="eMenu">${TR(`選單`, `Menu`)}</button></div></div>`;
   newUnlocks = [];
   overlay.classList.remove('hidden');
   const n = $('#eNext'); if(n) n.onclick = () => showBrief(levelIdx + 1);
-  $('#eRetry').onclick = () => { closeOverlay(); startLevel(levelIdx); };
-  $('#eView').onclick = () => { closeOverlay(true); setTab('result'); };
+  $('#eRetry').onclick = retryLevel;
+  $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
   $('#eMenu').onclick = showMenu;
   const ea = $('#eArm'); if(ea) ea.onclick = () => showArmory(false, showLevels);
+}
+function retryLevel(){ closeOverlay(); if(MOBILE) $('#panel').classList.add('hidden'); startLevel(levelIdx); }
+// 打完一關、關掉結算視窗看結果時，畫面上留著「再來一次／下一關」
+function showEndBar(on){
+  const b = $('#endBar');
+  b.classList.toggle('hidden', !on);
+  if(!on) return;
+  b.innerHTML = endBtns();
+  bindEnd(b);
+}
+function endBtns(){ return `<button class="primary" data-end="retry">${TR(`↻ 再來一次`, `↻ Try again`)}</button>${levelIdx + 1 < LEVELS.length && save.progress[levelIdx] ? '<button data-end="next">' + TR('下一關', 'Next level') + '</button>' : ''}<button data-end="menu">${TR(`選單`, `Menu`)}</button>`; }
+function bindEnd(el){
+  el.querySelectorAll('[data-end]').forEach(x => x.onclick = () =>
+    x.dataset.end === 'retry' ? retryLevel() : x.dataset.end === 'next' ? showBrief(levelIdx + 1) : showMenu());
 }
 function restartCurrent(){ if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
 function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
@@ -2426,11 +2526,11 @@ function dial(which, n){
   const wlim = Math.floor(10 * MIL / clickRad() + 1e-6);
   if(which === 'e'){
     const v = dialE + n;
-    if(Math.abs(v) > lim){ dialE = Math.sign(v) * lim; showToast(`高低轉輪到底了（這把槍最多 ${S.gun.turret} MIL），剩下的用十字下方刻度抬高瞄準`); }
+    if(Math.abs(v) > lim){ dialE = Math.sign(v) * lim; showToast(TR(`高低轉輪到底了（這把槍最多 ${S.gun.turret} MIL），剩下的用十字下方刻度抬高瞄準`, `Elevation turret is at its limit (${S.gun.turret} MIL on this rifle). Hold over with the reticle marks for the rest`)); }
     else dialE = v;
   } else {
     const v = dialW + n;
-    if(Math.abs(v) > wlim){ dialW = Math.sign(v) * wlim; showToast('風偏轉輪到底了（最多 10 MIL）'); }
+    if(Math.abs(v) > wlim){ dialW = Math.sign(v) * wlim; showToast(TR('風偏轉輪到底了（最多 10 MIL）', 'Windage turret is at its limit (10 MIL)')); }
     else dialW = v;
   }
   refreshHUD();
@@ -2481,19 +2581,19 @@ if(MOBILE){
   const ctl = document.createElement('div');
   ctl.id = 'mCtl';
   ctl.innerHTML = `
-    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="畫面上下顛倒時按這個">⟲</button><button id="mMenuB" aria-label="選單">☰</button><button id="mPanelB">📋 表</button></div>
+    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="${TR(`畫面上下顛倒時按這個`, `Press if the screen is upside down`)}">⟲</button><button id="mMenuB" aria-label="${TR(`選單`, `Menu`)}">☰</button><button id="mPanelB">${TR(`📋 表`, `📋 Table`)}</button></div>
     <div id="mPad">
-      <button data-m="mag+">倍率＋</button><button data-m="e1">▲</button><button data-m="range">測距</button>
-      <button data-m="w-1">◀</button><button data-m="zero">歸零</button><button data-m="w1">▶</button>
-      <button data-m="mag-">倍率−</button><button data-m="e-1">▼</button><button data-m="traj">軌跡</button>
+      <button data-m="mag+">${TR(`倍率＋`, `Zoom+`)}</button><button data-m="e1">▲</button><button data-m="range">${TR(`測距`, `Range`)}</button>
+      <button data-m="w-1">◀</button><button data-m="zero">${TR(`歸零</button>`, `Zero</button>`)}<button data-m="w1">▶</button>
+      <button data-m="mag-">${TR(`倍率−`, `Zoom−`)}</button><button data-m="e-1">▼</button><button data-m="traj">${TR(`軌跡`, `Path`)}</button>
     </div>
-    <button id="mFire">開槍</button>
-    <button id="mBreath">屏息<small>按住</small></button>`;
+    <button id="mFire">${TR(`開槍`, `Fire`)}</button>
+    <button id="mBreath">${TR(`屏息<small>按住`, `Breath<small>hold`)}</small></button>`;
   $('#main').appendChild(ctl);
   const rot = document.createElement('div');
   rot.id = 'rotateTip';
   if(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) $('#mFsB').style.display = 'none';   // 已經沒有網址列
-  rot.innerHTML = '<div>📱↻</div><p>請把手機<b>橫過來</b>玩</p><p class="muted" style="font-size:13px;max-width:300px">手機橫了畫面卻沒轉？可能是「自動旋轉／直向鎖定」關著。<br>也可以讓遊戲自己把畫面轉過來：</p><button class="primary" id="rotOn">畫面轉成橫向</button><button id="rotNo">保持直式</button>';
+  rot.innerHTML = '<div>📱↻</div><p>' + TR('請把手機<b>橫過來</b>玩', 'Please turn your phone <b>sideways</b>') + '</p><p class="muted" style="font-size:13px;max-width:300px">' + TR('手機橫了畫面卻沒轉？可能是「自動旋轉／直向鎖定」關著。<br>也可以讓遊戲自己把畫面轉過來：', "Screen not turning? Your phone's rotation lock may be on.<br>The game can also turn the picture by itself: ") + '</p><button class="primary" id="rotOn">' + TR('畫面轉成橫向', 'Turn picture sideways') + '</button><button id="rotNo">' + TR('保持直式', 'Stay upright') + '</button>';
   document.body.appendChild(rot);
   $('#rotNo').onclick = () => rot.classList.add('off');
   $('#rotOn').onclick = () => { prefs.fakeRot = true; prefs.rotFlip = false; persist(); applyRot(); };
@@ -2564,12 +2664,12 @@ function toggleFS(){
   const d = document.documentElement;
   if(isFS()){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   const req = d.requestFullscreen || d.webkitRequestFullscreen;
-  if(!req){ showToast('這個瀏覽器不支援全螢幕。iPhone：按「分享 → 加入主畫面」，從主畫面打開就是全螢幕', 'miss'); return; }
+  if(!req){ showToast(TR('這個瀏覽器不支援全螢幕。iPhone：按「分享 → 加入主畫面」，從主畫面打開就是全螢幕', 'This browser has no fullscreen. On iPhone: tap Share → Add to Home Screen, then open it from there'), 'miss'); return; }
   try{
     const p = req.call(d, {navigationUI: 'hide'});
     if(p && p.then) p.then(() => { if(MOBILE && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); })
-      .catch(() => showToast('無法進入全螢幕', 'miss'));
-  }catch(e){ showToast('無法進入全螢幕', 'miss'); }
+      .catch(() => showToast(TR('無法進入全螢幕', 'Could not enter fullscreen'), 'miss'));
+  }catch(e){ showToast(TR('無法進入全螢幕', 'Could not enter fullscreen'), 'miss'); }
 }
 // 手機自動旋轉關著時：遊戲自己把整個畫面轉 90°
 function fakeRotOn(){ return !!(MOBILE && prefs.fakeRot && innerHeight > innerWidth); }   // 一定要是 true/false，undefined 會讓 classList.toggle 亂切
@@ -2583,6 +2683,15 @@ function applyRot(){
 const M_KEY = {W: '▲', S: '▼', A: '◀', D: '▶', Z: '「歸零」', R: '「測距」', T: '「📋 表」'};
 function mt(s){
   if(!MOBILE) return s;
+  if(EN) return s.replace(/^Move the mouse to look around.*$/, 'Drag on the screen to look around')
+    .replace('with the mouse wheel (or the E key)', 'with the Zoom+ button')
+    .replace('Hold Shift (or the right mouse button) to hold your breath', 'Hold the Breath button (bottom left) to hold your breath')
+    .replace('left-click or press Space to fire', 'tap Fire (bottom right)')
+    .replace('(P shows or hides the side panel)', '(📋 Table, top right, opens and closes the panel)')
+    .replace('W/S and A/D', '▲▼ and ◀▶')
+    .replace('Open the Settings tab on the right', 'Tap 📋 Table (top right) and open the Settings tab')
+    .replace('dope table (T)', 'dope table (📋 Table, top right)')
+    .replace(/\b(press) ([WSADZRT])\b/gi, (m, v, k) => v + ' ' + ({Z: 'Zero', R: 'Range', T: '📋 Table'}[k] || M_KEY[k]));
   return s.replace('移動滑鼠看看四周（先點一下畫面鎖定滑鼠，按 Esc 可以放開）', '用手指在畫面上拖動，看看四周')
     .replace('用滑鼠滾輪（或 E 鍵）', '按「倍率＋」')
     .replace('按住 Shift（或滑鼠右鍵）屏息', '按住左下角「屏息」')
@@ -2593,18 +2702,30 @@ function mt(s){
     .replace('（T）', '（右上角「📋 表」）')
     .replace(/([按用]) ?([WSADZRT])(?![A-Za-z])/g, (m, v, k) => `${v} ${M_KEY[k]}`);
 }
-const MOBILE_HELP = `<h4>操作（手機）</h4><div class="keys">
-  <kbd>拖動畫面</kbd><span>瞄準（目標跟著手指走）</span>
-  <kbd>開槍</kbd><span>右下角</span>
-  <kbd>屏息</kbd><span>左下角，按住</span>
-  <kbd>▲▼</kbd><span>高低轉輪（按住連續調）</span>
-  <kbd>◀▶</kbd><span>風偏轉輪</span>
-  <kbd>倍率＋−</kbd><span>放大縮小</span>
-  <kbd>測距</kbd><span>雷射測距</span>
-  <kbd>📋 表</kbd><span>彈道表、結果、設定</span></div>`;
+const MOBILE_HELP = `<h4>${TR(`操作（手機）`, `Controls (phone)`)}</h4><div class="keys">
+  <kbd>${TR(`拖動畫面`, `Drag screen`)}</kbd><span>${TR(`瞄準（目標跟著手指走）`, `Aim (the target follows your finger)`)}</span>
+  <kbd>${TR(`開槍`, `Fire`)}</kbd><span>${TR(`右下角`, `Bottom right`)}</span>
+  <kbd>${TR(`屏息`, `Breath`)}</kbd><span>${TR(`左下角，按住`, `Bottom left, hold`)}</span>
+  <kbd>▲▼</kbd><span>${TR(`高低轉輪（按住連續調）`, `Elevation turret (hold to repeat)`)}</span>
+  <kbd>◀▶</kbd><span>${TR(`風偏轉輪`, `Windage turret`)}</span>
+  <kbd>${TR(`倍率＋−`, `Zoom + −`)}</kbd><span>${TR(`放大縮小`, `Zoom in / out`)}</span>
+  <kbd>${TR(`測距`, `Range`)}</kbd><span>${TR(`雷射測距`, `Laser rangefinder`)}</span>
+  <kbd>${TR(`📋 表`, `📋 Table`)}</kbd><span>${TR(`彈道表、結果、設定`, `Dope table, result, settings`)}</span></div>`;
 
-showMenu();
-lbFirstRun();
+// 換語言要重新載入頁面；正在打的關卡會重新開始，停在設定分頁
+function setLang(l){
+  if((l === 'en') === EN && prefs.lang) return;
+  prefs.lang = l; persist();
+  try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx})); }catch(e){}
+  location.reload();
+}
+let resume = null;
+try{ resume = JSON.parse(sessionStorage.getItem('resume')); sessionStorage.removeItem('resume'); }catch(e){}
+if(resume){
+  overlay.classList.add('hidden');
+  if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
+  setTab('settings'); $('#panel').classList.remove('hidden'); resize();
+} else { showMenu(); lbFirstRun(); }
 requestAnimationFrame(frame);
 </script>
 </body>
