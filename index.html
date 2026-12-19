@@ -158,6 +158,15 @@
   button:disabled{opacity:.6;cursor:default}
   #endBar{position:absolute;left:50%;transform:translateX(-50%);bottom:140px;display:flex;gap:10px;z-index:5}
   #endBar.hidden{display:none}
+  .qzPick{margin-top:6px} .modal button:disabled{opacity:.4;cursor:default}
+  .qzTop{display:flex;justify-content:space-between;gap:10px;color:var(--dim);font-size:13px}
+  .qzBar{height:4px;background:#1a2129;border-radius:2px;margin:8px 0 14px} .qzBar i{display:block;height:100%;background:#f2b23a;border-radius:2px}
+  .qzQ{font-size:19px;line-height:1.6;white-space:pre-wrap}
+  .qzOpts{display:grid;gap:8px;margin-top:14px} .qzOpts.tf{grid-template-columns:1fr 1fr}
+  .qzOpts button{text-align:left;padding:11px 14px;font-size:16px;line-height:1.5} .qzOpts.tf button{text-align:center}
+  .qzOpts button.sel{border-color:#f2b23a;background:#33290f}
+  .qzScore{font-size:44px;font-weight:700;color:#f2b23a} .qzScore small{font-size:16px;font-weight:400;color:var(--text)}
+  .qzRev{border-top:1px solid var(--line);padding:10px 0;line-height:1.6} .qzRev .no{color:#e58a7c} .qzRev .ok{color:#7cc47a}
   #endBar button{padding:10px 18px;font-size:16px;white-space:nowrap}
   .btns.endRow{margin:0 0 12px}
   /* 手機版工房：左邊看槍和數據，右邊選零件，不用一直捲動 */
@@ -229,6 +238,8 @@
   body.mobile #panel.hidden{transform:translateX(105%)}
   .mClose{flex:none !important;padding:0 14px !important;color:var(--text) !important}
   body.mobile .modal{padding:14px 16px;width:96%;max-height:96%;box-sizing:border-box}
+  body.mobile .qzOpts{gap:6px;margin-top:8px} body.mobile .qzOpts button{padding:7px 12px;font-size:15px} body.mobile .qzQ{font-size:16px;line-height:1.45} body.mobile .qzBar{margin:5px 0 8px}
+  body.mobile .qzNav{position:sticky;bottom:-14px;background:var(--panel);margin:8px 0 -14px;padding:6px 0 12px}
   body.mobile .modal h1{font-size:22px}
   body.mobile .titleGrid{margin-top:10px;gap:10px}
   body.mobile button.big{padding:8px 10px}
@@ -296,6 +307,7 @@
 </div>
 <div id="overlay"></div>
 
+<script src="questions.js"></script>
 <script>
 "use strict";
 // 觸控裝置自動切換手機版（網址加 ?mobile 也可以強制）
@@ -2096,6 +2108,71 @@ async function showLeaderboard(backFn){
 // 第一次進遊戲：請玩家輸入 ID
 function lbFirstRun(){ if(!lb.name && !lb.skip) showIdPrompt(); else lbSync(); }
 
+// ================================================================
+// 學科模擬測驗（題庫在 questions.js）
+// ================================================================
+const quizBank = () => typeof QUIZ === 'undefined' ? [] : QUIZ;
+const quizSet = {kind: 'all', n: 20};
+let quiz = null;   // {items:[{q, ord}], ans:[], i}
+function shuffled(a){ a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const quizPool = () => quizBank().filter(q => quizSet.kind === 'all' || (quizSet.kind === 'mc') === !!q.o);
+// 每題的選項：是非題固定 ○✕；選擇題打亂順序，但有「以上皆是」這類選項時不打亂
+function quizOpts(it){ return it.q.o ? it.ord.map((k, n) => ({v: k, t: `(${n + 1}) ${escH(it.q.o[k])}`})) : [{v: true, t: TR('○ 對', '○ True')}, {v: false, t: TR('✕ 錯', '✕ False')}]; }
+function quizStart(qs){
+  quiz = {items: shuffled(qs).map(q => { const ord = q.o ? q.o.map((_, i) => i) : null; return {q, ord: ord && !q.o.some(t => /以上|皆是|皆非|上述/.test(t)) ? shuffled(ord) : ord}; }), ans: [], i: 0};
+  showQuizQ();
+}
+function showQuizMenu(){
+  const bank = quizBank(), tf = bank.filter(q => !q.o).length, pool = quizPool().length;
+  const pick = (attr, cur, list) => list.map(([v, t]) => `<button data-${attr}="${v}" class="${String(cur) === String(v) ? 'primary' : ''}">${t}</button>`).join('');
+  openOverlay(`<div class="modal">
+    <h2>${TR('學科模擬測驗', 'Theory Quiz')}</h2>
+    ${bank.length ? `<div class="muted">${TR(`題庫共 ${bank.length} 題：是非 ${tf} 題、選擇 ${bank.length - tf} 題。每次隨機出題，交卷後才看得到答案。`, `${bank.length} questions: ${tf} true/false, ${bank.length - tf} multiple choice (in Chinese). Picked at random; answers are shown after you hand in.`)}</div>
+    <h4>${TR('題型', 'Type')}</h4><div class="btns qzPick">${pick('k', quizSet.kind, [['all', TR('混合', 'Mixed')], ['tf', TR('是非題', 'True/False')], ['mc', TR('選擇題', 'Multiple choice')]])}</div>
+    <h4>${TR('題數', 'Questions')}</h4><div class="btns qzPick">${pick('n', quizSet.n, [[10, 10], [20, 20], [50, 50], [0, TR('全部', 'All')]])}</div>
+    ${pool && quizSet.n > pool ? `<p class="muted">${TR(`這個題型只有 ${pool} 題，會全部出。`, `Only ${pool} available; all will be used.`)}</p>` : ''}${pool ? '' : `<p class="muted">${TR('這個題型還沒有題目。', 'No questions of this type yet.')}</p>`}` : `<p>${TR('題庫還沒有題目。', 'No questions yet.')}</p>`}
+    <div class="btns"><button id="qGo" class="primary" ${pool ? '' : 'disabled'}>${TR('開始測驗', 'Start')}</button><button id="qBack">${TR('返回', 'Back')}</button></div>
+  </div>`, 'quizMenu');
+  overlay.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { quizSet.kind = b.dataset.k; showQuizMenu(); });
+  overlay.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { quizSet.n = +b.dataset.n; showQuizMenu(); });
+  $('#qGo').onclick = () => { const p = shuffled(quizPool()); quizStart(quizSet.n ? p.slice(0, quizSet.n) : p); };
+  $('#qBack').onclick = showMenu;
+}
+function showQuizQ(){
+  const z = quiz, it = z.items[z.i], N = z.items.length, last = z.i === N - 1;
+  const left = z.items.filter((_, i) => z.ans[i] === undefined).length;
+  openOverlay(`<div class="modal">
+    <div class="qzTop"><span>${TR(`第 ${z.i + 1} / ${N} 題`, `Question ${z.i + 1} / ${N}`)} · ${it.q.o ? TR('選擇題', 'Multiple choice') : TR('是非題', 'True/False')}</span><span>${left ? TR(`還有 ${left} 題沒答`, `${left} unanswered`) : TR('全部答完了', 'All answered')}</span></div>
+    <div class="qzBar"><i style="width:${(N - left) / N * 100}%"></i></div>
+    <div class="qzQ">${escH(it.q.q)}</div>
+    <div class="qzOpts${it.q.o ? '' : ' tf'}">${quizOpts(it).map((o, n) => `<button data-o="${n}" class="${z.ans[z.i] === o.v ? 'sel' : ''}">${o.t}</button>`).join('')}</div>
+    <p class="muted" id="qMsg" style="margin:8px 0 0"></p>
+    <div class="btns qzNav"><button id="qPrev" ${z.i ? '' : 'disabled'}>${TR('上一題', 'Previous')}</button>${last ? '' : `<button id="qNext" class="${z.ans[z.i] === undefined ? '' : 'primary'}">${TR('下一題', 'Next')}</button>`}<button id="qEnd" class="${left ? '' : 'primary'}">${TR('交卷', 'Hand in')}</button><button id="qQuit">${TR('離開', 'Quit')}</button></div>
+  </div>`, 'quizQ' + z.i);
+  overlay.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { z.ans[z.i] = quizOpts(it)[+b.dataset.o].v; showQuizQ(); });
+  $('#qPrev').onclick = () => { z.i--; showQuizQ(); };
+  if(!last) $('#qNext').onclick = () => { z.i++; showQuizQ(); };
+  let sure = false;
+  $('#qEnd').onclick = () => {
+    if(left && !sure){ sure = true; $('#qMsg').textContent = TR(`還有 ${left} 題沒答，沒答的算錯。再按一次就交卷。`, `${left} unanswered questions will count as wrong. Press again to hand in.`); $('#qMsg').scrollIntoView({block: 'center'}); return; }
+    showQuizResult();
+  };
+  $('#qQuit').onclick = showQuizMenu;
+}
+function showQuizResult(){
+  const z = quiz, N = z.items.length, wrong = z.items.map((it, i) => ({it, i})).filter(({it, i}) => z.ans[i] !== it.q.a);
+  const txt = (it, v) => v === undefined ? TR('沒作答', 'No answer') : quizOpts(it).find(o => o.v === v).t;
+  openOverlay(`<div class="modal">
+    <h2>${TR('測驗結果', 'Result')}</h2>
+    <div class="qzScore">${Math.round((N - wrong.length) / N * 100)}<small>${TR(` 分　答對 ${N - wrong.length} / ${N} 題`, ` / 100 &nbsp;${N - wrong.length} of ${N} correct`)}</small></div>
+    <div class="btns">${wrong.length ? `<button id="qWrong" class="primary">${TR('只練錯題', 'Retry wrong ones')}</button>` : ''}<button id="qAgain" class="${wrong.length ? '' : 'primary'}">${TR('重新出題', 'New quiz')}</button><button id="qMenu">${TR('主選單', 'Menu')}</button></div>
+    ${wrong.length ? `<h4>${TR('答錯的題目', 'Wrong answers')}</h4>` + wrong.map(({it, i}) => `<div class="qzRev"><div>${i + 1}. ${escH(it.q.q)}</div><div class="no">${TR('你的答案：', 'Yours: ')}${txt(it, z.ans[i])}</div><div class="ok">${TR('正確答案：', 'Correct: ')}${txt(it, it.q.a)}</div>${it.q.why ? `<div class="muted">${escH(it.q.why)}</div>` : ''}</div>`).join('') : `<p>${TR('全部答對！', 'All correct!')}</p>`}
+  </div>`);
+  if(wrong.length) $('#qWrong').onclick = () => quizStart(wrong.map(w => w.it.q));
+  $('#qAgain').onclick = showQuizMenu;
+  $('#qMenu').onclick = showMenu;
+}
+
 function showMenu(){
   const r = equipped();
   const total = starsTotal(), max = LEVELS.length * 3;
@@ -2111,6 +2188,7 @@ function showMenu(){
         <button class="big" id="mFree">${TR(`自由練習`, `Free Practice`)}</button>
         <button class="big" id="mArmory">${TR(`倉庫（換槍）`, `Armory (rifles)`)}</button>
         <button class="big" id="mWork">${TR(`武器工房（改槍）`, `Workshop (mods)`)}${total < WORKSHOP_UNLOCK ? `<small class="muted">${TR(`　🔒 ★${WORKSHOP_UNLOCK} 開放`, ` &nbsp;🔒 needs ★${WORKSHOP_UNLOCK}`)}</small>` : ""}</button>
+        <button class="big" id="mQuiz">${TR(`學科模擬測驗`, `Theory Quiz`)}</button>
         <button class="big" id="mLb">${TR(`排行榜</button>`, `Leaderboard</button>`)}
         <button class="big" id="mFs">${isFS() ? TR('離開全螢幕', 'Exit fullscreen') : TR('全螢幕', 'Fullscreen')}</button>
         <button class="big" id="mHelp">${TR(`操作說明`, `How to play`)}</button>
@@ -2135,6 +2213,7 @@ function showMenu(){
   $('#mArmory').onclick = () => showArmory(false);
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
+  $('#mQuiz').onclick = showQuizMenu;
   $('#mLang').onclick = () => setLang(EN ? 'zh' : 'en');
   $('#mLb').onclick = () => showLeaderboard();
   $('#mFs').onclick = () => { toggleFS(); setTimeout(showMenu, 400); };
