@@ -525,7 +525,7 @@ const CLOCK_NAMES = {12:TR('12 點（迎面）', "12 o'clock (headwind)"),1:TR('
 const SAVE_KEY = 'sniper-ballistics-v1';
 let save = {progress:{}, prefs:{}, free:null};
 try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }catch(e){}
-const prefs = Object.assign({unit:'MIL', vol:20, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
+const prefs = Object.assign({unit:'MIL', vol:20, amb:60, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
 function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} if(typeof lbSync === 'function') lbSync(); }
 
 function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; for(const k in save.sp) n += save.sp[k] ? 1 : 0; return n; }     // 一般任務＋特別任務
@@ -1677,7 +1677,7 @@ function windSnapshot(){ return [0, 1, 2].map(windNow); }
 function fire(){
   if(!S || ended || state !== 'ready') return;
   if(shotsUsed >= S.rounds) return;
-  ensureAudio(); playShot();
+  ensureAudio(); playShot(); ambShot();
   if(!S.tut){ save.guns = save.guns || {}; save.guns[S.gun.id] = (save.guns[S.gun.id] || 0) + 1; persist(); }   // 統計最常用的槍（教學不算）
   // 每一發都有一點點不同：槍本身的散布（MOA）＋ 子彈初速誤差（m/s）
   const dv = randn() * S.gun.vsd;
@@ -1993,7 +1993,7 @@ function laserRange(){
 // ================================================================
 let AC = null;
 function ensureAudio(){
-  try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume(); }catch(e){}
+  try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== 'running' && !document.hidden) AC.resume().catch(() => {}); }catch(e){}
 }
 // 真實槍聲（CC0：The Free Firearm Sound Library）。依口徑分中型／麥格農／重型，裝消音器用消音版
 const SFX = {
@@ -2038,6 +2038,120 @@ function playDing(){
   }
 }
 
+// ---------------- 環境音（即時合成，不用下載檔案） ----------------
+// 各場景的音量比例。持續音：wind 風、whistle 風的呼嘯、grass 草、leaf 樹葉、sand 沙、rain 雨、hum 城市、cicada 蟬；
+// 偶爾出現：bird 鳥、hawk 鷹、owl 貓頭鷹、cricket 蟋蟀、car 車、thunder 雷
+const AMB = {
+  meadow:  {wind: .7, grass: 1, bird: 1},            summer:  {wind: .6, grass: 1, cicada: .6, bird: .5},
+  valley:  {wind: .9, leaf: 1, grass: .4, bird: .8}, autumn:  {wind: .8, leaf: 1.1, grass: .5, bird: .4},
+  snow:    {wind: 1, whistle: .9},                   plateau: {wind: 1.1, whistle: .6, hawk: .7},
+  desert:  {wind: 1, sand: 1, whistle: .25},         canyon:  {wind: 1.1, whistle: .5, hawk: 1},
+  fog:     {wind: .7, leaf: .7, owl: 1},             tundra:  {wind: 1, grass: .5, whistle: .4, bird: .25},
+  tropic:  {wind: .6, leaf: 1, cicada: .8, bird: .9}, pampas: {wind: .9, grass: 1.3, bird: .7},
+  storm:   {wind: 1.2, leaf: .8, rain: 1, thunder: 1}, city:  {wind: .5, hum: 1, car: 1, bird: .3},
+  night:   {wind: .5, hum: .6, car: .5, cricket: 1}, dusk:    {wind: 1, whistle: .7},
+};
+// 濾波：[種類, 頻率, Q]；base 無風時的音量、k 風速的影響、flut 忽大忽小的程度
+const AMB_LAYER = {
+  wind:    {f: ['lowpass', 420, .4],   base: .10,  k: .55, flut: .25},
+  whistle: {f: ['bandpass', 720, 7],   base: .03,  k: .75, flut: .55},
+  grass:   {f: ['bandpass', 4200, .6], base: .012, k: .26, flut: .7},
+  leaf:    {f: ['bandpass', 2300, .5], base: .015, k: .28, flut: .6},
+  sand:    {f: ['highpass', 5200, .5], base: .01,  k: .30, flut: .6},
+  rain:    {f: ['bandpass', 2600, .3], base: .30,  k: .05, flut: .08},
+  hum:     {f: ['lowpass', 380, .5],   base: .34,  k: 0,   flut: .1},
+  cicada:  {f: ['bandpass', 5400, 14], base: .16,  k: 0,   flut: .5, am: 38},
+};
+const AMB_GAP = {bird: [2.5, 8], hawk: [14, 30], owl: [10, 22], cricket: [.7, 1.5], car: [7, 18], thunder: [10, 26]};
+let ambNoise = null;
+function noiseBuf(ac){      // 5 秒的雜訊，頭尾交疊，循環時聽不到接縫
+  if(ambNoise && ambNoise.sampleRate === ac.sampleRate) return ambNoise;
+  const n = Math.floor(ac.sampleRate * 5), x = Math.floor(ac.sampleRate * .3), src = new Float32Array(n + x);
+  let a = 0, b = 0, c = 0;
+  for(let i = 0; i < n + x; i++){ const w = Math.random() * 2 - 1; a = .997 * a + w * .03; b = .96 * b + w * .06; c = .57 * c + w * .2; src[i] = (a * 1.1 + b * 1.7 + c + w * .12) * .5; }
+  const buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i = 0; i < n; i++) d[i] = i < x ? src[i] * Math.sqrt(i / x) + src[n + i] * Math.sqrt(1 - i / x) : src[i];
+  return ambNoise = buf;
+}
+function ambPan(ac, p, out){ if(!ac.createStereoPanner) return out; const n = ac.createStereoPanner(); n.pan.value = p; n.connect(out); return n; }
+function ambBuild(ac, dest, name){
+  const mix = AMB[name] || AMB.meadow, out = ac.createGain(), lay = [], srcs = [], buf = noiseBuf(ac), next = {};
+  out.gain.value = 0; out.connect(dest);
+  for(const k in mix){
+    const L = AMB_LAYER[k]; if(!L){ next[k] = ac.currentTime + 1 + Math.random() * AMB_GAP[k][0]; continue; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = buf; s.loop = true; s.playbackRate.value = .9 + Math.random() * .2;
+    f.type = L.f[0]; f.frequency.value = L.f[1]; f.Q.value = L.f[2]; g.gain.value = 0;
+    s.connect(f); f.connect(g);
+    if(L.am){ const m = ac.createGain(), o = ac.createOscillator(), d = ac.createGain(); m.gain.value = .6; d.gain.value = .4; o.frequency.value = L.am; o.connect(d); d.connect(m.gain); g.connect(m); m.connect(out); o.start(); srcs.push(o); }
+    else g.connect(out);
+    s.start(0, Math.random() * 4); srcs.push(s); lay.push({k, L, f, g, m: mix[k], ph: Math.random() * 99});
+  }
+  return {name, out, lay, srcs, mix, next, quiet: 0, duck: 0};
+}
+function ambTick(ac, A, spd, t){
+  const w = Math.min(1.3, Math.pow(spd / 6, .8));
+  for(const l of A.lay){
+    const fl = 1 + l.L.flut * n1(t * (l.k === 'cicada' ? .5 : 1.5) + l.ph);
+    l.g.gain.setTargetAtTime(Math.max(0, l.m * (l.L.base + l.L.k * w) * fl), t, .18);
+    if(l.k === 'whistle') l.f.frequency.setTargetAtTime(520 + 420 * w + 110 * n1(t * .9 + l.ph), t, .3);
+    if(l.k === 'wind') l.f.frequency.setTargetAtTime(420 + 480 * w, t, .4);
+  }
+  for(const k in A.next) if(t >= A.next[k]){
+    const [a, b] = AMB_GAP[k]; A.next[k] = t + a + Math.random() * (b - a);
+    if(t >= A.quiet || k === 'car' || k === 'thunder') AMB_CALL[k](ac, A.out, t + .05, A.mix[k]);
+  }
+}
+// 一聲：頻率沿著 fs 滑動，音量先升後降
+function ambTone(ac, out, t, len, fs, vol, type = 'sine'){
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+  o.frequency.setValueAtTime(fs[0], t); fs.slice(1).forEach((f, i) => o.frequency.linearRampToValueAtTime(f, t + len * (i + 1) / (fs.length - 1)));
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * .25); g.gain.linearRampToValueAtTime(0, t + len);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
+}
+function ambWhoosh(ac, out, t, len, peak, freq, vol){
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf(ac); s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(freq[0], t); f.frequency.linearRampToValueAtTime(freq[1], t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + peak); g.gain.setTargetAtTime(0, t + peak, (len - peak) / 4);
+  s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 4); s.stop(t + len);
+}
+const AMB_CALL = {
+  bird(ac, out, t, v){
+    const p = ambPan(ac, Math.random() * 1.6 - .8, out), far = .3 + Math.random() * .7, f = 2600 + Math.random() * 1500, kind = Math.random() * 3 | 0, n = 2 + (Math.random() * 4 | 0);
+    for(let i = 0; i < n; i++){
+      if(kind === 0) ambTone(ac, p, t + i * .17, .1, [f, f * 1.28, f * .95], .17 * v * far);
+      else if(kind === 1) ambTone(ac, p, t + i * .28, .2, [f * 1.2, f * .85], .15 * v * far);
+      else ambTone(ac, p, t + i * .09, .06, [f * (i % 2 ? 1.18 : 1), f * (i % 2 ? 1.1 : 1.06)], .17 * v * far);
+    }
+  },
+  hawk(ac, out, t, v){ const p = ambPan(ac, Math.random() * 1.4 - .7, out); ambTone(ac, p, t, 1.1, [2300, 3000, 2700, 2000], .08 * v); ambTone(ac, p, t, 1.1, [2330, 3060, 2740, 2010], .04 * v, 'triangle'); },
+  owl(ac, out, t, v){ const p = ambPan(ac, Math.random() * 1.6 - .8, out); [[0, .22], [.42, .16], [.66, .5]].forEach(([d, l]) => ambTone(ac, p, t + d, l, [400, 430, 385], .13 * v)); },
+  cricket(ac, out, t, v){ const p = ambPan(ac, Math.random() < .5 ? -.6 : .5, out); for(let i = 0; i < 4; i++) ambTone(ac, p, t + i * .055, .04, [4350, 4450], .1 * v); },
+  car(ac, out, t, v){
+    const len = 5 + Math.random() * 3; let o = out;
+    if(ac.createStereoPanner){ o = ac.createStereoPanner(); const d = Math.random() < .5 ? -1 : 1; o.pan.setValueAtTime(-.9 * d, t); o.pan.linearRampToValueAtTime(.9 * d, t + len); o.connect(out); }
+    ambWhoosh(ac, o, t, len, len * .45, [650, 420], .3 * v);
+  },
+  thunder(ac, out, t, v){ const p = ambPan(ac, Math.random() - .5, out); ambWhoosh(ac, p, t, 5, .25, [520, 140], .9 * v); ambWhoosh(ac, p, t + .7 + Math.random(), 4, .5, [300, 110], .7 * v); },
+};
+let amb = null, ambT = 0;
+const ambVol = () => Math.pow(prefs.vol / 100 * prefs.amb / 100, .7);      // 小音量時也聽得到，開到最大也不會破音
+function ambStop(A){ const t = AC.currentTime; A.out.gain.cancelScheduledValues(t); A.out.gain.setTargetAtTime(0, t, .25); A.srcs.forEach(s => s.stop(t + 1.5)); setTimeout(() => A.out.disconnect(), 1800); }
+function ambFrame(){      // 每 0.1 秒調一次就夠，不用每格都算
+  if(!AC || AC.state !== 'running' || !S || !scn) return;
+  const t = AC.currentTime; if(t - ambT < .1) return; ambT = t;
+  const on = ambVol() > 0 && overlay.classList.contains('hidden');
+  if(amb && amb.name !== scn.name){ ambStop(amb); amb = null; }
+  if(!amb){ if(!on) return; amb = ambBuild(AC, AC.destination, scn.name); }
+  // 開槍後蓋過環境音，再慢慢回來；選單或說明打開時淡出
+  amb.out.gain.setTargetAtTime(on ? ambVol() * (t < amb.duck ? .25 : 1) : 0, t, on && t >= amb.duck ? .7 : .12);
+  if(on) ambTick(AC, amb, windNow(0).spd, t);
+}
+function ambShot(){ if(amb && AC){ const t = AC.currentTime; amb.duck = t + .5; amb.quiet = t + 5 + Math.random() * 3; ambT = 0; } }   // 鳥和蟲被槍聲嚇到，安靜幾秒
+// 切到別的程式或鎖螢幕時要停，不然背景會一直有聲音
+document.addEventListener('visibilitychange', () => { if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume().catch(() => {}); });
+for(const e of ['click', 'touchend', 'keydown']) document.addEventListener(e, ensureAudio, {capture: true, passive: true});
+
 // ================================================================
 //  主迴圈
 // ================================================================
@@ -2077,6 +2191,7 @@ function frame(now){
     updateTraj();
     tutFrame(dt);
     spFrame(dt);
+    ambFrame();
     perfFrame(dt, performance.now() - t0);
   }
   requestAnimationFrame(frame);
@@ -2414,6 +2529,7 @@ function settingsHTML(){
     <div class="row"><label>${TR(`刻度單位`, `Turret unit`)}</label><select id="sUnit"><option ${prefs.unit === 'MIL' ? 'selected' : ''}>MIL</option><option ${prefs.unit === 'MOA' ? 'selected' : ''}>MOA</option></select></div>
     <div class="row"><label>${TR(`子彈時間`, `Bullet time`)}</label><select id="sTs">${[[1, TR('正常速度', 'Normal speed')], [.5, TR('0.5 倍慢動作', '0.5× slow motion')], [.25, TR('0.25 倍慢動作', '0.25× slow motion')]].map(o => `<option value="${o[0]}" ${prefs.timeScale == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
     <div class="row"><label>${TR(`音量`, `Volume`)}</label><input id="sVol" type="range" min="0" max="100" step="5" value="${prefs.vol}"><span id="sVolV">${prefs.vol}%</span></div>
+    <div class="row"><label>${TR(`環境音`, `Ambience`)}</label><input id="sAmb" type="range" min="0" max="100" step="5" value="${prefs.amb}"><span id="sAmbV">${prefs.amb}%</span></div>
     <div class="row"><label>${TR(`滑鼠靈敏度`, `Sensitivity`)}</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.1" value="${prefs.sens}"></div>
     <div class="row"><label>${TR(`畫質`, `Quality`)}</label><select id="sQ">${[[.35, TR('低（較順）', 'Low (smoother)')], [.5, TR('中', 'Mid')], [.75, TR('高', 'High')]].map(o => `<option value="${o[0]}" ${prefs.quality == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
     <div class="row"><label>${TR(`上一發標記`, `Mark last shot`)}</label><input id="sLast" type="checkbox" ${prefs.showLast ? 'checked' : ''}></div>
@@ -2443,6 +2559,7 @@ function bindSettings(){
   on('sLang', 'change', e => setLang(e.target.value));
   on('sTs', 'change', e => { prefs.timeScale = +e.target.value; persist(); });
   on('sVol', 'input', e => { prefs.vol = +e.target.value; $('#sVolV').textContent = prefs.vol + '%'; persist(); });
+  on('sAmb', 'input', e => { prefs.amb = +e.target.value; $('#sAmbV').textContent = prefs.amb + '%'; persist(); });
   on('sSens', 'input', e => { prefs.sens = +e.target.value; persist(); });
   on('sQ', 'change', e => { prefs.quality = +e.target.value; persist(); });
   on('sLast', 'change', e => { prefs.showLast = e.target.checked; persist(); });
@@ -2828,6 +2945,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-20', title: TR('地圖環境音', 'Ambient Sounds'), items: [
+    TR('每張地圖有自己的聲音：風聲、草聲、鳥叫、蟬鳴、雨聲、雷聲、城市車聲等', 'Every map has its own sounds: wind, grass, birds, cicadas, rain, thunder, city traffic and more'),
+    TR('風越大，風聲和草聲越大；開槍後鳥和蟲會安靜幾秒', 'Stronger wind is louder in the air and grass; birds and insects go quiet after a shot'),
+    TR('「設定」可以單獨調整或關掉環境音', 'Adjust or turn off the ambience on its own in Settings')]},
   {date: '2026-12-19', title: TR('每關精度排行榜', 'Accuracy Leaderboard for Every Level'), items: [
     TR('30 個一般任務各有自己的排行榜，比平均離靶心多遠', 'Each of the 30 missions has its own leaderboard, ranked by average distance from center'),
     TR('看得到每位玩家的平均、五發散布和命中幾發', 'See every player\'s average, group size and hits'),
@@ -2835,11 +2956,7 @@ const CHANGELOG = [
   {date: '2026-12-19', title: TR('五發精度與更新日誌', '5-Shot Accuracy and What\'s New'), items: [
     TR('一般任務打完會顯示彈著圖、平均離靶心和五發散布', 'Missions now end with an impact chart, your average distance from center and your group size'),
     TR('每一關會保留你的最佳精度', 'Your best accuracy is kept for each mission'),
-    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]},
-  {date: '2026-12-19', title: TR('特別任務：人質救援', 'Special Missions: Hostage Rescue'), items: [
-    TR('任務頁新增 12 關特別任務，場景有城市、深山、峽谷、雪山、沙漠和夜晚', '12 special missions in the city, mountains, canyon, snow, desert and at night'),
-    TR('所有劫匪倒下就過關，打到人質就失敗', 'Stop every robber to pass; hitting a hostage fails the mission'),
-    TR('每關 1 顆星，跟一般任務的星星一起算', 'Each one gives 1 star, added to your total')]},
+    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
