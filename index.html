@@ -681,7 +681,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   buildScene(r);
   plateHits = []; lastImpact = null; effects = []; plateSwing = -10;
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
-  aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.dist / 90);
+  aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.mv ? .21 * S.dist / (S.mv.amp + 2) : S.dist / 90);
   rangeRead = null; ended = false;
   tutStep = 0; tutT = 0; aimMoved = 0;
   spT = 0; spLeft = S.sp ? S.sp.time || 0 : 0;
@@ -1887,6 +1887,16 @@ function zeroShot(s){
   if(w) t.push((w > 0 ? TR('往右', 'right') : TR('往左', 'left')) + TR(`調 ${Math.abs(w)} 格`, ` ${Math.abs(w)} clicks`));
   return TR(`還差一點：${t.join('、')}，再開一槍`, `Almost: dial ${t.join(', ')} and fire again `);
 }
+// 移動靶教學的判定：靶要在走的時候打中；not = 上一次的方向，這次要反方向
+function leadShot(s, not){
+  const m = s.lead;
+  if(!m) return TR('子彈沒飛到靶，檢查高低格數', 'The bullet fell short. Check your elevation clicks');
+  if(!m.dir || m.dir !== m.dir2) return TR('等靶離端點遠一點、正在走的時候再開槍', 'Fire while the plate is moving and away from the ends');
+  if(!s.hit) return Math.abs(s.atT.z) < Math.abs(s.atT.y) ? TR('高低沒對準，十字要跟靶心一樣高', 'Your height was off. Keep the crosshair level with the center') : s.atT.z * m.dir < 0 ? TR('打在靶的後面：十字再往前放一點', 'You hit behind the plate. Aim farther ahead') : TR('打在靶的前面：提前量太多了', 'You hit in front of the plate. Too much lead');
+  if(not && m.dir === not) return TR('打中了！這次要等它往反方向走再打', 'Hit! Now wait until it moves the other way');
+  S.hitDir = m.dir;
+  return true;
+}
 const TUTORIALS = [
  {name: TR('基本操作', 'Basics'), dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
   desc: TR('先熟悉瞄準鏡：移動、放大、對準、屏息、開槍。100 m 的鋼板不用調任何刻度，十字對準就會打中。', "Get to know the scope: move, zoom, aim, hold your breath, fire. At 100 m you don't need to dial anything. Put the crosshair on the plate and you will hit it."),
@@ -1945,13 +1955,39 @@ const TUTORIALS = [
    {text: () => TR('用 W 調好高低（跟上一關一樣），再用 A 往左調風偏', 'Press W to set the elevation (same as the last lesson), then press A to dial the windage left'), frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW - clk(S.needW)) <= 2},
    {text: () => TR('對準鋼板，屏息、開槍', 'Aim at the plate, hold your breath and fire'), shot: s => s.hit || TR('沒打中：看「結果」分頁的「風偏」那一行', 'Missed: check the Wind line in the Result tab')},
   ],
-  done: TR('教學全部完成！接下來的關卡會有陣風、更遠的距離，還有地球自轉。祝好運。', 'All tutorials done! The levels ahead bring gusts, longer distances and the turning Earth. Good luck.')},
+  done: TR('基礎都學會了！接下來的關卡會有陣風、更遠的距離，還有地球自轉。後面還有兩課：小功能和移動靶。', 'You know the basics! The levels ahead bring gusts, longer distances and the turning Earth. Two more lessons follow: extras and moving targets.')},
+ {name: TR('小功能與設定', 'Extras and Settings'), dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: TR('認識彈道動畫和環境音。這些都可以關掉，不影響成績。', 'Meet the trajectory animation and the ambient sounds. You can turn them all off without affecting your score.'),
+  steps: [
+   {text: () => TR('打中鋼板。開槍後會跳出「彈道動畫」，畫出子彈怎麼飛', 'Hit the plate. After you fire, the trajectory animation shows how the bullet flew'), shot: s => s.hit || TR('沒打中，再試一次', 'Missed. Try again')},
+   {text: () => MOBILE ? TR('按右邊的「軌跡」，把彈道動畫收起來（再按一次會回來）', 'Tap Path on the right to hide the trajectory animation (tap again to bring it back)') : TR('按 V 把彈道動畫收起來（再按一次會回來）', 'Press V to hide the trajectory animation (press it again to bring it back)'), frame: () => trajHidden || !prefs.trajAnim},
+   {text: () => TR('打開右邊的「設定」分頁', 'Open the Settings tab on the right'), frame: () => curTab === 'settings'},
+   {text: () => TR('動一下「環境音」、「彈道動畫」或「上一發標記」其中一個。不喜歡就關掉，隨時可以改回來', 'Change one of these: Ambience, Trajectory animation or Mark last shot. Turn off anything you don\'t like; you can change it back anytime'),
+    frame: () => { const k = [prefs.amb, prefs.trajAnim, prefs.showLast].join(); if(S.snap == null) S.snap = k; return k !== S.snap; }},
+  ],
+  done: TR('不想看、不想聽的都可以在「設定」關掉。主選單還有「更新日誌」，會寫最近加了什麼。', 'Anything you don\'t want to see or hear can be turned off in Settings. What\'s New in the main menu lists the latest changes.')},
+ {name: TR('移動靶', 'Moving Targets'), dist: 200, plateR: .28, mv: {amp: 4, v: 1.2}, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: TR('子彈飛過去要時間，這段時間靶還會繼續走，所以十字要放在靶的前方，這叫「提前量」。', 'The bullet takes time to arrive and the plate keeps moving, so you aim ahead of it. That is called lead.'),
+  steps: [
+   {text: () => TR(`先按 W 把高低上調 ${clk(S.needE)} 格，同時看看鋼板怎麼走`, `Press W to dial the elevation up ${clk(S.needE)} clicks, and watch how the plate moves`), frame: () => Math.abs(dialE - clk(S.needE)) <= 1 && Math.abs(dialW) <= 1},
+   {text: () => TR(`子彈要飛 ${S.needT.toFixed(2)} 秒，靶會再走 ${cm(S.mv.v * S.needT)}，大約 ${fmtAng(S.mv.v * S.needT / S.dist)}。把十字放在靶的前方這麼遠，跟著它走`, `The bullet flies for ${S.needT.toFixed(2)} s and the plate moves another ${cm(S.mv.v * S.needT)}, about ${fmtAng(S.mv.v * S.needT / S.dist)}. Keep the crosshair that far ahead and follow the plate`),
+    frame: () => {      // 要跟著靶走一下子，不能只是剛好掃過
+      const m = mvAt(spT), v = viewDir(), q = (v.y * S.dist - m.z) * m.dir / (S.mv.v * S.needT);
+      if(!m.dir || q < .4 || q > 1.8 || Math.abs(v.p) * S.dist > .5){ S.okAt = null; return false; }
+      if(S.okAt == null) S.okAt = T;
+      return T - S.okAt > .5;
+    }},
+   {text: () => TR('保持這個提前量，開槍打中移動中的鋼板', 'Keep that lead and hit the plate while it is moving'), shot: s => leadShot(s)},
+   {text: () => TR('換另一個方向：等靶往回走，再打中一次', 'Now the other way: wait until the plate comes back and hit it again'), shot: s => leadShot(s, S.hitDir)},
+  ],
+  done: TR('移動靶學會了！任務頁的「移動靶」有 8 關，打偏時「結果」會告訴你提前量差多少。', 'You can hit moving targets! There are 8 levels under Moving targets on the mission page, and the Result tab shows how far off your lead was.')},
 ];
 
 // 算出這一關正確答案（不給玩家看，用來判斷有沒有調對）
 function tutPrepare(){
   const winds = [0, 1, 2].map(i => { const w = S.winds[i], a = (w.clock % 12) * 30 * D2R; return {wx: -w.spd * Math.cos(a), wz: -w.spd * Math.sin(a)}; });
   const r = simulate({cart: S.gun, atm: S.atm, elev: S.zero, yaw: 0, D: S.dist, targetX: S.dist, maxX: S.dist + 5, dt: .0005, winds, cor: {lat: S.lat, az: S.az}});
+  S.needT = r.at.t;
   S.needE = -r.at.y / S.dist;
   S.needW = -(r.at.z + spinDrift(r.at.t, S.gun.sg)) / S.dist;
   renderTutCard();
@@ -2722,7 +2758,8 @@ try{ Object.assign(lb, JSON.parse(localStorage.getItem(LB_KEY) || '{}')); }catch
 function lbPersist(){ try{ localStorage.setItem(LB_KEY, JSON.stringify(lb)); }catch(e){} }
 const escH = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const FS = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
-function tutDone(){ return TUTORIALS.filter((_, i) => (save.tut || {})[i]).length; }
+const TUT_CORE = 5;      // 排行榜只算前 5 課基礎教學
+function tutDone(){ return TUTORIALS.filter((_, i) => i < TUT_CORE && (save.tut || {})[i]).length; }
 function cleanName(n){ return String(n || '').trim().replace(/\s+/g, ' '); }
 function nameProblem(n){
   if(n.length < 2) return TR('ID 至少 2 個字', 'The ID needs at least 2 characters');
@@ -2955,7 +2992,7 @@ async function showLeaderboard(backFn, lv = null){
     rows.forEach((r, i) => {
       if(r.stars !== prev){ rank = i + 1; prev = r.stars; }
       const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
-      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUT_CORE}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
     });
     h += '</table>';
     if(!rows.length) h = '<p class="muted">' + TR('還沒有人上榜，成為第一個吧！', 'Nobody is on the board yet. Be the first!') + '</p>';
@@ -3039,6 +3076,9 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-20', title: TR('新手教學多兩課', 'Two New Lessons'), items: [
+    TR('「小功能與設定」：彈道動畫和環境音怎麼開關', 'Extras and Settings: turn the trajectory animation and ambient sounds on or off'),
+    TR('「移動靶」：一步一步學提前量', 'Moving Targets: learn to lead step by step')]},
   {date: '2026-12-20', title: TR('移動靶', 'Moving Targets'), items: [
     TR('任務頁新增 8 關移動靶，從 200 到 1,000 公尺，每關最多 3 顆星', '8 moving-target levels from 200 to 1,000 m, up to 3 stars each'),
     TR('子彈飛行時靶會繼續走，十字要放在靶的前方', 'The plate keeps moving while the bullet flies, so aim ahead of it'),
@@ -3077,7 +3117,7 @@ function showMenu(){
     </div>
     <div class="titleGrid">
       <div class="menuBtns">
-        ${tutAllDone() ? '' : `<button class="primary big full" id="mTut">${TR('新手教學', 'Tutorial')}<small>${TR('第一次先玩這個', 'Start here')} ${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}</small></button>`}
+        ${tutAllDone() ? '' : `<button class="primary big full" id="mTut">${TR('新手教學', 'Tutorial')}<small>${tutDone() < TUT_CORE ? TR('第一次先玩這個', 'Start here') : TR('有新的課', 'New lessons')} ${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}</small></button>`}
         <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">${TR('開始任務', 'Missions')}</button>
         <button class="big" id="mFree">${TR('自由練習', 'Free Practice')}</button>
         <button class="big" id="mArmory">${TR('倉庫', 'Armory')}<small>${TR('換槍', 'rifles')}</small></button>
