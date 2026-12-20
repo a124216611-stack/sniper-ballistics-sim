@@ -34,7 +34,7 @@
   #hud{position:absolute;left:0;right:0;bottom:0;height:124px;display:flex;align-items:flex-end;gap:14px;padding:10px 14px;
     background:linear-gradient(180deg,transparent,rgba(7,9,11,.92) 35%);pointer-events:none}
   #hud > *{pointer-events:auto}
-  body.replay :is(#topinfo,#hint,#hud,#toast,#trajCard,#tutCard,#endBar,#mCtl),body.replay.mobile #panel{visibility:hidden !important}
+  body.replay :is(#topinfo,#gMenu,#hint,#hud,#toast,#trajCard,#tutCard,#endBar,#mCtl),body.replay.mobile #panel{visibility:hidden !important}
   .card{background:rgba(16,20,25,.92);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
   #windCard{display:flex;gap:8px;align-items:center}
   #windCard canvas{display:block}
@@ -48,6 +48,7 @@
   #stLine{font-size:12px;color:var(--dim);letter-spacing:.06em}
   #stBig{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
   #stSub{font-size:12px;color:var(--dim)}
+  #gMenu{position:absolute;right:14px;top:14px;z-index:4;padding:8px 14px} #gMenu kbd{margin-left:4px;font:11px inherit;color:var(--dim)} body.mobile #gMenu{display:none}
   #toast{position:absolute;left:50%;top:54px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;
     background:rgba(12,15,19,.92);border:1px solid var(--line);font-size:16px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
   #toast.show{opacity:1}
@@ -288,8 +289,9 @@
     <div id="hint">
       <kbd>點畫面</kbd> 鎖定滑鼠瞄準 · <kbd>左鍵</kbd>/<kbd>空白</kbd> 開槍 · <kbd>Shift</kbd> 屏息<br>
       <kbd>W</kbd><kbd>S</kbd> 高低刻度 · <kbd>A</kbd><kbd>D</kbd> 風偏刻度 · <kbd>Z</kbd> 刻度歸零<br>
-      <kbd>滾輪</kbd>/<kbd>Q</kbd><kbd>E</kbd> 倍率 · <kbd>R</kbd> 雷射測距 · <kbd>T</kbd> 彈道表 · <kbd>V</kbd> 彈道動畫 · <kbd>P</kbd> 側欄 · <kbd>Esc</kbd> 放開滑鼠
+      <kbd>滾輪</kbd>/<kbd>Q</kbd><kbd>E</kbd> 倍率 · <kbd>R</kbd> 雷射測距 · <kbd>T</kbd> 彈道表 · <kbd>V</kbd> 彈道動畫 · <kbd>P</kbd> 側欄 · <kbd>M</kbd> 選單 · <kbd>Esc</kbd> 放開滑鼠
     </div>
+    <button id="gMenu">☰ 選單 <kbd>M</kbd></button>
     <div id="toast"></div>
     <div id="tutCard" class="card hidden"></div>
     <div id="endBar" class="hidden"></div>
@@ -2497,7 +2499,8 @@ if(EN){      // 寫死在 HTML 裡的文字
   document.documentElement.lang = 'en'; document.title = 'Long-Range Sniper Ballistics';
   $('#hint').innerHTML = `<kbd>Click screen</kbd> lock mouse and aim · <kbd>Left click</kbd>/<kbd>Space</kbd> fire · <kbd>Shift</kbd> hold breath<br>
     <kbd>W</kbd><kbd>S</kbd> elevation · <kbd>A</kbd><kbd>D</kbd> windage · <kbd>Z</kbd> reset turrets<br>
-    <kbd>Wheel</kbd>/<kbd>Q</kbd><kbd>E</kbd> zoom · <kbd>R</kbd> range · <kbd>T</kbd> dope table · <kbd>V</kbd> trajectory · <kbd>P</kbd> side panel · <kbd>Esc</kbd> release mouse`;
+    <kbd>Wheel</kbd>/<kbd>Q</kbd><kbd>E</kbd> zoom · <kbd>R</kbd> range · <kbd>T</kbd> dope table · <kbd>V</kbd> trajectory · <kbd>P</kbd> side panel · <kbd>M</kbd> menu · <kbd>Esc</kbd> release mouse`;
+  $('#gMenu').innerHTML = '☰ Menu <kbd>M</kbd>';
   $('#trajCard .th b').textContent = 'Trajectory'; $('#trajX').title = 'Close (V toggles it)';
   const caps = document.querySelectorAll('#trajCard .cap'); caps[0].textContent = 'Top view (sideways exaggerated)'; caps[1].textContent = 'Side view (height)';
   $('#trajCard .lg').innerHTML = '<span class="dot" style="background:#6fa8dc"></span>Gravity + drag <span class="dot" style="background:#7cc47a"></span>+ wind <span class="dot" style="background:#f2b23a"></span>Actual';
@@ -2505,6 +2508,7 @@ if(EN){      // 寫死在 HTML 裡的文字
   $('#dialCard [data-d=z]').textContent = 'Zero';
   document.querySelectorAll('#tabs button').forEach((e, i) => e.textContent = ['Mission', 'Result', 'Dope', 'Settings'][i]);
 }
+$('#gMenu').onclick = () => showMenu();
 const windCv = $('#windCv'), wctx = windCv.getContext('2d');
 
 function drawWindCard(){
@@ -3244,7 +3248,8 @@ const CHANGELOG = [
   {date: '2026-12-20', title: TR('命中重播', 'Hit Replay'), items: [
     TR('打中鋼板後，鏡頭會跟著子彈飛到靶，最後一段放慢', 'After you hit a plate, the camera follows the bullet to the target and slows down at the end'),
     TR('點一下就能跳過；「設定」可以改成只播最後一發或關閉', 'Tap to skip. In Settings you can show it for the last shot only or turn it off'),
-    TR('新手教學第 6 課會教怎麼用', 'Lesson 6 of the tutorial shows how it works')]},
+    TR('新手教學第 6 課會教怎麼用', 'Lesson 6 of the tutorial shows how it works'),
+    TR('射擊畫面右上角新增「選單」按鈕，不想打這關隨時可以離開', 'New Menu button at the top right while shooting, so you can leave a level anytime')]},
   {date: '2026-12-20', title: TR('存檔備份', 'Backup'), items: [
     TR('主選單新增「存檔備份」，產生一組備份碼，換手機也能接著玩', 'New Backup page in the main menu: make a code and continue on another device'),
     TR('星星、精度、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
@@ -3894,6 +3899,7 @@ function showHelp(){
       <kbd>T</kbd><span>${TR(`彈道表`, `Dope table`)}</span>
       <kbd>V</kbd><span>${TR(`彈道動畫開關`, `Toggle trajectory animation`)}</span>
       <kbd>P</kbd><span>${TR(`側欄開關`, `Toggle side panel`)}</span>
+      <kbd>M</kbd><span>${TR(`回選單（打到一半也可以）`, `Back to the menu (even mid-level)`)}</span>
     </div>
     <h4 style="color:var(--amber)">${TR(`打中遠距離目標的步驟`, `How to hit a distant target`)}</h4>
     <p>${TR(`① 按 R 測距 → ② 打開彈道表，查這個距離要上調幾格 → ③ 看風旗或風速，算風偏要調幾格 → ④ 用 W/S、A/D 調好，十字放回鋼板 → ⑤ 按住 Shift 屏息，開槍。`, `① Press R for the range → ② look up the elevation in the dope table → ③ read the flags or wind speed and work out the windage → ④ dial with W/S and A/D, then put the crosshair back on the plate → ⑤ hold Shift to hold your breath, and fire. `)}<br>
@@ -4039,6 +4045,7 @@ window.addEventListener('keydown', e => {
     case 'KeyR': rangeRead = {t: T, d: laserRange()}; break;
     case 'KeyV': trajHidden = !trajHidden; trajDrawnDone = null; break;
     case 'KeyT': setTab('table'); $('#panel').classList.remove('hidden'); break;
+    case 'KeyM': showMenu(); break;
     case 'KeyP': $('#panel').classList.toggle('hidden'); setTimeout(resize, 0); break;
     case 'Space': e.preventDefault(); ensureAudio(); fire(); break;
     case 'ShiftLeft': case 'ShiftRight': holding = true; break;
@@ -4070,7 +4077,7 @@ if(MOBILE){
   const ctl = document.createElement('div');
   ctl.id = 'mCtl';
   ctl.innerHTML = `
-    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="${TR(`畫面上下顛倒時按這個`, `Press if the screen is upside down`)}">⟲</button><button id="mMenuB" aria-label="${TR(`選單`, `Menu`)}">☰</button><button id="mPanelB">${TR(`📋 表`, `📋 Table`)}</button></div>
+    <div id="mTop"><button id="mFsB">⛶</button><button id="mFlipB" title="${TR(`畫面上下顛倒時按這個`, `Press if the screen is upside down`)}">⟲</button><button id="mMenuB">${TR(`☰ 選單`, `☰ Menu`)}</button><button id="mPanelB">${TR(`📋 表`, `📋 Table`)}</button></div>
     <div id="mPad">
       <button data-m="mag+">${TR(`倍率＋`, `Zoom+`)}</button><button data-m="e1">▲</button><button data-m="range">${TR(`測距`, `Range`)}</button>
       <button data-m="w-1">◀</button><button data-m="zero">${TR(`歸零</button>`, `Zero</button>`)}<button data-m="w1">▶</button>
