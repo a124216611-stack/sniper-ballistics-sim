@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="狙擊彈道">
 <meta name="theme-color" content="#07090b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>遠距狙擊彈道模擬器</title>
@@ -268,6 +270,10 @@
   @media (orientation:portrait){ body.mobile:not(.fakeRot) #rotateTip:not(.off){display:flex} }
   #rotateTip{padding:0 22px;box-sizing:border-box}
   #rotateTip button{min-width:180px;padding:9px 14px;margin-top:4px}
+  #iosTip{position:fixed;inset:0;z-index:40;background:rgba(5,6,7,.94);display:flex;padding:calc(12px + var(--st)) calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl));box-sizing:border-box;overflow:auto}
+  #iosTip .box{margin:auto;width:100%;max-width:560px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-sizing:border-box}
+  #iosTip .hd2{display:flex;gap:12px;align-items:center} #iosTip .hd2 img{width:52px;height:52px;border-radius:12px} #iosTip h2{margin:0;font-size:19px} #iosTip p{margin:6px 0;font-size:14px;line-height:1.5}
+  #iosTip ol{margin:8px 0;padding-left:24px;line-height:1.75;font-size:15px} #iosTip svg{width:18px;height:18px;vertical-align:-3px;stroke:#6fb1ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} #iosTip .btns button{flex:1;padding:10px 8px}
   #mFlipB{display:none}
   body.fakeRot #mFlipB{display:block}
   body.mobile.fakeRot{position:fixed;left:0;top:0;margin:0;overflow:hidden;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
@@ -340,6 +346,10 @@ const EN = (() => {
 })();
 const TR = (zh, en) => EN ? en : zh;
 const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /[?&]mobile/.test(location.search);
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);      // 新的 iPad 會自稱是 Mac
+const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger|Threads/i.test(UA);                          // LINE、FB、IG 內建的瀏覽器不能加到主畫面
+const isApp = () => navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // ================================================================
 //  常數與資料
 // ================================================================
@@ -3284,7 +3294,8 @@ const CHANGELOG = [
   {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
     TR('沒打中時，鏡頭會停在靶前，標出子彈從哪裡飛過、差多少', 'On a miss, the camera stops at the target and marks where the bullet passed'),
     TR('新增「重看上一發」按鈕，電腦也可以按 B', 'New button to watch the last shot again (B on a keyboard)'),
-    TR('「設定」的「子彈飛行」可以選每次開槍、只播命中、只播最後一發或關閉', 'Bullet replay in Settings: every shot, hits only, last shot only or off')]},
+    TR('「設定」的「子彈飛行」可以選每次開槍、只播命中、只播最後一發或關閉', 'Bullet replay in Settings: every shot, hits only, last shot only or off'),
+    TR('iPhone 打開遊戲時，會教你怎麼加到主畫面，像 App 一樣全螢幕玩', 'On iPhone, the game now shows how to add it to your Home Screen and play full screen')]},
   {date: '2026-12-20', title: TR('命中重播', 'Hit Replay'), items: [
     TR('打中鋼板後，鏡頭會跟著子彈飛到靶，最後一段放慢', 'After you hit a plate, the camera follows the bullet to the target and slows down at the end'),
     TR('點一下就能跳過；「設定」可以改成只播最後一發或關閉', 'Tap to skip. In Settings you can show it for the last shot only or turn it off'),
@@ -3465,7 +3476,7 @@ function showMenu(){
   $('#mQuiz').onclick = showQuizMenu;
   $('#mLang').onclick = () => setLang(EN ? 'zh' : 'en');
   $('#mLb').onclick = () => showLeaderboard();
-  $('#mFs').onclick = () => { toggleFS(); setTimeout(showMenu, 400); };
+  $('#mFs').onclick = () => { toggleFS(); if(!$('#iosTip')) setTimeout(showMenu, 400); };
   const bk = $('#mBack'); if(bk) bk.onclick = closeOverlay;
 }
 
@@ -4126,7 +4137,7 @@ if(MOBILE){
   $('#main').appendChild(ctl);
   const rot = document.createElement('div');
   rot.id = 'rotateTip';
-  if(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) $('#mFsB').style.display = 'none';   // 已經沒有網址列
+  if(isApp() || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches)) $('#mFsB').style.display = 'none';   // 已經沒有網址列
   rot.innerHTML = '<div>📱↻</div><p>' + TR('請把手機<b>橫過來</b>玩', 'Please turn your phone <b>sideways</b>') + '</p><p class="muted" style="font-size:13px;max-width:300px">' + TR('手機橫了畫面卻沒轉？可能是「自動旋轉／直向鎖定」關著。<br>也可以讓遊戲自己把畫面轉過來：', "Screen not turning? Your phone's rotation lock may be on.<br>The game can also turn the picture by itself: ") + '</p><button class="primary" id="rotOn">' + TR('畫面轉成橫向', 'Turn picture sideways') + '</button><button id="rotNo">' + TR('保持直式', 'Stay upright') + '</button>';
   document.body.appendChild(rot);
   $('#rotNo').onclick = () => rot.classList.add('off');
@@ -4192,12 +4203,32 @@ if(MOBILE){
   const tEnd = e => { for(const t of e.changedTouches) if(t.identifier === tid) tid = null; };
   cv.addEventListener('touchend', tEnd); cv.addEventListener('touchcancel', tEnd);
 }
+// ---------------- iPhone／iPad：把遊戲加到主畫面 ----------------
+function iosTip(done){
+  const old = $('#iosTip'); if(old) old.remove();
+  const el = document.createElement('div'), share = '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>', add = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const other = /CriOS|FxiOS|EdgiOS/.test(UA), played = starsTotal() > 0 || tutDone() > 0;
+  el.id = 'iosTip';
+  el.innerHTML = `<div class="box"><div class="hd2"><img src="icon-180.png" alt=""><h2>${TR('把遊戲放到主畫面，像 App 一樣玩', 'Add the game to your Home Screen')}</h2></div>
+    ${IN_APP ? `<p>${TR('你現在是在 LINE、IG 或 FB 裡面打開的，這裡不能加到主畫面。', 'You opened this inside LINE, Instagram or Facebook, which cannot add to the Home Screen.')}</p>
+      <ol><li>${TR('點角落的「⋯」或分享圖示', 'Tap the ⋯ or share icon in the corner')}</li><li>${TR('選「用 Safari 開啟」或「用預設瀏覽器開啟」', 'Choose Open in Safari or Open in browser')}</li><li>${TR('在 Safari 裡會再教你下一步', 'Safari will show you the next step')}</li></ol>`
+    : `<p>${TR('從主畫面打開就是全螢幕，沒有網址列。', 'Opened from the Home Screen, it runs full screen with no address bar.')}</p>
+      <ol><li>${other ? TR(`點網址列旁邊的「分享」${share}`, `Tap Share ${share} next to the address bar`) : TR(`點 Safari 的「分享」${share}（找不到的話，先點「⋯」）`, `Tap Share ${share} in Safari (if you can't see it, tap ⋯ first)`)}</li>
+      <li>${TR(`往下滑，點「加入主畫面」${add}`, `Scroll down and tap Add to Home Screen ${add}`)}</li><li>${TR('點右上角「加入」，再從主畫面打開', 'Tap Add at the top right, then open it from your Home Screen')}</li></ol>`}
+    ${played ? `<p style="color:var(--amber)">${TR('主畫面版的進度是分開存的。你已經有進度，請先到主選單的「存檔備份」複製備份碼，再到主畫面版貼上。', 'The Home Screen version keeps its own progress. Copy your code from Backup in the main menu first, then paste it there.')}</p>` : ''}
+    <div class="btns"><button id="iosOk" class="primary">${TR('知道了', 'Got it')}</button><button id="iosNo">${TR('不再提示', "Don't show again")}</button></div></div>`;
+  document.body.appendChild(el);
+  const close = () => { el.remove(); if(done) done(); };
+  $('#iosOk').onclick = close;
+  $('#iosNo').onclick = () => { prefs.iosTip = false; persist(); close(); };
+}
 // 全螢幕（iPhone 的 Safari 不支援，要用「加入主畫面」）
 function isFS(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 function toggleFS(){
   const d = document.documentElement;
   if(isFS()){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   const req = d.requestFullscreen || d.webkitRequestFullscreen;
+  if(!req && IOS){ iosTip(); return; }
   if(!req){ showToast(TR('這個瀏覽器不支援全螢幕。iPhone：按「分享 → 加入主畫面」，從主畫面打開就是全螢幕', 'This browser has no fullscreen. On iPhone: tap Share → Add to Home Screen, then open it from there'), 'miss'); return; }
   try{
     const p = req.call(d, {navigationUI: 'hide'});
@@ -4259,7 +4290,7 @@ if(resume){
   overlay.classList.add('hidden');
   if(resume.mv >= 0) startMover(resume.mv); else if(resume.sp >= 0) startSpecial(resume.sp); else if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
   setTab('settings'); $('#panel').classList.remove('hidden'); resize();
-} else { showMenu(); lbFirstRun(); }
+} else { showMenu(); if(IOS && !isApp() && prefs.iosTip !== false) iosTip(lbFirstRun); else lbFirstRun(); }      // iPhone 先教加到主畫面，再問 ID
 requestAnimationFrame(frame);
 </script>
 </body>
