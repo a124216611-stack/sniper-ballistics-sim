@@ -109,7 +109,7 @@
   .menuBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px} .menuBtns .full{grid-column:1/-1}
   .menuBtns button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:58px} .menuBtns small{font-weight:400;font-size:13px;opacity:.7;white-space:nowrap}
   .ttl{position:relative} .ttl #mBack{position:absolute;right:0;top:0}
-  .menuTools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px} .menuTools button{font-size:14px;padding:8px 4px;white-space:nowrap}
+  .menuTools{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px} .bkT{width:100%;box-sizing:border-box;background:#0b0e12;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px/1.4 monospace;word-break:break-all;resize:none} .menuTools button{font-size:14px;padding:8px 4px;white-space:nowrap}
   .menuNote{font-size:12px;margin:14px 0 0}
   button.big{font-size:17px;padding:12px 16px;text-align:left}
   .equipCard{background:#0b0e12;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
@@ -3076,6 +3076,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-20', title: TR('存檔備份', 'Backup'), items: [
+    TR('主選單新增「存檔備份」，產生一組備份碼，換手機也能接著玩', 'New Backup page in the main menu: make a code and continue on another device'),
+    TR('星星、精度、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
+    TR('兩邊都有的關卡會留比較好的成績', 'The better result is kept for each level')]},
   {date: '2026-12-20', title: TR('新手教學多兩課', 'Two New Lessons'), items: [
     TR('「小功能與設定」：彈道動畫和環境音怎麼開關', 'Extras and Settings: turn the trajectory animation and ambient sounds on or off'),
     TR('「移動靶」：一步一步學提前量', 'Moving Targets: learn to lead step by step')]},
@@ -3094,17 +3098,123 @@ const CHANGELOG = [
   {date: '2026-12-19', title: TR('五發精度與更新日誌', '5-Shot Accuracy and What\'s New'), items: [
     TR('一般任務打完會顯示彈著圖、平均離靶心和五發散布', 'Missions now end with an impact chart, your average distance from center and your group size'),
     TR('每一關會保留你的最佳精度', 'Your best accuracy is kept for each mission'),
-    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]},
-  {date: '2026-12-19', title: TR('特別任務：人質救援', 'Special Missions: Hostage Rescue'), items: [
-    TR('任務頁新增 12 關特別任務，場景有城市、深山、峽谷、雪山、沙漠和夜晚', '12 special missions in the city, mountains, canyon, snow, desert and at night'),
-    TR('所有劫匪倒下就過關，打到人質就失敗', 'Stop every robber to pass; hitting a hostage fails the mission'),
-    TR('每關 1 顆星，跟一般任務的星星一起算', 'Each one gives 1 star, added to your total')]},
+    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
     ${CHANGELOG.slice(0, 6).map((u, i) => `<div class="logItem"><div class="muted">${u.date}${i ? '' : `<span class="accNew">${TR('最新', 'Latest')}</span>`}</div><b>${u.title}</b><ul>${u.items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}
     <div class="btns qzNav"><button class="primary" id="bBack">${TR('返回', 'Back')}</button></div></div>`);
   $('#bBack').onclick = showMenu;
+}
+// ================================================================
+//  存檔備份：把進度變成一串備份碼，貼到別的裝置就能還原
+// ================================================================
+const BK_HEAD = 'SNIPER1';
+// 檢查碼：只用來發現少貼或貼錯
+function bkSum(t){ let h = 2166136261; for(let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
+function bkMake(){
+  const d = {progress: save.progress, sp: save.sp, mv: save.mv, tut: save.tut, acc: save.acc, guns: save.guns, mods: save.mods, equipped: save.equipped};
+  if(lb.name && lb.secret) d.lb = {name: lb.name, secret: lb.secret};
+  let s = ''; for(const b of new TextEncoder().encode(JSON.stringify(d))) s += String.fromCharCode(b);
+  const body = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${BK_HEAD}.${bkSum(body)}.${body}`;
+}
+// 讀備份碼。只收認得的欄位和合理的數值，不合格的一律丟掉；整串讀不懂就回傳 null
+function bkRead(text){
+  const q = /^SNIPER1\.([0-9a-z]+)\.([\w-]+)$/.exec(String(text).replace(/\s+/g, ''));
+  if(!q || bkSum(q[2]) !== q[1]) return null;
+  let d; try{ d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(q[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); }catch(e){ return null; }
+  if(!d || typeof d !== 'object') return null;
+  const ints = (o, n, max) => { const r = {}; for(let i = 0; i < n; i++){ const v = Number((o || {})[i]); if(Number.isInteger(v) && v > 0) r[i] = Math.min(max, v); } return r; };
+  const num = v => typeof v === 'number' && v >= 0 && v < 1000, o = {progress: ints(d.progress, LEVELS.length, 3), sp: ints(d.sp, SPECIALS.length, 1), mv: ints(d.mv, MOVERS.length, 3), tut: {}, acc: {}, guns: {}, mods: {}};
+  TUTORIALS.forEach((_, i) => { if((d.tut || {})[i]) o.tut[i] = true; });
+  LEVELS.forEach((_, i) => {
+    const a = (d.acc || {})[i]; if(!a || !num(a.m) || !num(a.g)) return;
+    const r = a.r && num(a.r.m) && num(a.r.g) ? a.r : a;
+    o.acc[i] = {m: a.m, g: a.g, r: {m: r.m, g: r.g, ...(Number.isInteger(r.h) && r.h >= 0 && r.h <= 5 ? {h: r.h} : {})}};
+  });
+  for(const {id} of RIFLES){
+    const n = (d.guns || {})[id], m = (d.mods || {})[id];
+    if(Number.isInteger(n) && n > 0) o.guns[id] = Math.min(n, 1e7);
+    if(!m || typeof m !== 'object') continue;
+    const t = o.mods[id] = {zero: ZEROS.includes(m.zero) ? m.zero : 100, charge: Number.isFinite(m.charge) ? Math.max(-4, Math.min(4, m.charge)) : 0};
+    for(const k in PARTS) if(PARTS[k].opts.some(x => x.id === m[k])) t[k] = m[k];
+  }
+  if(RIFLES.some(r => r.id === d.equipped)) o.equipped = d.equipped;
+  const l = d.lb; if(l && typeof l.name === 'string' && !nameProblem(l.name) && /^[\w=-]{8,64}$/.test(l.secret)) o.lb = {name: l.name, secret: l.secret};
+  return o;
+}
+// 合併：每一項都留比較好的，這台原本的進度不會變少
+function bkMerge(o){
+  for(const k of ['progress', 'sp', 'mv', 'guns']){ const t = save[k] = save[k] || {}; for(const i in o[k]) t[i] = Math.max(t[i] || 0, o[k][i]); }
+  save.tut = {...save.tut, ...o.tut};
+  save.acc = save.acc || {};
+  for(const i in o.acc){
+    const a = save.acc[i], b = o.acc[i]; if(!a){ save.acc[i] = b; continue; }
+    const r = a.r || {m: a.m, g: a.g};
+    save.acc[i] = {m: Math.min(a.m, b.m), g: Math.min(a.g, b.g), r: b.r.m < r.m || (b.r.m === r.m && b.r.g < r.g) ? b.r : r};
+  }
+  save.mods = {...save.mods, ...o.mods};
+  if(o.equipped) save.equipped = o.equipped;
+  persist();
+}
+// 接上排行榜 ID：馬上寫一次確認能用，不行就保留這台原本的設定
+async function bkLink(l){
+  if(!lbOn()) return '';
+  if(lb.name && nameKey(lb.name) === nameKey(l.name)) return TR(`排行榜 ID 一樣是「${escH(lb.name)}」。`, `Your leaderboard ID is still "${escH(lb.name)}".`);
+  const old = lb; lb = {name: l.name, secret: l.secret, pending: '', prevPending: '', sent: null, skip: false};
+  clearTimeout(lbTimer);
+  try{
+    const got = await lbWrite(l.name);
+    lb.sent = {stars: starsTotal(), tut: tutDone(), ...got}; lbPersist();
+    return TR(`排行榜 ID「${escH(l.name)}」已經接到這台。`, `Leaderboard ID "${escH(l.name)}" now works on this device.`);
+  }catch(e){
+    lb = old; lbPersist();
+    return e.status === 'PERMISSION_DENIED' ? TR(`進度還原了，但排行榜 ID「${escH(l.name)}」接不上。備份碼可能是舊的：到原本的裝置重新產生一組，再貼一次。`, `Progress restored, but the leaderboard ID "${escH(l.name)}" could not be linked. The code may be old: make a new one on the original device and paste it again.`)
+      : TR(`進度還原了，但連不上排行榜，ID「${escH(l.name)}」還沒接上。有網路時再貼一次就好。`, `Progress restored, but the leaderboard could not be reached. Paste the code again when you are online to link "${escH(l.name)}".`);
+  }
+}
+function showBackup(){
+  openOverlay(`<div class="modal" style="max-width:640px"><h2>${TR('存檔備份', 'Backup')}</h2>
+    <p class="muted">${TR('進度只存在這台裝置的瀏覽器裡，換手機或清除資料就會不見。把備份碼存到記事本或傳給自己，就能在別的裝置還原。', 'Your progress is stored only in this browser. Switching phones or clearing data erases it. Save the backup code in your notes or send it to yourself to restore it elsewhere.')}</p>
+    <h4>${TR('① 備份這台的進度', '1. Back up this device')}</h4>
+    <textarea id="bkOut" class="bkT" readonly rows="2">${bkMake()}</textarea>
+    <div class="btns"><button class="primary" id="bkCopy">${TR('複製備份碼', 'Copy code')}</button></div>
+    ${lb.name ? `<p class="miss" style="font-size:13px">${TR('備份碼裡有你的排行榜 ID，不要給別人。', 'The code includes your leaderboard ID. Don\'t share it with anyone.')}</p>` : ''}
+    <h4>${TR('② 還原到這台', '2. Restore on this device')}</h4>
+    <textarea id="bkIn" class="bkT" rows="2" spellcheck="false" autocapitalize="off" placeholder="${TR('把備份碼貼在這裡', 'Paste your backup code here')}"></textarea>
+    <div id="bkMsg"></div>
+    <div class="btns qzNav"><button id="bkGo">${TR('還原', 'Restore')}</button><button id="bBack">${TR('返回', 'Back')}</button></div></div>`);
+  const out = $('#bkOut'), inp = $('#bkIn'), msg = $('#bkMsg'), go = $('#bkGo');
+  let data = null;
+  const say = t => { msg.innerHTML = t; const m = msg.closest('.modal'); if(m) m.scrollTop = m.scrollHeight; };      // 手機上要捲到看得見說明
+  $('#bBack').onclick = showMenu;
+  out.onclick = () => out.select();
+  $('#bkCopy').onclick = async () => {
+    let ok = false;
+    try{ await navigator.clipboard.writeText(out.value); ok = true; }catch(e){ out.focus(); out.select(); try{ ok = document.execCommand('copy'); }catch(x){} }
+    $('#bkCopy').textContent = ok ? TR('✔ 已複製', '✔ Copied') : TR('請長按上面的文字複製', 'Long-press the text above to copy');
+  };
+  inp.oninput = () => { data = null; msg.innerHTML = ''; go.textContent = TR('還原', 'Restore'); go.className = ''; };
+  // 第一下先顯示內容，第二下才真的還原
+  go.onclick = async () => {
+    if(!data){
+      data = bkRead(inp.value);
+      if(!data){ say(`<p class="miss">${inp.value.trim() ? TR('備份碼不完整或不正確，請重新複製整串再貼一次。', 'This code is incomplete or wrong. Copy the whole code and paste it again.') : TR('請先貼上備份碼。', 'Paste your backup code first.')}</p>`); return; }
+      const n = ['progress', 'sp', 'mv'].reduce((a, k) => a + Object.values(data[k]).reduce((x, y) => x + y, 0), 0);
+      const sw = data.lb && lb.name && nameKey(lb.name) !== nameKey(data.lb.name);
+      say(`<p>${TR(`備份內容：<b>★ ${n}</b>、${Object.keys(data.acc).length} 關精度${data.lb ? `、排行榜 ID「${escH(data.lb.name)}」` : ''}。`, `Contents: <b>★ ${n}</b>, accuracy for ${Object.keys(data.acc).length} levels${data.lb ? `, leaderboard ID "${escH(data.lb.name)}"` : ''}.`)}<br>
+        ${TR('兩邊都有的關卡會留比較好的成績；槍的改裝會換成備份裡的。', 'The better result is kept for each level. Rifle mods are replaced by the backup.')}${data.lb ? TR('還原後，原本的裝置就不能再更新排行榜。', ' After restoring, the original device can no longer update the leaderboard.') : ''}
+        ${sw ? `<br><span class="miss">${TR(`這台目前的 ID「${escH(lb.name)}」會換掉，以後不能再更新。`, `This device's current ID "${escH(lb.name)}" will be replaced and can no longer be updated.`)}</span>` : ''}</p>`);
+      go.textContent = TR('確定還原', 'Confirm restore'); go.className = 'primary'; return;
+    }
+    const d = data; data = null; go.disabled = true;
+    bkMerge(d);
+    const t = d.lb ? await bkLink(d.lb) : '';
+    if(!msg.isConnected) return;
+    out.value = bkMake(); inp.value = ''; go.disabled = false; go.className = ''; go.textContent = TR('還原', 'Restore');
+    say(`<p class="hit">${TR(`✔ 還原完成，現在有 ★ ${starsTotal()}。`, `✔ Restored. You now have ★ ${starsTotal()}.`)}</p>${t ? `<p>${t}</p>` : ''}`);
+  };
 }
 function showMenu(){
   const r = equipped();
@@ -3134,7 +3244,7 @@ function showMenu(){
         <div class="starLine">★ ${total} / ${max}${TR(`　<span class="muted">已解鎖 ${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} 把槍`, ` &nbsp;<span class="muted">${RIFLES.filter(isUnlocked).length} / ${RIFLES.length} rifles unlocked`)}</span></div>
       </div>
     </div>
-    <div class="menuTools"><button id="mFs">${isFS() ? TR('離開全螢幕', 'Exit fullscreen') : TR('全螢幕', 'Fullscreen')}</button><button id="mHelp">${TR('操作說明', 'How to play')}</button><button id="mLog">${TR('更新日誌', "What's New")}</button><button id="mLang">${EN ? '🌐 中文' : '🌐 English'}</button></div>
+    <div class="menuTools"><button id="mFs">${isFS() ? TR('離開全螢幕', 'Exit fullscreen') : TR('全螢幕', 'Fullscreen')}</button><button id="mHelp">${TR('操作說明', 'How to play')}</button><button id="mLog">${TR('更新日誌', "What's New")}</button><button id="mBk">${TR('存檔備份', 'Backup')}</button><button id="mLang">${EN ? '🌐 中文' : '🌐 English'}</button></div>
     <p class="muted menuNote">${STAR_RULE}${TR(`星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。`, `Stars unlock new rifles in the Armory. Sound starts at 20%; change it in Settings during play. `)}</p>
   </div>`);
   drawRifle($('#eqCv'), effGun(r.id));
@@ -3145,6 +3255,7 @@ function showMenu(){
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
   $('#mLog').onclick = showChangelog;
+  $('#mBk').onclick = showBackup;
   $('#mQuiz').onclick = showQuizMenu;
   $('#mLang').onclick = () => setLang(EN ? 'zh' : 'en');
   $('#mLb').onclick = () => showLeaderboard();
@@ -3749,7 +3860,7 @@ function dial(which, n){
   refreshHUD();
 }
 window.addEventListener('keydown', e => {
-  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
   keys[e.code] = true;
   if(!S || !overlay.classList.contains('hidden')) return;
   switch(e.code){
