@@ -528,7 +528,7 @@ try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }c
 const prefs = Object.assign({unit:'MIL', vol:20, amb:60, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
 function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} if(typeof lbSync === 'function') lbSync(); }
 
-function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; for(const k in save.sp) n += save.sp[k] ? 1 : 0; return n; }     // 一般任務＋特別任務
+function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; for(const k in save.sp) n += save.sp[k] ? 1 : 0; return n + mvStars(); }     // 一般任務＋特別任務＋移動靶
 function isUnlocked(r){ return starsTotal() >= r.unlock; }
 function equipped(){
   const r = RIFLES.find(x => x.id === save.equipped);
@@ -649,17 +649,18 @@ function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function buildScenario(src, idx, tIdx = -1, sIdx = -1){
-  levelIdx = idx; tutIdx = tIdx; spIdx = sIdx;
+function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
+  levelIdx = idx; tutIdx = tIdx; spIdx = sIdx; mvIdx = mIdx;
   S = {
-    name: sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
+    mv: src.mv || null, theme: src.theme,
+    name: mIdx >= 0 ? TR(`移動靶 ${mIdx+1} · ${src.name}`, `Moving ${mIdx+1} · ${src.name}`) : sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
     desc: src.desc || '',
     cart: equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
     winds: src.winds.map(w => ({spd: w[0], clock: w[1]})),
     gust: src.gust, showWind: src.showWind,
     lat: src.lat, az: src.az, temp: src.temp, alt: src.alt,
     fxWind: src.fxWind !== false, fxSpin: src.fxSpin !== false, fxCor: src.fxCor !== false,
-    rounds: sIdx >= 0 ? src.rounds : idx >= 0 ? 5 : Infinity,
+    rounds: sIdx >= 0 ? src.rounds : idx >= 0 || mIdx >= 0 ? 5 : Infinity,
     sp: sIdx >= 0 ? src : null, figs: sIdx >= 0 ? src.figs.map(f => Object.assign({}, f)) : [],
     tut: tIdx >= 0 ? src : null, target: src.target || 'plate',
     off: {y: (src.misalign || {}).y || 0, p: (src.misalign || {}).p || 0},   // 瞄準鏡沒歸零時的偏差
@@ -673,7 +674,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1){
   for(let i = 0; i < 3; i++){
     const x = S.dist * (i * 2 + 1) / 6;
     const side = i % 2 ? 1 : -1;
-    props.push({type: 'flag', zone: i, x, z: S.sp ? spFlagZ(x, side) : side * Math.max(3, x * .006), h: 4});
+    props.push({type: 'flag', zone: i, x, z: S.sp || S.mv ? spFlagZ(x, side) : side * Math.max(3, x * .006), h: 4});
   }
   props.push({type: 'target', x: S.dist, z: 0});
   props.sort((a, b) => b.x - a.x);
@@ -801,10 +802,10 @@ function spEnd(ok, why){
   setTimeout(() => { if(S === sc) showSpEnd(ok, why); }, 1900);
 }
 function spFrame(dt){
-  if(!S.sp) return;
+  if(!S.sp && !S.mv) return;
   if(!overlay.classList.contains('hidden')) return;
   spT += dt * (state === 'flight' ? prefs.timeScale : 1);
-  if(S.sp.time && !ended){ spLeft -= dt; if(spLeft <= 0 && state !== 'flight'){ showToast(TR('時間到', "Time's up"), 'miss'); spEnd(false, 'time'); } }
+  if(S.sp && S.sp.time && !ended){ spLeft -= dt; if(spLeft <= 0 && state !== 'flight'){ showToast(TR('時間到', "Time's up"), 'miss'); spEnd(false, 'time'); } }
 }
 
 // ---------------- 畫人物 ----------------
@@ -862,7 +863,7 @@ function drawFigs(g, view){
 // 風向袋插在不會蓋住人物的位置（w = 袋子換算到目標距離的寬度）
 function spFlagZ(x, side){
   const D = S.dist, w = 2.7 * D / x + .8;
-  for(let a = 5; a < 60; a += .5) for(const s of [side, -side]) if(!S.figs.some(f => Math.abs(f.z - s * a) < w + (f.ax || 0))) return s * a * x / D;
+  for(let a = 5; a < 60; a += .5) for(const s of [side, -side]) if(!(S.mv ? [{z: 0, ax: S.mv.amp + S.plateR}] : S.figs).some(f => Math.abs(f.z - s * a) < w + (f.ax || 0))) return s * a * x / D;
   return side * 60 * x / D;
 }
 // ---------------- 畫面 ----------------
@@ -905,6 +906,90 @@ function showSpEnd(ok, why){
       <button id="eView">${TR('看結果', 'View result')}</button><button id="eList">${TR('任務列表', 'Mission list')}</button></div></div>`);
   newUnlocks = [];
   if(next) $('#eNext').onclick = () => showSpBrief(i + 1);
+  $('#eRetry').onclick = retryLevel; $('#eList').onclick = showLevels;
+  $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
+}
+
+// ================================================================
+//  移動靶：鋼板在軌道上左右來回，到兩端停一下。每關 5 發，星星算法和一般任務一樣
+// ================================================================
+// mv.amp 左右各走幾公尺、mv.v 速度（m/s）
+const MOVERS = [
+  {name: TR('慢走的鋼板', 'Walking Pace'), theme: 'meadow', dist: 200, plateR: .35, mv: {amp: 4, v: .8}, winds: [[0, 12], [0, 12], [0, 12]], temp: 22, alt: 50,
+   desc: TR('先熟悉提前量：子彈飛到之前，靶還會繼續走。十字要放在靶的前方一點。', 'Get a feel for lead: the plate keeps moving while the bullet flies, so aim a little ahead of it.')},
+  {name: TR('草原巡邏', 'Meadow Patrol'), theme: 'pampas', dist: 300, plateR: .35, mv: {amp: 5, v: 1}, winds: [[.5, 3], [.5, 3], [.5, 3]], temp: 20, alt: 100,
+   desc: TR('距離變遠，子彈飛得更久，提前量也更大。先把高低調好再等靶走過來。', 'Farther away means a longer flight and more lead. Dial the elevation first, then wait for the plate.')},
+  {name: TR('秋林來回', 'Autumn Shuttle'), theme: 'autumn', dist: 400, plateR: .4, mv: {amp: 6, v: 1.2}, winds: [[1, 9], [1, 9], [1, 9]], temp: 12, alt: 300,
+   desc: TR('有一點左風。風偏用轉輪調掉，提前量用十字抓。', 'A light wind from the left. Dial out the wind and hold the lead with the crosshair.')},
+  {name: TR('峽谷軌道', 'Canyon Rail'), theme: 'canyon', dist: 500, plateR: .45, mv: {amp: 7, v: 1.5}, winds: [[1.5, 3], [1.5, 3], [1, 3]], temp: 20, alt: 1000,
+   desc: TR('靶走得更快了。也可以等它到端點停下來的那一刻再開槍。', 'The plate is faster now. You can also wait for the moment it stops at either end.')},
+  {name: TR('雪地滑軌', 'Snow Rail'), theme: 'snow', dist: 600, plateR: .5, mv: {amp: 8, v: 1.5}, winds: [[1, 9], [2, 9], [1, 9]], gust: true, temp: -10, alt: 1800,
+   desc: TR('有陣風，風和提前量要一起考慮。', 'Gusty wind. Think about wind and lead together.')},
+  {name: TR('沙漠快靶', 'Desert Sprint'), theme: 'desert', dist: 700, plateR: .6, mv: {amp: 10, v: 2.5}, winds: [[1, 3], [2, 3], [1, 3]], gust: true, temp: 38, alt: 400,
+   desc: TR('像慢跑一樣快，提前量會超過兩公尺。', 'Jogging speed. You will need more than two meters of lead.')},
+  {name: TR('暴風雨移動靶', 'Storm Runner'), theme: 'storm', dist: 800, plateR: .7, mv: {amp: 9, v: 2}, winds: [[4, 3], [4, 3], [4, 2]], gust: true, temp: 12, alt: 300,
+   desc: TR('風很大。靶往左走和往右走，十字要放的位置差很多。', 'Strong wind. Your hold is very different when the plate moves left or right.')},
+  {name: TR('千米移動靶', 'Moving at 1,000 m'), theme: 'plateau', dist: 1000, plateR: .9, mv: {amp: 12, v: 2.5}, winds: [[2, 9], [2, 9], [3, 9]], gust: true, temp: 5, alt: 2600,
+   desc: TR('最後一關。子彈要飛一秒多，靶早就走了好幾公尺。', 'The last one. The bullet needs over a second and the plate is several meters away by then.')},
+];
+let mvIdx = -1;
+const MV_PAUSE = 1;
+const mvStars = () => MOVERS.reduce((n, _, i) => n + ((save.mv || {})[i] || 0), 0);
+const mvSrc = i => Object.assign({gust: false, showWind: true, lat: 25, az: 60}, MOVERS[i]);
+// 時間 t 時靶心的左右位置（公尺）與方向（-1 左、0 停、1 右）
+function mvAt(t){
+  const {amp, v} = S.mv, leg = 2 * amp / v, half = leg + MV_PAUSE, u = t % (half * 2), q = u % half, d = u < half ? 1 : -1;
+  return q < leg ? {z: d * (q * v - amp), dir: d} : {z: d * amp, dir: 0};
+}
+const tgtZ = () => S.mv ? mvAt(spT).z : 0;
+const scored = () => levelIdx >= 0 || mvIdx >= 0;        // 打完 5 發算星星的關卡
+function startMover(i){ buildScenario(mvSrc(i), -1, -1, -1, i); setTab('mission'); }
+const ahead = v => Math.abs(v) < .005 ? TR('正中央', 'on the center') : (v > 0 ? TR('前方 ', 'ahead by ') : TR('後方 ', 'behind by ')) + cm(v);
+// 結果分頁：提前量差多少。前方＝靶移動的方向
+function leadHTML(s){
+  const m = s.lead, D = S.dist, ne = fmtClicks(-s.atT.y / D), need = m.hold - s.atT.z;
+  let h = `<h4>${TR('提前量', 'Lead')}</h4>`;
+  if(!m.dir) h += `<p>${TR('開槍時靶停在端點。', 'The plate was stopped at the end of the rail when you fired.')}</p>`;
+  else if(m.dir !== m.dir2) h += `<p>${TR('子彈還在飛，靶就走到端點了，所以提前量不準。等靶離端點遠一點再開槍。', 'The plate reached the end of the rail while the bullet was flying, so the lead was off. Fire when it is farther from the end.')}</p>`;
+  else h += `<p>${TR(`子彈飛行時，靶走了 ${cm(m.move)}。<br>你的十字在靶心${ahead(m.hold * m.dir)}，應該放在靶心<b>${ahead(need * m.dir)}</b>（${fmtAng(Math.abs(need) / D)}）。`,
+    `The plate moved ${cm(m.move)} while the bullet flew.<br>Your crosshair was ${ahead(m.hold * m.dir)}; it should be <b>${ahead(need * m.dir)}</b> (${fmtAng(Math.abs(need) / D)}).`)}</p>`;
+  if(!s.hit && ne) h += `<p>${TR(`高低 <b>${ne > 0 ? '上調' : '下調'} ${Math.abs(ne)} 格</b>`, `Elevation <b>${ne > 0 ? 'up' : 'down'} ${Math.abs(ne)} clicks</b>`)}</p>`;
+  return h;
+}
+function showMvBrief(i){
+  const M = mvSrc(i), r = equipped();
+  openOverlay(`<div class="modal">
+    <div class="muted">${TR(`移動靶 ${i + 1}`, `Moving target ${i + 1}`)}</div><h2>${M.name}</h2><p>${M.desc}</p>
+    <div class="keys">
+      <span class="muted">${TR('距離', 'Distance')}</span><span>${M.dist.toLocaleString()} m · ${TR('鋼板直徑', 'Plate size')} ${Math.round(M.plateR * 200)} cm</span>
+      <span class="muted">${TR('靶的速度', 'Target speed')}</span><span>${M.mv.v} m/s</span>
+      <span class="muted">${TR('提前量', 'Lead')}</span><span>${TR('靶的速度 × 子彈飛行秒數', 'Target speed × flight time in seconds')}</span>
+      <span class="muted">${TR('天氣', 'Weather')}</span><span>${M.temp}°C · ${TR('海拔 ', 'Alt ')}${M.alt} m</span>
+      <span class="muted">${TR('你的槍', 'Your rifle')}</span><span>${r.name}（${r.cal}）</span><span class="muted"></span><span>${turretNote(M)}</span></div>
+    <div class="btns qzNav"><button class="primary" id="bGo">${TR('開始', 'Start')}</button><button id="bArm">${TR('換槍', 'Change rifle')}</button><button id="bBack">${TR('返回', 'Back')}</button></div></div>`);
+  $('#bGo').onclick = () => { closeOverlay(); startMover(i); };
+  $('#bArm').onclick = () => showArmory(false, () => showMvBrief(i));
+  $('#bBack').onclick = showLevels;
+}
+function mvFinish(){
+  ended = true;
+  const hits = levelHits(), stars = starsFor(hits), before = starsTotal(), sc = S;
+  save.mv = save.mv || {};
+  if(stars > (save.mv[mvIdx] || 0)){ save.mv[mvIdx] = stars; persist(); }
+  const after = starsTotal(); newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
+  setTimeout(() => { if(S === sc) showMvEnd(stars, hits); }, 2600);
+}
+function showMvEnd(stars, hits){
+  const i = mvIdx, next = stars > 0 && i + 1 < MOVERS.length;
+  openOverlay(`<div class="modal" style="text-align:center;max-width:480px">
+    <h2>${stars ? TR('任務完成', 'Mission complete') : TR('任務失敗', 'Mission failed')}</h2>
+    ${stars ? `<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>` : ''}
+    <p>${TR(`5 發命中 <b>${hits}</b> 發。`, `<b>${hits}</b> of 5 shots hit. `)}${stars ? '' : TR('看看「結果」裡的提前量，再試一次。', 'Check your lead in the Result tab and try again.')}</p><div class="hitRow">${shotDots()}</div>
+    ${newUnlocks.length ? `<p style="color:var(--amber);font-weight:700">${TR('🔓 解鎖新槍：', '🔓 New rifle unlocked: ')}${newUnlocks.map(r => r.name).join(TR('、', ', '))}</p>` : ''}
+    <div class="btns qzNav" style="justify-content:center">${next ? `<button class="primary" id="eNext">${TR('下一關', 'Next level')}</button>` : ''}<button id="eRetry" class="${next ? '' : 'primary'}">${TR('↻ 再來一次', '↻ Try again')}</button>
+      <button id="eView">${TR('看結果', 'View result')}</button><button id="eList">${TR('任務列表', 'Mission list')}</button></div></div>`);
+  newUnlocks = [];
+  if(next) $('#eNext').onclick = () => showMvBrief(i + 1);
   $('#eRetry').onclick = retryLevel; $('#eList').onclick = showLevels;
   $('#eView').onclick = () => { closeOverlay(true); setTab('result'); if(MOBILE) $('#panel').classList.remove('hidden'); showEndBar(true); };
 }
@@ -1003,7 +1088,7 @@ const THEMES = {
 };
 const LEVEL_THEME = ['meadow', 'meadow', 'meadow', 'autumn', 'meadow', 'summer', 'valley', 'valley', 'pampas', 'valley', 'autumn', 'autumn', 'snow', 'plateau', 'desert', 'canyon', 'fog', 'snow', 'tundra', 'tundra', 'tropic', 'summer', 'pampas', 'tropic', 'tundra', 'snow', 'storm', 'snow', 'valley', 'dusk'];
 function themeOf(){
-  if(S.sp) return S.sp.theme;
+  if(S.theme) return S.theme;
   if(levelIdx >= 0) return LEVEL_THEME[levelIdx] || 'meadow';
   if(S.tut) return 'meadow';
   const t = S.temp, a = S.alt, la = Math.abs(S.lat);      // 自由練習：依氣溫、海拔、緯度決定
@@ -1172,14 +1257,14 @@ const ridgeAt = ph => hill.top * (.8 + .34 * (ns(ph / scn.A * .9 + 40, 3.5) - .5
 function buildScene(r){
   const name = themeOf(), th = THEMES[name], D0 = S.dist, A = 18.9 / D0, items = [];
   hill = {h0: D0 + 40, slope: .28, top: th.top};
-  scn = {name, th, A, items, road: {side: r() < .5 ? -1 : 1, w: 1.3}, seed: (levelIdx + 2) * 37 + tutIdx + (spIdx + 1) * 53};
+  scn = {name, th, A, items, road: {side: r() < .5 ? -1 : 1, w: 1.3}, seed: (levelIdx + 2) * 37 + tutIdx + (spIdx + 1) * 53 + (mvIdx + 1) * 71};
   const flags = props.filter(p => p.type === 'flag');
   // 不能擋到靶，也不能擋到風向袋
   const clear = (x, z, w, h) => {
     const a = z / x, hw = w / 2 / x, top = (groundY(x) + h) / x;
     if(S.sp){ if(x < D0 + 2 && S.figs.some(f => Math.abs(a - f.z / D0) - hw < (1.1 + (f.ax || 0)) / D0 && top > ((f.y || 0) - EYE - .05) / D0)) return false; }
-    else if(x < D0 + 3 && Math.abs(a) - hw < (S.plateR * 1.5 + 1.2) / D0 && top > (-EYE - .1) / D0) return false;
-    if(!S.sp && x >= D0 + 3 && Math.abs(a) - hw < (S.plateR * 2 + .6) / D0) return false;                 // 靶的正後方留白，靶才看得清楚
+    else if(x < D0 + 3 && Math.abs(a) - hw < (S.plateR * 1.5 + 1.2 + (S.mv ? S.mv.amp : 0)) / D0 && top > (-EYE - .1) / D0) return false;
+    if(!S.sp && x >= D0 + 3 && Math.abs(a) - hw < (S.plateR * 2 + .6 + (S.mv ? S.mv.amp : 0)) / D0) return false;                 // 靶的正後方留白，靶才看得清楚
     return !flags.some(f => x < f.x + 2 && Math.abs(a - f.z / f.x) < hw + 3.4 / f.x && top > (-EYE + .25) / f.x);
   };
   const put = (k, x, z, s = 1) => { const d = SPR.size(k); if(!clear(x, z, d[0] * s, d[1] * s)) return false; items.push({k, x, z, w: d[0] * s, h: d[1] * s, flip: r() < .5}); return true; };
@@ -1547,6 +1632,11 @@ function drawScene(view, g){
 function drawTarget(g, view){
   const D = S.dist, r = S.plateR;
   const gy = groundY(D - 1);
+  if(S.mv){       // 軌道；靶和彈孔跟著一起移動
+    const w = S.mv.amp + r * 1.3, a = proj(g, view, D, gy + .08, -w), b = proj(g, view, D, gy + .08, w);
+    ctx.strokeStyle = '#3a3d40'; ctx.lineWidth = Math.max(1.5, .12 * a.m); ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    view = {y: view.y - tgtZ() / D, p: view.p};
+  }
   // 支架
   const pL = proj(g, view, D, -r * .6, -r * .9), pR = proj(g, view, D, -r * .6, r * .9);
   const gL = proj(g, view, D, gy, -r * 1.1), gR = proj(g, view, D, gy, r * 1.1);
@@ -1695,12 +1785,13 @@ function fire(){
   const wOnly = winds ? simulate({...common, winds, cor: null}) : base;
   const cOnly = cor ? simulate({...common, winds: null, cor}) : base;
   const sd = t => S.fxSpin ? spinDrift(t, cart.sg) : 0;
+  const m0 = S.mv ? mvAt(spT) : null, m1 = S.mv && act.at ? mvAt(spT + act.at.t) : null, tz = m1 ? m1.z : 0;      // 子彈到達時靶的位置
   let hit = false, impact, atT = null, short = false;
   if(act.at){
     atT = {t: act.at.t, y: act.at.y, z: act.at.z + sd(act.at.t), v: act.at.v};
-    hit = S.target === 'paper' ? (Math.abs(atT.y) <= S.plateR && Math.abs(atT.z) <= S.plateR) : atT.y * atT.y + atT.z * atT.z <= S.plateR * S.plateR;
+    hit = S.target === 'paper' ? (Math.abs(atT.y) <= S.plateR && Math.abs(atT.z) <= S.plateR) : atT.y * atT.y + (atT.z - tz) * (atT.z - tz) <= S.plateR * S.plateR;
   }
-  let fig = null, ref = null;
+  let fig = null, ref = m1 ? {y: 0, z: tz} : null;
   if(S.sp){
     const j = spJudge(v, atT); fig = j.fig; ref = j.ref; hit = !!fig && fig.r === 'bad';
     if(fig) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
@@ -1716,9 +1807,10 @@ function fire(){
     spin: {y: 0, z: sd(act.at.t)},
   } : null;
   if(ref){ if(atT){ atT.y -= ref.y; atT.z -= ref.z; } if(comps){ comps.base.y -= ref.y; comps.base.z -= ref.z; } }     // 特別任務：偏差以瞄準的劫匪計算
+  const lead = m1 ? {hold: v.y * S.dist - m0.z, move: tz - m0.z, dir: m0.dir, dir2: m1.dir} : null;
   const boreY = S.dist * Math.tan(elev) - cart.sh;
   shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor, dv, aimErr,
-    elev, yaw, dialE, dialW, unit: prefs.unit, fig, ref, t0: T, n: shotsUsed + 1,
+    elev, yaw, dialE, dialW, unit: prefs.unit, fig, ref, lead, t0: T, n: shotsUsed + 1,
     drop: base.at ? boreY - base.at.y : null, boreY};
   shotsUsed++;
   state = 'flight';
@@ -1736,20 +1828,21 @@ function onImpact(){
   if(S.sp){ /* 見 spImpact */ }
   else if(s.hit){
     if(S.target !== 'paper') effects.push({type: 'spark', x: p.x - .5, y: p.y, z: p.z, t0: T});
-    plateHits.push({y: p.y, z: p.z});
+    plateHits.push({y: p.y, z: p.z - (s.ref ? s.ref.z : 0)});
     if(S.target !== 'paper') plateSwing = T;
     const delay = S.dist / 343;
     if(S.target !== 'paper') setTimeout(playDing, delay * 1000);
   } else {
     if(p.x < hill.h0 || hill.slope * (p.x - hill.h0) <= ridgeAt(p.z / p.x)) effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});   // 飛過山頭的看不到塵土
   }
-  lastImpact = {x: p.x, y: p.y, z: p.z};
+  lastImpact = S.mv && s.hit ? null : {x: p.x, y: p.y, z: p.z};
   shots.unshift(s);
   if(S.sp) spImpact(s);
   tutOnShot(s);
   showToast(resultLine(s), s.hit ? 'hit' : 'miss');
   setTab('result');
   refreshHUD(); refreshTop();
+  if(mvIdx >= 0 && shotsUsed >= S.rounds) mvFinish();
   // 關卡：5 發全部打完才結算星星
   if(levelIdx >= 0 && shotsUsed >= S.rounds){
     ended = true;
@@ -1775,7 +1868,7 @@ let tutIdx = -1, tutStep = 0, tutT = 0, aimMoved = 0;
 const NOWIND = [[0, 12], [0, 12], [0, 12]];
 const B = () => Math.round(.002 / clickRad());                    // 2 MIL 是幾格
 const clk = rad => Math.round(rad / clickRad());
-function onTarget(){ const v = viewDir(); return Math.hypot(v.y, v.p) <= S.plateR / S.dist; }
+function onTarget(){ const v = viewDir(); return Math.hypot(v.y - tgtZ() / S.dist, v.p) <= S.plateR / S.dist; }
 function aimedAt(s){ return s.aimErr <= .05; }                    // 開槍時十字在靶心 5 cm 內
 function boxCheck(s, e, w){
   const b = B();
@@ -1978,7 +2071,7 @@ function laserRange(){
   const v = viewDir();
   const r = S.plateR / S.dist;
   if(S.sp){ const d = spRange(v); if(d) return d; }
-  else if(Math.hypot(v.y, v.p) <= r * 1.05) return S.dist;
+  else if(Math.hypot(v.y - tgtZ() / S.dist, v.p) <= r * 1.05) return S.dist;
   const th = v.p;
   if(th < 0){ const x1 = -EYE / th; if(x1 < hill.h0) return x1; }
   if(th < hill.slope){
@@ -2268,10 +2361,10 @@ function updateStatus(){
     sub = `${Math.round(b.x).toLocaleString()} m · ${Math.round(b.v || 0)} m/s`;
   } else if(shot){
     line = `${TR(`第 ${shot.n} 發 · `, `Shot ${shot.n} · `)}${shot.hit ? TR('命中', 'Hit') : TR('未命中', 'Miss')}`; big = (shot.atT ? shot.atT.t : shot.impact.t).toFixed(2) + ' s';
-    sub = `${levelIdx >= 0 ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
+    sub = `${scored() ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
   } else {
     line = TR(`目標 ${S.dist.toLocaleString()} m`, `Target ${S.dist.toLocaleString()} m`); big = TR('準備', 'Ready');
-    sub = `${levelIdx >= 0 ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
+    sub = `${scored() ? TR(`命中 ${levelHits()} / ${shotsUsed}　|　`, `Hits ${levelHits()} / ${shotsUsed} | `) : ""}${TR(`剩餘子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`)}`;
   }
   if(S.sp && state !== 'flight'){
     if(!shot) line = TR(`劫匪 ${spAlive('bad').length} · 人質 ${spAlive('hos').length} · ${S.dist} m`, `Robbers ${spAlive('bad').length} · Hostages ${spAlive('hos').length} · ${S.dist} m`);
@@ -2307,7 +2400,7 @@ function renderTab(){
   const body = $('#tabBody');
   if(!S){ body.innerHTML = ''; return; }
   if(curTab === 'mission') body.innerHTML = missionHTML();
-  else if(curTab === 'result') { body.innerHTML = (ended && (levelIdx >= 0 || S.sp) ? `<div class="btns endRow">${endBtns()}</div>` : '') + (ended ? accHTML() : '') + resultHTML(); bindEnd(body); drawAcc(body); drawCharts(); }
+  else if(curTab === 'result') { body.innerHTML = (ended && (scored() || S.sp) ? `<div class="btns endRow">${endBtns()}</div>` : '') + (ended ? accHTML() : '') + resultHTML(); bindEnd(body); drawAcc(body); drawCharts(); }
   else if(curTab === 'table') body.innerHTML = tableHTML();
   else if(curTab === 'settings'){ body.innerHTML = settingsHTML(); bindSettings(); }
 }
@@ -2370,7 +2463,8 @@ function resultHTML(){
     if(s.cor) h += row(TR('地球自轉（科氏力）', "Earth's rotation (Coriolis)"), '#f2b23a', c.cor);
     const a = s.atT;
     const ce = -a.y / D, cw = -a.z / D;
-    if(!s.hit){
+    if(s.lead) h += leadHTML(s);
+    else if(!s.hit){
       const ne = fmtClicks(ce), nw = fmtClicks(cw);
       h += `<h4>${TR(`下一發怎麼修正`, `Correction for the next shot`)}</h4><p>${TR(`高低 <b>`, `Elevation <b>`)}${ne === 0 ? TR('不用動', 'no change') : (ne > 0 ? TR('上調 ', 'up ') : TR('下調 ', 'down ')) + Math.abs(ne) + TR(' 格', ' clicks')}${TR(`</b>、風偏 <b>`, `</b>, windage <b>`)}${nw === 0 ? TR('不用動', 'no change') : (nw > 0 ? TR('右調 ', 'right ') : TR('左調 ', 'left ')) + Math.abs(nw) + TR(' 格', ' clicks')}</b><br>
         <span class="muted">${TR(`（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回目標上。）`, `(${prefs.unit === 'MIL' ? '0.1 MIL per click' : '1/4 MOA per click'}. The wind changes, so treat this as a guide. Put the crosshair back on the target after dialing.)`)}</span></p>`;
@@ -2518,7 +2612,7 @@ function sgn(n, pos, neg){ return n === 0 ? '0' : (n > 0 ? pos : neg) + ' ' + Ma
 
 // 設定
 function settingsHTML(){
-  const lock = levelIdx >= 0 || !!S.sp;
+  const lock = scored() || !!S.sp;
   const dis = lock ? 'disabled' : '';
   const F = lock ? S : free;
   const clockOpts = sel => Object.keys(CLOCK_NAMES).map(k => `<option value="${k}" ${+k === +sel ? 'selected' : ''}>${CLOCK_NAMES[k]}</option>`).join('');
@@ -2565,7 +2659,7 @@ function bindSettings(){
   on('sLast', 'change', e => { prefs.showLast = e.target.checked; persist(); });
   on('sTraj', 'change', e => { prefs.trajAnim = e.target.checked; trajHidden = false; persist(); });
   on('fArmory', 'click', () => showArmory(true));
-  if(levelIdx >= 0 || S.sp) return;
+  if(scored() || S.sp) return;
   const read = () => {
     free.dist = Math.max(100, Math.min(3000, +$('#fDist').value || 1000));
     free.plateR = +$('#fPlate').value;
@@ -2945,6 +3039,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-20', title: TR('移動靶', 'Moving Targets'), items: [
+    TR('任務頁新增 8 關移動靶，從 200 到 1,000 公尺，每關最多 3 顆星', '8 moving-target levels from 200 to 1,000 m, up to 3 stars each'),
+    TR('子彈飛行時靶會繼續走，十字要放在靶的前方', 'The plate keeps moving while the bullet flies, so aim ahead of it'),
+    TR('「結果」會告訴你提前量差多少；更新日誌改成保留 6 則', 'The Result tab shows how far off your lead was; What\'s New now keeps 6 updates')]},
   {date: '2026-12-20', title: TR('地圖環境音', 'Ambient Sounds'), items: [
     TR('每張地圖有自己的聲音：風聲、草聲、鳥叫、蟬鳴、雨聲、雷聲、城市車聲等', 'Every map has its own sounds: wind, grass, birds, cicadas, rain, thunder, city traffic and more'),
     TR('風越大，風聲和草聲越大；開槍後鳥和蟲會安靜幾秒', 'Stronger wind is louder in the air and grass; birds and insects go quiet after a shot'),
@@ -2956,17 +3054,21 @@ const CHANGELOG = [
   {date: '2026-12-19', title: TR('五發精度與更新日誌', '5-Shot Accuracy and What\'s New'), items: [
     TR('一般任務打完會顯示彈著圖、平均離靶心和五發散布', 'Missions now end with an impact chart, your average distance from center and your group size'),
     TR('每一關會保留你的最佳精度', 'Your best accuracy is kept for each mission'),
-    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]}
+    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]},
+  {date: '2026-12-19', title: TR('特別任務：人質救援', 'Special Missions: Hostage Rescue'), items: [
+    TR('任務頁新增 12 關特別任務，場景有城市、深山、峽谷、雪山、沙漠和夜晚', '12 special missions in the city, mountains, canyon, snow, desert and at night'),
+    TR('所有劫匪倒下就過關，打到人質就失敗', 'Stop every robber to pass; hitting a hostage fails the mission'),
+    TR('每關 1 顆星，跟一般任務的星星一起算', 'Each one gives 1 star, added to your total')]},
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
-    ${CHANGELOG.slice(0, 3).map((u, i) => `<div class="logItem"><div class="muted">${u.date}${i ? '' : `<span class="accNew">${TR('最新', 'Latest')}</span>`}</div><b>${u.title}</b><ul>${u.items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}
+    ${CHANGELOG.slice(0, 6).map((u, i) => `<div class="logItem"><div class="muted">${u.date}${i ? '' : `<span class="accNew">${TR('最新', 'Latest')}</span>`}</div><b>${u.title}</b><ul>${u.items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}
     <div class="btns qzNav"><button class="primary" id="bBack">${TR('返回', 'Back')}</button></div></div>`);
   $('#bBack').onclick = showMenu;
 }
 function showMenu(){
   const r = equipped();
-  const total = starsTotal(), max = LEVELS.length * 3 + SPECIALS.length;
+  const total = starsTotal(), max = LEVELS.length * 3 + SPECIALS.length + MOVERS.length * 3;
   openOverlay(`<div class="modal title">
     <div class="ttl">
       <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
@@ -3031,14 +3133,16 @@ function showLevels(){
     lv += '</div>';
   });
   if(lvTab === 'sp') lv = `<p class="muted" style="margin:4px 0 10px">${TR('人質救援：讓所有劫匪倒下就過關，打到人質就失敗。每關 1 顆星，跟一般任務的星星一起算。', 'Hostage rescue: stop every robber to pass; hitting a hostage fails. Each mission gives 1 star, added to your total.')}</p><div class="levels">` + SPECIALS.map((M, i) => `<button class="lv" data-sp="${i}"><div class="n">${M.place} · ${M.dist} m${M.time ? ' · ⏱ ' + mmss(M.time) : ''}</div><div class="t">${i + 1}. ${M.name}</div><div class="sg">${TR(`劫匪 ${M.figs.filter(f => f.r === 'bad').length} · 人質 ${M.figs.filter(f => f.r === 'hos').length} · 子彈 ${M.rounds}`, `Robbers ${M.figs.filter(f => f.r === 'bad').length} · Hostages ${M.figs.filter(f => f.r === 'hos').length} · Rounds ${M.rounds}`)}</div><div class="s">${(save.sp || {})[i] ? '★' : '☆'}</div></button>`).join('') + '</div>';
+  if(lvTab === 'mv') lv = `<p class="muted" style="margin:4px 0 10px">${TR('鋼板會左右移動，十字要放在靶的前方。每關 5 發，最多 3 顆星，算進總星數。', 'The plate moves side to side, so aim ahead of it. 5 shots per level, up to 3 stars, added to your total.')}</p><div class="levels">` + MOVERS.map((M, i) => { const st = (save.mv || {})[i] || 0; return `<button class="lv" data-mv="${i}"><div class="n">${M.dist.toLocaleString()} m · ${M.mv.v} m/s</div><div class="t">${i + 1}. ${M.name}</div><div class="s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></button>`; }).join('') + '</div>';
   openOverlay(`<div class="modal">
     <h2>${TR(`選擇任務`, `Choose a mission`)}</h2>
-    <div class="lvTabs"><button data-lt="main" class="${lvTab === 'main' ? 'primary' : ''}">${TR('一般任務', 'Missions')} <small>★ ${starsTotal() - spDone()} / ${LEVELS.length * 3}</small></button><button data-lt="sp" class="${lvTab === 'sp' ? 'primary' : ''}">${TR('特別任務', 'Special missions')} <small>★ ${spDone()} / ${SPECIALS.length}</small></button></div>
+    <div class="lvTabs"><button data-lt="main" class="${lvTab === 'main' ? 'primary' : ''}">${TR('一般任務', 'Missions')} <small>★ ${starsTotal() - spDone() - mvStars()} / ${LEVELS.length * 3}</small></button><button data-lt="sp" class="${lvTab === 'sp' ? 'primary' : ''}">${TR('特別任務', 'Special missions')} <small>★ ${spDone()} / ${SPECIALS.length}</small></button><button data-lt="mv" class="${lvTab === 'mv' ? 'primary' : ''}">${TR('移動靶', 'Moving targets')} <small>★ ${mvStars()} / ${MOVERS.length * 3}</small></button></div>
     <div class="muted">${TR(`使用中的槍：${equipped().name}（${equipped().cal}）。建議口徑只是參考，用什麼槍由你決定。`, `Current rifle: ${equipped().name} (${equipped().cal}). Suggested calibers are only advice. Use whatever you like. `)}</div>
     <div class="lvScroll">${lv}</div>
     <div class="btns"><button id="lBack">${TR(`返回`, `Back`)}</button><button id="lArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
   </div>`);
   overlay.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { lvTab = b.dataset.lt; showLevels(); });
+  overlay.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => showMvBrief(+b.dataset.mv));
   overlay.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => showSpBrief(+b.dataset.sp));
   overlay.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => showBrief(+b.dataset.lv));
   overlay.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { closeOverlay(); startTutorial(+b.dataset.tut); });
@@ -3553,12 +3657,12 @@ function showEndBar(on){
   b.innerHTML = endBtns();
   bindEnd(b);
 }
-function endBtns(){ return `<button class="primary" data-end="retry">${TR(`↻ 再來一次`, `↻ Try again`)}</button>${(S.sp ? spIdx + 1 < SPECIALS.length && (save.sp || {})[spIdx] : levelIdx + 1 < LEVELS.length && save.progress[levelIdx]) ? '<button data-end="next">' + TR('下一關', 'Next level') + '</button>' : ''}<button data-end="menu">${TR(`選單`, `Menu`)}</button>`; }
+function endBtns(){ return `<button class="primary" data-end="retry">${TR(`↻ 再來一次`, `↻ Try again`)}</button>${(S.sp ? spIdx + 1 < SPECIALS.length && (save.sp || {})[spIdx] : mvIdx >= 0 ? mvIdx + 1 < MOVERS.length && (save.mv || {})[mvIdx] : levelIdx + 1 < LEVELS.length && save.progress[levelIdx]) ? '<button data-end="next">' + TR('下一關', 'Next level') + '</button>' : ''}<button data-end="menu">${TR(`選單`, `Menu`)}</button>`; }
 function bindEnd(el){
   el.querySelectorAll('[data-end]').forEach(x => x.onclick = () =>
-    x.dataset.end === 'retry' ? retryLevel() : x.dataset.end === 'next' ? (S.sp ? showSpBrief(spIdx + 1) : showBrief(levelIdx + 1)) : showMenu());
+    x.dataset.end === 'retry' ? retryLevel() : x.dataset.end === 'next' ? (S.sp ? showSpBrief(spIdx + 1) : mvIdx >= 0 ? showMvBrief(mvIdx + 1) : showBrief(levelIdx + 1)) : showMenu());
 }
-function restartCurrent(){ if(spIdx >= 0) startSpecial(spIdx); else if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
+function restartCurrent(){ if(mvIdx >= 0) startMover(mvIdx); else if(spIdx >= 0) startSpecial(spIdx); else if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
 function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
 function startFree(){ buildScenario(free, -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
 
@@ -3785,14 +3889,14 @@ const MOBILE_HELP = `<h4>${TR(`操作（手機）`, `Controls (phone)`)}</h4><di
 function setLang(l){
   if((l === 'en') === EN && prefs.lang) return;
   prefs.lang = l; persist();
-  try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx, sp: spIdx})); }catch(e){}
+  try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx, sp: spIdx, mv: mvIdx})); }catch(e){}
   location.reload();
 }
 let resume = null;
 try{ resume = JSON.parse(sessionStorage.getItem('resume')); sessionStorage.removeItem('resume'); }catch(e){}
 if(resume){
   overlay.classList.add('hidden');
-  if(resume.sp >= 0) startSpecial(resume.sp); else if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
+  if(resume.mv >= 0) startMover(resume.mv); else if(resume.sp >= 0) startSpecial(resume.sp); else if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
   setTab('settings'); $('#panel').classList.remove('hidden'); resize();
 } else { showMenu(); lbFirstRun(); }
 requestAnimationFrame(frame);
