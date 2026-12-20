@@ -34,6 +34,7 @@
   #hud{position:absolute;left:0;right:0;bottom:0;height:124px;display:flex;align-items:flex-end;gap:14px;padding:10px 14px;
     background:linear-gradient(180deg,transparent,rgba(7,9,11,.92) 35%);pointer-events:none}
   #hud > *{pointer-events:auto}
+  body.replay :is(#topinfo,#hint,#hud,#toast,#trajCard,#tutCard,#endBar,#mCtl),body.replay.mobile #panel{visibility:hidden !important}
   .card{background:rgba(16,20,25,.92);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
   #windCard{display:flex;gap:8px;align-items:center}
   #windCard canvas{display:block}
@@ -525,7 +526,7 @@ const CLOCK_NAMES = {12:TR('12 點（迎面）', "12 o'clock (headwind)"),1:TR('
 const SAVE_KEY = 'sniper-ballistics-v1';
 let save = {progress:{}, prefs:{}, free:null};
 try{ Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }catch(e){}
-const prefs = Object.assign({unit:'MIL', vol:20, amb:60, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true}, save.prefs);
+const prefs = Object.assign({unit:'MIL', vol:20, amb:60, timeScale:1, quality:.5, sens:1, showLast:true, trajAnim:true, replay:'all'}, save.prefs);
 function persist(){ save.prefs = prefs; try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} if(typeof lbSync === 'function') lbSync(); }
 
 function starsTotal(){ let n = 0; for(const k in save.progress) n += save.progress[k] || 0; for(const k in save.sp) n += save.sp[k] ? 1 : 0; return n + mvStars(); }     // 一般任務＋特別任務＋移動靶
@@ -650,7 +651,7 @@ function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
-  levelIdx = idx; tutIdx = tIdx; spIdx = sIdx; mvIdx = mIdx;
+  levelIdx = idx; tutIdx = tIdx; spIdx = sIdx; mvIdx = mIdx; repClear();
   S = {
     mv: src.mv || null, theme: src.theme,
     name: mIdx >= 0 ? TR(`移動靶 ${mIdx+1} · ${src.name}`, `Moving ${mIdx+1} · ${src.name}`) : sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
@@ -977,7 +978,7 @@ function mvFinish(){
   save.mv = save.mv || {};
   if(stars > (save.mv[mvIdx] || 0)){ save.mv[mvIdx] = stars; persist(); }
   const after = starsTotal(); newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
-  setTimeout(() => { if(S === sc) showMvEnd(stars, hits); }, 2600);
+  setTimeout(() => { afterRep(() => { if(S === sc) showMvEnd(stars, hits); }); }, 2600);
 }
 function showMvEnd(stars, hits){
   const i = mvIdx, next = stars > 0 && i + 1 < MOVERS.length;
@@ -1810,7 +1811,7 @@ function fire(){
   const lead = m1 ? {hold: v.y * S.dist - m0.z, move: tz - m0.z, dir: m0.dir, dir2: m1.dir} : null;
   const boreY = S.dist * Math.tan(elev) - cart.sh;
   shot = {act, base, wOnly, cOnly, hit, impact, atT, short, comps, winds, cor, dv, aimErr,
-    elev, yaw, dialE, dialW, unit: prefs.unit, fig, ref, lead, t0: T, n: shotsUsed + 1,
+    elev, yaw, dialE, dialW, unit: prefs.unit, fig, ref, lead, sp0: spT, t0: T, n: shotsUsed + 1,
     drop: base.at ? boreY - base.at.y : null, boreY};
   shotsUsed++;
   state = 'flight';
@@ -1823,7 +1824,8 @@ function fire(){
 function onImpact(){
   const s = shot;
   state = 'cycling';
-  setTimeout(() => { if(state === 'cycling') state = 'ready'; refreshHUD(); }, 900);
+  setTimeout(() => { if(state === 'cycling' && !rep) state = 'ready'; refreshHUD(); }, 900);
+  if(repWanted(s)) rep = {s, at: T + .6, t: 0, on: false, q: []};
   const p = s.impact;
   if(S.sp){ /* 見 spImpact */ }
   else if(s.hit){
@@ -1831,7 +1833,7 @@ function onImpact(){
     plateHits.push({y: p.y, z: p.z - (s.ref ? s.ref.z : 0)});
     if(S.target !== 'paper') plateSwing = T;
     const delay = S.dist / 343;
-    if(S.target !== 'paper') setTimeout(playDing, delay * 1000);
+    if(S.target !== 'paper') setTimeout(() => { if(rep && rep.s === s) rep.owed = true; else if(!s.rang) playDing(); }, delay * 1000);
   } else {
     if(p.x < hill.h0 || hill.slope * (p.x - hill.h0) <= ridgeAt(p.z / p.x)) effects.push({type: 'dust', x: p.x, y: p.y, z: p.z, t0: T});   // 飛過山頭的看不到塵土
   }
@@ -1857,7 +1859,7 @@ function onImpact(){
       newUnlocks = RIFLES.filter(r => r.unlock > before && r.unlock <= after);
     }
     const sc = S;
-    setTimeout(() => { if(S === sc) showLevelEnd(stars > 0, stars, hits); }, 2600);
+    setTimeout(() => { afterRep(() => { if(S === sc) showLevelEnd(stars > 0, stars, hits); }); }, 2600);
   }
 }
 
@@ -1956,14 +1958,15 @@ const TUTORIALS = [
    {text: () => TR('對準鋼板，屏息、開槍', 'Aim at the plate, hold your breath and fire'), shot: s => s.hit || TR('沒打中：看「結果」分頁的「風偏」那一行', 'Missed: check the Wind line in the Result tab')},
   ],
   done: TR('基礎都學會了！接下來的關卡會有陣風、更遠的距離，還有地球自轉。後面還有兩課：小功能和移動靶。', 'You know the basics! The levels ahead bring gusts, longer distances and the turning Earth. Two more lessons follow: extras and moving targets.')},
- {name: TR('小功能與設定', 'Extras and Settings'), dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
-  desc: TR('認識彈道動畫和環境音。這些都可以關掉，不影響成績。', 'Meet the trajectory animation and the ambient sounds. You can turn them all off without affecting your score.'),
+ {name: TR('小功能與設定', 'Extras and Settings'), rep: true, dist: 100, plateR: .2, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
+  desc: TR('認識命中重播、彈道動畫和環境音。這些都可以關掉，不影響成績。', 'Meet the hit replay, the trajectory animation and the ambient sounds. You can turn them all off without affecting your score.'),
   steps: [
-   {text: () => TR('打中鋼板。開槍後會跳出「彈道動畫」，畫出子彈怎麼飛', 'Hit the plate. After you fire, the trajectory animation shows how the bullet flew'), shot: s => s.hit || TR('沒打中，再試一次', 'Missed. Try again')},
-   {text: () => MOBILE ? TR('按右邊的「軌跡」，把彈道動畫收起來（再按一次會回來）', 'Tap Path on the right to hide the trajectory animation (tap again to bring it back)') : TR('按 V 把彈道動畫收起來（再按一次會回來）', 'Press V to hide the trajectory animation (press it again to bring it back)'), frame: () => trajHidden || !prefs.trajAnim},
+   {text: () => TR('打中鋼板。鏡頭會跟著子彈飛過去，這就是「命中重播」', 'Hit the plate. The camera follows the bullet: this is the hit replay'), frame: () => S.repN > 0},
+   {text: () => MOBILE ? TR('再打中一次，重播時點一下畫面就能跳過', 'Hit it again, and tap the screen during the replay to skip it') : TR('再打中一次，重播時點一下滑鼠或按任意鍵就能跳過', 'Hit it again, and click or press any key during the replay to skip it'), frame: () => S.repSkip > 0},
+   {text: () => MOBILE ? TR('開槍後的小圖是「彈道動畫」。按右邊的「軌跡」把它收起來（再按一次會回來）', 'The small chart after each shot is the trajectory animation. Tap Path on the right to hide it (tap again to bring it back)') : TR('開槍後的小圖是「彈道動畫」。按 V 把它收起來（再按一次會回來）', 'The small chart after each shot is the trajectory animation. Press V to hide it (press it again to bring it back)'), frame: () => trajHidden || !prefs.trajAnim},
    {text: () => TR('打開右邊的「設定」分頁', 'Open the Settings tab on the right'), frame: () => curTab === 'settings'},
-   {text: () => TR('動一下「環境音」、「彈道動畫」或「上一發標記」其中一個。不喜歡就關掉，隨時可以改回來', 'Change one of these: Ambience, Trajectory animation or Mark last shot. Turn off anything you don\'t like; you can change it back anytime'),
-    frame: () => { const k = [prefs.amb, prefs.trajAnim, prefs.showLast].join(); if(S.snap == null) S.snap = k; return k !== S.snap; }},
+   {text: () => TR('動一下「命中重播」、「環境音」或「彈道動畫」其中一個。不喜歡就關掉，隨時可以改回來', 'Change one of these: Hit replay, Ambience or Trajectory animation. Turn off anything you don\'t like; you can change it back anytime'),
+    frame: () => { const k = [prefs.replay, prefs.amb, prefs.trajAnim, prefs.showLast].join(); if(S.snap == null) S.snap = k; return k !== S.snap; }},
   ],
   done: TR('不想看、不想聽的都可以在「設定」關掉。主選單還有「更新日誌」，會寫最近加了什麼。', 'Anything you don\'t want to see or hear can be turned off in Settings. What\'s New in the main menu lists the latest changes.')},
  {name: TR('移動靶', 'Moving Targets'), dist: 200, plateR: .28, mv: {amp: 4, v: 1.2}, winds: NOWIND, gust: false, showWind: true, lat: 25, az: 0, temp: 22, alt: 50,
@@ -1999,7 +2002,7 @@ function tutAdvance(){
     save.tut = save.tut || {}; save.tut[tutIdx] = true; persist();
     renderTutCard();
     const sc = S;
-    setTimeout(() => { if(S === sc) showTutDone(); }, 1800);   // 這段時間內已經重新開始的話就不跳視窗
+    setTimeout(() => { afterRep(() => { if(S === sc) showTutDone(); }); }, 1800);   // 這段時間內已經重新開始的話就不跳視窗
   } else { showToast(TR('✔ 完成！下一步', '✔ Done! Next step')); renderTutCard(); }
   if(curTab === 'mission') renderTab();
 }
@@ -2282,6 +2285,164 @@ document.addEventListener('visibilitychange', () => { if(!AC) return; if(documen
 for(const e of ['click', 'touchend', 'keydown']) document.addEventListener(e, ensureAudio, {capture: true, passive: true});
 
 // ================================================================
+//  命中重播：打中鋼板後，鏡頭跟在子彈後面飛到靶（只用在鋼板）
+//  背景用很小的圖算完再放大，遠處自然模糊；樹、靶、風向袋沿用場景裡的同一批
+// ================================================================
+let rep = null;            // {s 那一發, t 播放秒數, on, q 播完才做的事, aim}
+const REP_A = 1.5, REP_B = 1.4, REP_C = 1.3;      // 飛行、慢動作、命中後各幾秒
+const repOn = () => !!(rep && rep.on);
+const repImg = document.createElement('canvas');
+let repRes = 1;
+function repWanted(s){
+  if(!s.hit || S.sp || S.target === 'paper') return false;
+  if(S.tut) return !!S.tut.rep && (tutStep < 2 || prefs.replay !== 'off');
+  return prefs.replay === 'all' || (prefs.replay === 'last' && shotsUsed >= S.rounds);
+}
+const afterRep = fn => { if(rep) rep.q.push(fn); else fn(); };      // 結算視窗等重播播完才跳出來
+function repClear(){ rep = null; document.body.classList.remove('replay'); }
+function repStart(){
+  rep.on = true; rep.t = 0; rep.aim = {...aim}; rep.ms = rep.n = 0;
+  state = 'replay'; document.body.classList.add('replay');
+}
+function repEnd(skipped){
+  const r = rep; if(!r) return;
+  repClear();
+  if(r.on){ aim = r.aim; S.repN = (S.repN || 0) + 1; if(skipped) S.repSkip = (S.repSkip || 0) + 1; }
+  if(r.owed && !r.rang) playDing();
+  if(state === 'replay' || state === 'cycling') state = 'ready';
+  recoilT = 99; refreshHUD();
+  r.q.forEach(f => f());
+}
+function repFrame(dt){
+  if(!rep) return;
+  if(!overlay.classList.contains('hidden')) return repEnd();
+  if(!rep.on){ if(T >= rep.at){ if(state === 'cycling') repStart(); else repEnd(); } return; }
+  const t0 = rep.t, hit = REP_A + REP_B; rep.t += dt;
+  if(t0 < REP_A && rep.t >= REP_A && AC && prefs.vol > 0) ambWhoosh(AC, AC.destination, AC.currentTime, REP_B + .2, REP_B - .1, [500, 1500], .3 * prefs.vol / 100);
+  if(t0 < hit && rep.t >= hit){ rep.rang = rep.s.rang = true; playDing(); }
+  if(rep.t >= hit + REP_C) repEnd();
+}
+// 重播時任何點擊或按鍵都是「跳過」，不會開槍。屏息鍵常常還按著，所以不算
+for(const e of ['mousedown', 'touchstart', 'keydown', 'wheel']) window.addEventListener(e, v => {
+  if(!repOn()) return;
+  if(v.cancelable) v.preventDefault();
+  v.stopImmediatePropagation();
+  if(e === 'wheel' || v.repeat || /^(Shift|Control|Alt|Meta)/.test(v.code || '') || rep.t < .25) return;
+  repEnd(true);
+}, {capture: true, passive: false});
+
+// 子彈在距離 x 的位置（含旋轉偏移）
+function repAt(s, x){ const q = sampleX(s.act.path, Math.max(.01, x)) || s.act.path[s.act.path.length - 1]; return {t: q.t, v: q.v, y: q.y, z: q.z + (S.fxSpin ? spinDrift(q.t, S.gun.sg) : 0)}; }
+const mixN = (a, b, k) => a + (b - a) * k, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+// 播放時間 → 子彈位置與鏡頭
+function repCam(s, t){
+  const D = S.dist, near = Math.min(45, D * .3), L = D - near - 4, v1 = Math.min(near * 1.9 / REP_B, L / REP_A), f = Math.min(W, H * 1.9) * .95, r = S.plateR;
+  let x = D;
+  if(t < REP_A) x = 4 + v1 * t + (L - v1 * REP_A) * (1 - Math.pow(1 - t / REP_A, 3));
+  else if(t < REP_A + REP_B){ const w = 1 - (t - REP_A) / REP_B; x = D - near * (.25 * w + .75 * Math.pow(w, 2.2)); }
+  const stop = Math.max(2, Math.min(near * .8, 2 * r * f / (.42 * H))), a = x - 1.5, b = D - stop, k = ease((x - (D - near)) / near);
+  const cx = Math.min(a, b) - .8 * Math.log(1 + Math.exp(-Math.abs(a - b) / .8)), p = repAt(s, x), c = repAt(s, cx), tz = s.ref ? s.ref.z : 0;
+  const cam = {x: cx, y: Math.max(groundY(cx) + .3, c.y + mixN(.17, stop * .07, k)), z: c.z + mixN(.42, stop * .16, k), f};
+  const q = repAt(s, Math.min(D, x + 8)), dx = Math.min(D, x + 8) - cx;        // 先看著子彈前方，最後看著靶
+  cam.yaw = mixN((q.z - cam.z) / dx, (tz - cam.z) / (D - cx), k); cam.pitch = mixN((q.y - cam.y) / dx, -cam.y / (D - cx), k);
+  return {x, p, cam, k, after: t - REP_A - REP_B};
+}
+// 距離 X 的平面在這個鏡頭裡的投影，格式和瞄準鏡畫面用的一樣，所以靶和風向袋可以直接畫
+function repPlane(cam, X){
+  const d = X - cam.x;
+  return {g: {cx: W / 2, cy: H / 2, R: 1e5, ppr: cam.f * X / d, half: 1e3}, view: {y: (cam.z + cam.yaw * d) / X, p: (cam.y + cam.pitch * d) / X}};
+}
+// 地面、山坡、遠山、天空：和瞄準鏡背景同一套配色
+function repBack(cam, calm){
+  const rw = Math.round((MOBILE ? 190 : 320) * repRes), rh = Math.max(20, Math.round(rw * H / W)), th = scn.th, sd = scn.seed, A = .17, fc = fogCol(th), D0 = S.dist, o = [0, 0, 0];
+  if(repImg.width !== rw || repImg.height !== rh){ repImg.width = rw; repImg.height = rh; rep.img = null; }
+  const c = repImg.getContext('2d'); if(!rep.img){ rep.img = c.createImageData(rw, rh); rep.buf = new Uint32Array(rep.img.data.buffer); }
+  const m0 = [], m1 = [], px = W / rw / cam.f, h0 = hill.h0 - cam.x, up = cam.y + EYE, roadC = lit(th.p[0], .1), cloudC = th.wx === 'rain' ? [72, 78, 88] : lit(th.sky[1], .45), snowC = [236, 241, 248], sn = th.snow || 0, edgeC = (sn ? snowC : th.mt[1]).map((v, q) => v + (fc[q] - v) * .35);
+  for(let i = 0; i < rw; i++){ const u = (cam.yaw + (i + .5 - rw / 2) * px) / A; m0[i] = A * (.42 + .75 * ns(u * .55 + sd, 1.5) + .24 * ns(u * 1.9 + sd, 5.5)); m1[i] = A * (.72 + .95 * ns(u * .42 + sd + 80, 2.5) + .3 * ns(u * 1.6 + sd, 11.5)); }
+  for(let j = 0; j < rh; j++){
+    const e = cam.pitch + (rh / 2 - j - .5) * H / rh / cam.f, d1 = e < 0 ? up / -e : Infinity, flat = d1 < h0, d2 = e < hill.slope ? (up + hill.slope * h0) / (hill.slope - e) : Infinity, hg = hill.slope * (d2 - h0);
+    for(let i = 0; i < rw; i++){
+      const ph = cam.yaw + (i + .5 - rw / 2) * px, d = flat ? d1 : d2, wx = cam.x + d, lat = cam.z + ph * d;
+      if(flat || (d2 < 1e5 && hg >= 0 && (hg < hill.top * .5 || hg <= ridgeAt(lat / wx)))){
+        const g = flat ? th.g : th.h, a = flat ? ns(lat / 5 + sd, wx / 16) : ns(lat / 6 + sd, hg / 2.2 + 30), b = ns(lat / 26, wx / 60 + sd), w = Math.max(0, 1 - d * px / .35) * calm;
+        let v = .5 + (a - .5) * .7 + (b - .5) * .6 + (w ? (ns(lat / .45, wx / 1.2) - .5) * .7 * w : 0); v = v < 0 ? 0 : v > 1 ? 1 : v;
+        for(let q = 0; q < 3; q++) o[q] = g[0][q] + (g[1][q] - g[0][q]) * v;
+        const pk = (ns(lat / 11 + 60, wx / 42 + sd) * .75 + a * .25 - (1 - th.p[1] * 1.15)) * 5; if(pk > 0) mixTo(o, th.p[0], Math.min(.8, pk));
+        if(flat){ const rd = Math.abs(lat - scn.road.side * (1.6 + 6.5 * wx / D0) - Math.sin(wx / D0 * 8) * 2.2 * wx / D0) / scn.road.w; if(rd < 1.25) mixTo(o, roadC, Math.min(1, (1.25 - rd) * 3) * .7); }
+        mixTo(o, fc, 1 - Math.exp(-d / th.fd));
+      } else if(e < m0[i] || e < m1[i]){
+        const n = e < m0[i], u = ph / A, dp = ((n ? m0[i] : m1[i]) - e) / A, l = (ns(u * 4 + sd, dp * 6) - .5) * .7, m = n ? th.mt[0] : th.mt[1];
+        for(let q = 0; q < 3; q++) o[q] = m[q] * (1 + l);
+        if(sn && dp < sn * (n ? .28 : .5)) mixTo(o, snowC, .75);
+        mixTo(o, fc, Math.min(.8, (n ? .12 : .3) + Math.max(0, dp) * .42 + (th.fd < 3000 ? .4 : 0)));
+      } else {
+        const u = ph / A, v = e / A, su = Math.max(0, Math.min(1, (v - .5) / 2.6));
+        for(let q = 0; q < 3; q++) o[q] = th.sky[1][q] + (th.sky[0][q] - th.sky[1][q]) * su;
+        const cl = ns(u * .8 + sd, v * 2.4) * .6 + ns(u * 2.3, v * 6 + sd) * .4 - (.78 - th.cloud * .42); if(cl > 0) mixTo(o, cloudC, Math.min(.85, cl * 4));
+        const eg = 1 - (e - Math.max(m0[i], m1[i])) / (px * 1.6); if(eg > 0) mixTo(o, edgeC, eg);      // 山稜線柔邊，放大後才沒有鋸齒
+      }
+      rep.buf[j * rw + i] = 0xff000000 | Math.min(255, Math.max(0, o[2])) << 16 | Math.min(255, Math.max(0, o[1])) << 8 | Math.min(255, Math.max(0, o[0]));
+    }
+  }
+  c.putImageData(rep.img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(repImg, 0, 0, W, H);
+}
+// 子彈：從彈頭到彈尾一圈一圈疊起來，離鏡頭近的最後畫
+function repBullet(R){
+  const {cam, p, x, k} = R, s = mixN(1, .42, k), N = 26, q = repAt(rep.s, x + 1), sy = q.y - p.y, sz = q.z - p.z;
+  const at = u => { const d = (u - .5) * .34 * s, X = x + d - cam.x; return X < .15 ? null : {x: W / 2 + ((p.z + sz * d - cam.z) / X - cam.yaw) * cam.f, y: H / 2 - ((p.y + sy * d - cam.y) / X - cam.pitch) * cam.f, m: cam.f / X}; };
+  const tail = at(0);
+  if(tail) for(let i = 9; i > 0; i--){ const w = at(-i * .22); if(!w) continue; ctx.fillStyle = `rgba(235,240,245,${.07 * (1 - i / 11)})`; ctx.beginPath(); ctx.arc(w.x, w.y, (.03 + i * .006) * s * w.m, 0, 6.3); ctx.fill(); }
+  for(let i = N; i >= 0; i--){
+    const u = i / N, c = at(u); if(!c) continue;
+    const rr = Math.max(.6, .045 * s * c.m * (u < .14 ? .8 + u / .14 * .2 : u < .48 ? 1 : Math.pow(Math.max(0, 1 - Math.pow((u - .48) / .54, 2)), .8)));
+    const g = ctx.createLinearGradient(c.x - rr, c.y - rr, c.x + rr * .6, c.y + rr); g.addColorStop(0, '#ffe3b0'); g.addColorStop(.35, i ? '#d08a4a' : '#8d8f92'); g.addColorStop(1, i ? '#5a3217' : '#3c3e41');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, 6.3); ctx.fill();
+    if(u > .16 && u < .46 && rr > 5) for(let w = 0; w < 6; w++){ const a = rep.t * 26 + w * 1.047 + u * 2.2; ctx.fillStyle = 'rgba(60,30,12,.55)'; ctx.beginPath(); ctx.arc(c.x + Math.cos(a) * rr * .94, c.y + Math.sin(a) * rr * .94, rr * .09, 0, 6.3); ctx.fill(); }      // 膛線痕，看得出在旋轉
+  }
+}
+function drawReplay(){
+  const t00 = performance.now(), s = rep.s, R = repCam(s, rep.t), {cam} = R, hit = R.after >= 0;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  repBack(cam, rep.t < REP_A ? .2 + .8 * Math.pow(rep.t / REP_A, 6) : 1);
+  // 移動靶的時鐘和擺動借用場景變數，畫完就還原
+  const keep = [spT, plateSwing, plateHits];
+  spT = s.sp0 + (hit ? s.impact.t + R.after * .15 : R.p.t); plateSwing = hit ? T - R.after : -10; if(!hit) plateHits = plateHits.slice(0, -1);
+  const pr = props.filter(p => p.x - cam.x > 1.5); let n = 0;
+  const drawProp = p => { const {g, view} = repPlane(cam, p.x); if(p.type === 'target') drawTarget(g, view); else { const q = proj(g, view, p.x, groundY(p.x) + p.h, p.z); if(q.sx > -200 && q.sx < W + 200) drawFlag(ctx, q.sx, q.sy, q.m, windNow(p.zone), T + p.zone * 3, p.h); } };
+  for(const p of scn.items){
+    const d = p.x - cam.x; if(d < 2) break;                       // 由遠到近排好了，後面都在鏡頭後方
+    while(n < pr.length && pr[n].x > p.x) drawProp(pr[n++]);
+    const m = cam.f / d, w = p.w * m, h = p.h * m, x = W / 2 + ((p.z - cam.z) / d - cam.yaw) * cam.f, y = H / 2 - ((groundY(p.x) - cam.y) / d - cam.pitch) * cam.f;
+    if(h < 1.5 || x + w < 0 || x - w > W || y < 0 || y - h > H) continue;
+    const e = SPR.get(p.k, 1 - Math.exp(-p.x / scn.th.fd), scn.name);
+    ctx.globalAlpha = Math.min(1, (d - 2) / 4);
+    if(p.flip){ ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(e, -w / 2, y - h * .98, w, h); ctx.restore(); } else ctx.drawImage(e, x - w / 2, y - h * .98, w, h);
+    ctx.globalAlpha = 1;
+  }
+  while(n < pr.length) drawProp(pr[n++]);
+  [spT, plateSwing, plateHits] = keep;
+  drawWeather({cx: W / 2, cy: H / 2, R: Math.max(W, H) / 2});
+  // 速度線：往消失點集中，慢動作時淡掉
+  const sp = Math.max(0, 1 - rep.t / REP_A) * .5;
+  if(sp > .02){ ctx.strokeStyle = `rgba(240,245,250,${sp})`; ctx.lineWidth = 1.3; ctx.beginPath(); for(let i = 0; i < 26; i++){ const a = NS[i * 5 + 40] * 6.283, u = (NS[i * 3 + 7] + T * 2.4) % 1, r0 = (.28 + u * .7) * W * .62, r1 = r0 + 30 + u * 90; ctx.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1); } ctx.stroke(); }
+  if(!hit) repBullet(R);
+  else if(R.after < .5){       // 火花
+    const {g, view} = repPlane(cam, S.dist), q = proj(g, view, S.dist, s.impact.y, s.impact.z), a = 1 - R.after / .5, rr = S.plateR * q.m * (.25 + R.after * 1.6), gr = ctx.createRadialGradient(q.sx, q.sy, 0, q.sx, q.sy, rr);
+    gr.addColorStop(0, `rgba(255,250,215,${a})`); gr.addColorStop(1, 'rgba(255,180,70,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.sx, q.sy, rr, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = `rgba(255,220,140,${a})`; ctx.lineWidth = 2; ctx.beginPath(); for(let i = 0; i < 14; i++){ const b = NS[i + 300] * 6.283, l = rr * (.6 + NS[i + 330]); ctx.moveTo(q.sx + Math.cos(b) * l * .5, q.sy + Math.sin(b) * l * .5); ctx.lineTo(q.sx + Math.cos(b) * l, q.sy + Math.sin(b) * l); } ctx.stroke();
+  }
+  // 上下黑邊與文字
+  const bar = Math.max(30, H * .085), off = s.atT ? Math.hypot(s.atT.y, s.atT.z) : 0; ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+  ctx.font = 'bold 15px "Microsoft JhengHei",sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = hit ? '#8fe08c' : '#f2b23a';
+  ctx.fillText(hit ? TR(`命中！${S.dist.toLocaleString()} m · 飛行 ${s.impact.t.toFixed(2)} 秒 · 離靶心 ${cm(off)}`, `Hit! ${S.dist.toLocaleString()} m · ${s.impact.t.toFixed(2)} s flight · ${cm(off)} from center`) : `${Math.round(R.x).toLocaleString()} m · ${Math.round(R.p.v)} m/s`, W / 2, H - bar / 2);
+  ctx.font = '13px "Microsoft JhengHei",sans-serif'; ctx.fillStyle = '#8b96a3'; ctx.fillText(MOBILE ? TR('命中重播 · 點一下跳過', 'Hit replay · tap to skip') : TR('命中重播 · 點一下或按任意鍵跳過', 'Hit replay · click or press any key to skip'), W / 2, bar / 2);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const fade = Math.max(0, 1 - rep.t / .18, 1 - (REP_A + REP_B + REP_C - rep.t) / .18); if(fade > 0){ ctx.fillStyle = `rgba(5,6,7,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  rep.ms += performance.now() - t00; if(++rep.n === 12){ if(rep.ms / 12 > 14) repRes = Math.max(.45, repRes * .75); rep.n = rep.ms = 0; }      // 太慢就把背景算小一點
+}
+
+// ================================================================
 //  主迴圈
 // ================================================================
 function frame(now){
@@ -2300,7 +2461,8 @@ function frame(now){
   if(keys.ArrowUp) aim.p += step; if(keys.ArrowDown) aim.p -= step;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, W, H);
-  if(S){
+  if(S && repOn()) drawReplay();
+  else if(S){
     const view = viewDir();
     drawScene(view, g);
     // 滑鼠沒鎖定時提示（例如按了 Esc 之後）
@@ -2323,6 +2485,7 @@ function frame(now){
     ambFrame();
     perfFrame(dt, performance.now() - t0);
   }
+  if(S){ if(repOn()){ tutFrame(dt); ambFrame(); } repFrame(dt); }
   requestAnimationFrame(frame);
 }
 
@@ -2663,6 +2826,7 @@ function settingsHTML(){
     <div class="row"><label>${TR(`滑鼠靈敏度`, `Sensitivity`)}</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.1" value="${prefs.sens}"></div>
     <div class="row"><label>${TR(`畫質`, `Quality`)}</label><select id="sQ">${[[.35, TR('低（較順）', 'Low (smoother)')], [.5, TR('中', 'Mid')], [.75, TR('高', 'High')]].map(o => `<option value="${o[0]}" ${prefs.quality == o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
     <div class="row"><label>${TR(`上一發標記`, `Mark last shot`)}</label><input id="sLast" type="checkbox" ${prefs.showLast ? 'checked' : ''}></div>
+    <div class="row"><label>${TR(`命中重播`, `Hit replay`)}</label><select id="sRep">${[['all', TR('每次命中', 'Every hit')], ['last', TR('只播最後一發', 'Last shot only')], ['off', TR('關閉', 'Off')]].map(o => `<option value="${o[0]}" ${prefs.replay === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
     <div class="row"><label>${TR(`彈道動畫`, `Trajectory animation`)}</label><input id="sTraj" type="checkbox" ${prefs.trajAnim ? 'checked' : ''}><span class="muted">${TR(`每次開槍都顯示（V 鍵臨時開關）`, `Shown on every shot (V toggles it)`)}</span></div>
     <h4>${TR(`射擊環境 `, `Environment `)}${lock ? '<span class="muted">' + TR('（關卡模式不能改，到自由練習可以自訂）', '(locked in levels; customize it in Free Practice)') + '</span>' : ''}</h4>
     <div class="row"><label>${TR(`使用的槍`, `Rifle`)}</label><span>${S.gun.name}</span><button id="fArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
@@ -2693,6 +2857,7 @@ function bindSettings(){
   on('sSens', 'input', e => { prefs.sens = +e.target.value; persist(); });
   on('sQ', 'change', e => { prefs.quality = +e.target.value; persist(); });
   on('sLast', 'change', e => { prefs.showLast = e.target.checked; persist(); });
+  on('sRep', 'change', e => { prefs.replay = e.target.value; persist(); });
   on('sTraj', 'change', e => { prefs.trajAnim = e.target.checked; trajHidden = false; persist(); });
   on('fArmory', 'click', () => showArmory(true));
   if(scored() || S.sp) return;
@@ -3076,6 +3241,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-20', title: TR('命中重播', 'Hit Replay'), items: [
+    TR('打中鋼板後，鏡頭會跟著子彈飛到靶，最後一段放慢', 'After you hit a plate, the camera follows the bullet to the target and slows down at the end'),
+    TR('點一下就能跳過；「設定」可以改成只播最後一發或關閉', 'Tap to skip. In Settings you can show it for the last shot only or turn it off'),
+    TR('新手教學第 6 課會教怎麼用', 'Lesson 6 of the tutorial shows how it works')]},
   {date: '2026-12-20', title: TR('存檔備份', 'Backup'), items: [
     TR('主選單新增「存檔備份」，產生一組備份碼，換手機也能接著玩', 'New Backup page in the main menu: make a code and continue on another device'),
     TR('星星、精度、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
@@ -3094,11 +3263,7 @@ const CHANGELOG = [
   {date: '2026-12-19', title: TR('每關精度排行榜', 'Accuracy Leaderboard for Every Level'), items: [
     TR('30 個一般任務各有自己的排行榜，比平均離靶心多遠', 'Each of the 30 missions has its own leaderboard, ranked by average distance from center'),
     TR('看得到每位玩家的平均、五發散布和命中幾發', 'See every player\'s average, group size and hits'),
-    TR('結算畫面、關卡說明和排行榜都可以打開', 'Open it from the results window, the briefing or the leaderboard')]},
-  {date: '2026-12-19', title: TR('五發精度與更新日誌', '5-Shot Accuracy and What\'s New'), items: [
-    TR('一般任務打完會顯示彈著圖、平均離靶心和五發散布', 'Missions now end with an impact chart, your average distance from center and your group size'),
-    TR('每一關會保留你的最佳精度', 'Your best accuracy is kept for each mission'),
-    TR('主選單重新排列，並新增更新日誌', 'Reorganized the main menu and added this What\'s New page')]}
+    TR('結算畫面、關卡說明和排行榜都可以打開', 'Open it from the results window, the briefing or the leaderboard')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
