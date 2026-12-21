@@ -4426,7 +4426,8 @@ function drawGunPhoto(c, im, locked){
 }
 function drawRifle(c, r, locked){
   if(!c) return;
-  const im = r.mod ? null : gunImg(r.id);      // 模組的槍沒有照片，用程式畫
+  let im = r.mod ? null : gunImg(r.quiet && !r.ev ? r.id + '_s' : r.id);      // 模組的槍沒有照片，用程式畫；裝消音器用消音版照片
+  if(im && r.quiet && im.complete && !im.naturalWidth) im = gunImg(r.id);      // 消音版圖載不到就用原圖
   if(im && im.complete && im.naturalWidth){
     drawGunPhoto(c, im, locked);
     if(r.modded && !locked && c.id){      // 改裝過：右上角標「已改裝」（倉庫卡片本來就有文字標籤，不重複）
