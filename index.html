@@ -488,10 +488,12 @@ const RIFLES = [
 ];
 const CARTS = {};
 for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
-// 活動關卡專用的槍（不在倉庫、不能改裝）；T112 用倉庫那把的原廠規格
+// 活動關卡專用的槍（不在倉庫、不能改裝）。T112 步槍是 5.56mm 的新步槍，跟倉庫裡 12.7mm 的 T112 狙擊槍同名不同槍
 const EV_GUNS = [
   {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:1.3, sway:1.0, magMin:1, magMax:4, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 5.56mm 突擊步槍，配內紅點瞄具（最多 4 倍）。', "Taiwan's standard 5.56mm service rifle with a red-dot sight (up to 4×).")},
+  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:1.2, sway:.95, magMin:1, magMax:4, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
+   desc:TR('205 廠新一代 5.56mm 步槍，要取代 T91：多邊形膛線、全長導軌與 M-LOK 護木，配 1–4 倍瞄具，比 T91 更準。', "The 205th Arsenal's new 5.56mm rifle replacing the T91: polygonal rifling, full-length rail and M-LOK handguard, a 1–4× optic, and more accurate than the T91.")},
   {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:1.8, sway:1.3, magMin:1, magMax:1.5, turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 9mm 手槍，25 m 歸零。', "Taiwan's standard 9mm service pistol, zeroed at 25 m.")},
 ];
@@ -2346,7 +2348,7 @@ function playThump(f, a, len, echo){
   g.gain.setValueAtTime(a * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   o.connect(g); g.connect(AC.destination); if(echo) echoOut(g, echo); o.start(t); o.stop(t + len + .05);
 }
-const SEMI = ['m107', 'm82', 'repr', 't91', 't75k3'];      // 半自動，不用拉槍機
+const SEMI = ['m107', 'm82', 'repr', 't91', 't112r', 't75k3'];      // 半自動，不用拉槍機
 function playShot(){
   const v = prefs.vol / 100; if(v <= 0 || !S) return;
   const kind = sfxKind(S.gun), list = SFX[kind], heavy = kind === 'heavy' ? 1 : kind === 'magnum' ? .5 : 0, ec = {heavy, dist: S.dist};
@@ -3537,7 +3539,7 @@ function showQuizResult(){
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
-    TR('主選單新增「活動關卡」：可以用 T91 步槍、T112、T75K3 手槍，玩「多目標速射」和「遠距挑戰」', 'New "Events" in the main menu: use the T91 rifle, the T112 or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
+    TR('主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、T75K3 手槍，玩「多目標速射」和「遠距挑戰」', 'New "Events" in the main menu: use the T91 rifle, the T112 rifle or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
     TR('活動不拿星星、不影響狙擊排行，另外有自己的活動排行榜', 'Events give no stars and do not affect the sniper leaderboard; they have their own event leaderboard')]},
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
@@ -4063,13 +4065,13 @@ const GUN_ART = (() => {
   };
 })();
 // ================================================================
-//  活動關卡：T91／T112／T75K3，多目標速射與遠距挑戰。單純好玩：不拿星星、不算進狙擊的統計，有自己的排行
+//  活動關卡：T91／T112 步槍／T75K3，多目標速射與遠距挑戰。單純好玩：不拿星星、不算進狙擊的統計，有自己的排行
 // ================================================================
-const EV_GUN_IDS = ['t91', 't112', 't75k3'], EV_LIVES = 3;
+const EV_GUN_IDS = ['t91', 't112r', 't75k3'], EV_LIVES = 3;
 // m 多目標：距離與靶半徑；l 遠距挑戰：起始距離、每次加多少、起始靶半徑
 const EV_CFG = {
   t91:   {m: {dist: 100, r: .2, n: 6, rounds: 12}, l: {d0: 100, step: 50, r: .25}},
-  t112:  {m: {dist: 400, r: .4, n: 6, rounds: 12}, l: {d0: 400, step: 150, r: .5}},
+  t112r: {m: {dist: 150, r: .22, n: 6, rounds: 12}, l: {d0: 150, step: 50, r: .27}},
   t75k3: {m: {dist: 15, r: .1, n: 6, rounds: 12}, l: {d0: 15, step: 5, r: .12}},
 };
 const EV_MODE = {m: {n: TR('多目標速射', 'Multi-target Speed'), d: TR('一排 6 個鋼板，全部打倒越快越好。從第一槍開始計時，只有 12 發。', 'Six plates in a row: knock them all down as fast as you can. The clock starts at your first shot, and you have 12 rounds.')},
@@ -4083,7 +4085,7 @@ const evTime = ev => ev.t0 ? ((ev.tEnd || performance.now()) - ev.t0) / 1000 : 0
 const evFmt = (mode, gun, v) => v == null ? '—' : mode === 'm' ? (v / 100).toFixed(2) + TR(' 秒', ' s') : TR(`${v} 個（${evDistAt(gun, v - 1)} m）`, `${v} (${evDistAt(gun, v - 1)} m)`);
 const evBetter = (mode, a, b) => b == null || (mode === 'm' ? a < b : a > b);
 // 上傳用：m.t91.1234,l.t112.7
-function evStr(){ return Object.entries(save.ev || {}).filter(([k, v]) => /^[ml][.](t91|t112|t75k3)$/.test(k) && v > 0).map(([k, v]) => k + '.' + v).join(','); }
+function evStr(){ return Object.entries(save.ev || {}).filter(([k, v]) => /^[ml][.](t91|t112r|t75k3)$/.test(k) && v > 0).map(([k, v]) => k + '.' + v).join(','); }
 function evParse(t){ const o = {}; for(const q of String(t || '').split(',')){ const m = /^([ml][.][a-z0-9]+)[.](\d{1,6})$/.exec(q); if(m) o[m[1]] = +m[2]; } return o; }
 function evPlates(src){
   const n = src.evN, r = src.plateR, sp = Math.max(r * 3.4, src.dist * .012), rnd = rng(Math.round(Math.random() * 1e6));
