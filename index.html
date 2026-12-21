@@ -2170,11 +2170,103 @@ function sfxEl(name){
   return sfxCache[name];
 }
 function sfxKind(g){ return g.quiet ? 'suppressed' : g.mass >= .02 ? 'heavy' : g.mass >= .0139 ? 'magnum' : 'medium'; }
-function preloadSfx(){ if(S) for(const n of SFX[sfxKind(S.gun)]) sfxEl(n); }
+function preloadSfx(){ if(S) for(const n of SFX[sfxKind(S.gun)]){ sfxEl(n); sndGet(n + '.wav'); } ['gen_body_heavy.mp3', 'gen_body_magnum.mp3', 'gen_bolt.mp3', 'gen_casing.mp3', 'gen_plate.mp3'].forEach(sndGet); }
 let sfxAlt = 0;
+// ---------------- 用 Web Audio 播的音效（可以加回音）----------------
+// 檔案讀成 AudioBuffer；讀不到（例如直接開本機檔案）就退回原本的播放方式
+const SND = {};
+function sndGet(name){
+  if(!AC) return null;
+  if(SND[name] === undefined){
+    SND[name] = null;
+    fetch('sounds/' + name).then(r => { if(!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(buf => SND[name] = buf).catch(() => SND[name] = false);
+  }
+  return SND[name] || null;
+}
+// 各地圖的回音：slap 是一次一次的反彈 [延遲秒, 大小]，tail 是殘響長度，wet 殘響大小，tone 越小越悶
+const ECHO = {
+  meadow:  {slap: [[.95, .14]], tail: 1.5, wet: .16, tone: 2400},
+  summer:  {slap: [[1.1, .12]], tail: 1.5, wet: .15, tone: 2400},
+  pampas:  {slap: [[2.0, .08]], tail: 1.2, wet: .10, tone: 2000},
+  tundra:  {slap: [[1.8, .08]], tail: 1.2, wet: .10, tone: 1700},
+  desert:  {slap: [[2.3, .06]], tail: 1.0, wet: .08, tone: 1800},
+  snow:    {slap: [[1.4, .07]], tail: .9,  wet: .07, tone: 1400},
+  plateau: {slap: [[1.6, .16], [2.9, .09]], tail: 2.4, wet: .18, tone: 1600},
+  valley:  {slap: [[.5, .30], [1.15, .22], [1.95, .13], [2.9, .07]], tail: 3.2, wet: .30, tone: 1800},
+  canyon:  {slap: [[.36, .36], [.82, .30], [1.4, .22], [2.25, .14], [3.2, .08]], tail: 4, wet: .36, tone: 1600},
+  dusk:    {slap: [[.62, .24], [1.5, .15], [2.6, .08]], tail: 2.6, wet: .24, tone: 1800},
+  autumn:  {slap: [], tail: 1.9, wet: .24, tone: 2200},
+  tropic:  {slap: [], tail: 2.0, wet: .28, tone: 2600},
+  fog:     {slap: [], tail: 2.3, wet: .28, tone: 1300},
+  storm:   {slap: [[1.2, .10]], tail: 2.2, wet: .18, tone: 1100},
+  city:    {slap: [[.07, .34], [.16, .27], [.29, .21], [.47, .15], [.78, .10]], tail: 2.2, wet: .28, tone: 3000},
+  night:   {slap: [[.08, .32], [.18, .25], [.33, .19], [.55, .12]], tail: 2.4, wet: .28, tone: 2600},
+};
+const irCache = {};
+// 殘響：兩聲道各自的衰減雜訊，越後面越悶
+function echoIR(len, tone){
+  const k = len.toFixed(1) + '|' + tone; if(irCache[k]) return irCache[k];
+  const sr = AC.sampleRate, n = Math.floor(sr * len), b = AC.createBuffer(2, n, sr);
+  for(let ch = 0; ch < 2; ch++){
+    const d = b.getChannelData(ch); let lp = 0;
+    for(let i = 0; i < n; i++){
+      const t = i / sr, fc = tone * Math.exp(-t * 1.2) + 200, a = 1 - Math.exp(-2 * Math.PI * fc / sr);
+      lp += a * ((Math.random() * 2 - 1) - lp);
+      d[i] = lp * Math.pow(10, -3 * t / len) * (t < .02 ? t / .02 : 1);
+    }
+  }
+  return irCache[k] = b;
+}
+// 一個聲音接上回音。heavy：重型槍的回音比較大、比較低沉；dist：目標越遠，回音拖越久
+function echoOut(src, {heavy = 0, dist = 600} = {}){
+  const E = ECHO[scn ? scn.name : 'meadow'] || ECHO.meadow, t = AC.currentTime, far = 1 + Math.min(1, dist / 2000) * .6;
+  const len = Math.min(5, E.tail * far * (1 + heavy * .25)), tone = Math.round(E.tone * (1 - heavy * .25) / 100) * 100;
+  const cv = AC.createConvolver(); cv.buffer = echoIR(len, tone);
+  const wg = AC.createGain(); wg.gain.value = E.wet * (1 + heavy * .4); src.connect(cv); cv.connect(wg); wg.connect(AC.destination);
+  E.slap.forEach(([d, g], i) => {
+    const dl = AC.createDelay(5), f = AC.createBiquadFilter(), gn = AC.createGain();
+    dl.delayTime.value = d * (1 + (far - 1) * .5); f.type = 'lowpass'; f.frequency.value = tone * (1 - i * .12); gn.gain.value = g * (1 + heavy * .3);
+    src.connect(dl); dl.connect(f); f.connect(gn); gn.connect(ambPan(AC, i % 2 ? .45 : -.45, AC.destination));
+  });
+  const end = t + len + 4; setTimeout(() => { try{ cv.disconnect(); wg.disconnect(); }catch(e){} }, (end - t) * 1000);
+}
+// 播一個 AudioBuffer：at 延遲幾秒、off 從檔案第幾秒開始、gain、rate 音高、lp 低通、fade 幾秒後淡出、echo 回音設定
+function sndPlay(name, {at = 0, off = 0, gain = 1, rate = 1, lp = 0, fade = 0, echo = null} = {}){
+  const v = prefs.vol / 100, buf = sndGet(name); if(!buf || v <= 0 || AC.state !== 'running') return false;
+  const t = AC.currentTime + at, s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; s.playbackRate.value = rate;
+  g.gain.setValueAtTime(gain * v, t); if(fade){ g.gain.setValueAtTime(gain * v, t + fade * .3); g.gain.exponentialRampToValueAtTime(.0001, t + fade); }
+  let n = s; if(lp){ const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); n = f; }
+  n.connect(g); g.connect(AC.destination); if(echo) echoOut(g, echo);
+  s.start(t, off); if(fade) s.stop(t + fade + .05);
+  return true;
+}
+// 開槍時一起送出的低頻「胸口被推一下」：重型槍才明顯
+function playThump(f, a, len, echo){
+  const v = prefs.vol / 100; if(!AC || v <= 0) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(f * 1.8, t); o.frequency.exponentialRampToValueAtTime(f, t + .08);
+  g.gain.setValueAtTime(a * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g); g.connect(AC.destination); if(echo) echoOut(g, echo); o.start(t); o.stop(t + len + .05);
+}
+const SEMI = ['m107', 'm82'];      // 半自動，不用拉槍機
 function playShot(){
   const v = prefs.vol / 100; if(v <= 0 || !S) return;
-  const kind = sfxKind(S.gun), list = SFX[kind];
+  const kind = sfxKind(S.gun), list = SFX[kind], heavy = kind === 'heavy' ? 1 : kind === 'magnum' ? .5 : 0, ec = {heavy, dist: S.dist};
+  const nm = list[sfxAlt++ % list.length] + '.wav', base = kind === 'suppressed' ? .55 : kind === 'heavy' ? .8 : .7;
+  if(AC && sndGet(nm)){
+    sndPlay(nm, {gain: base, rate: .97 + Math.random() * .06, echo: kind === 'suppressed' ? {heavy: 0, dist: S.dist * .3} : ec});
+    // 低頻轟鳴：重型最飽滿，麥格農其次，一般口徑一點點
+    if(kind === 'heavy'){ sndPlay('gen_body_heavy.mp3', {gain: .75, lp: 520, fade: 1.6, rate: .92}); playThump(48, .9, .5, ec); }
+    else if(kind === 'magnum'){ sndPlay('gen_body_magnum.mp3', {gain: .45, lp: 650, fade: 1.1}); playThump(60, .5, .35); }
+    else if(kind === 'medium') playThump(75, .28, .22);
+    // 拉槍機、彈殼落地（半自動槍直接退殼）
+    const semi = SEMI.includes(S.gun.id);
+    if(!semi) sndPlay('gen_bolt.mp3', {at: .85, gain: 3.2});
+    sndPlay('gen_casing.mp3', {at: semi ? .45 : 1.25, off: .55, gain: .35, rate: .95 + Math.random() * .1});
+    return;
+  }
+  ['gen_body_heavy.mp3', 'gen_body_magnum.mp3', 'gen_bolt.mp3', 'gen_casing.mp3'].forEach(sndGet);
   const a = sfxEl(list[sfxAlt++ % list.length]).cloneNode();
   a.volume = Math.min(1, v * (kind === 'suppressed' ? .55 : kind === 'heavy' ? .8 : .7));
   const p = a.play();
@@ -2192,7 +2284,8 @@ function playShotSynth(){
 }
 function playDing(){
   const v = prefs.vol / 100; if(!AC || v <= 0) return;
-  const t = AC.currentTime;
+  const t = AC.currentTime, far = S ? Math.min(1, S.dist / 1500) : .3;
+  sndPlay('gen_plate.mp3', {off: .02, gain: .55 * (1 - far * .5), lp: 6000 - far * 3500});
   for(const [f, a] of [[1320, .18], [2870, .07]]){
     const o = AC.createOscillator(), gn = AC.createGain();
     o.frequency.value = f; gn.gain.setValueAtTime(a * v, t); gn.gain.exponentialRampToValueAtTime(.0001, t + 1.4);
@@ -3333,6 +3426,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
+    TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
+    TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
+    TR('新增拉槍機、彈殼落地、打中鋼板和抽角色的音效', 'New sounds for cycling the bolt, falling brass, steel hits and drawing characters')]},
   {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
     TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
     TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 30 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 30 anime-style snipers to collect'),
@@ -3356,11 +3453,7 @@ const CHANGELOG = [
     TR('兩邊都有的關卡會留比較好的成績', 'The better result is kept for each level')]},
   {date: '2026-12-20', title: TR('新手教學多兩課', 'Two New Lessons'), items: [
     TR('「小功能與設定」：彈道動畫和環境音怎麼開關', 'Extras and Settings: turn the trajectory animation and ambient sounds on or off'),
-    TR('「移動靶」：一步一步學提前量', 'Moving Targets: learn to lead step by step')]},
-  {date: '2026-12-20', title: TR('移動靶', 'Moving Targets'), items: [
-    TR('任務頁新增 8 關移動靶，從 200 到 1,000 公尺，每關最多 3 顆星', '8 moving-target levels from 200 to 1,000 m, up to 3 stars each'),
-    TR('子彈飛行時靶會繼續走，十字要放在靶的前方', 'The plate keeps moving while the bullet flies, so aim ahead of it'),
-    TR('「結果」會告訴你提前量差多少；更新日誌改成保留 6 則', 'The Result tab shows how far off your lead was; What\'s New now keeps 6 updates')]}
+    TR('「移動靶」：一步一步學提前量', 'Moving Targets: learn to lead step by step')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -3934,7 +4027,7 @@ function chDraw(){
 }
 let HO = null;      // 藏身處畫面：{view 正在看的角色, anim 開箱動畫}
 function showHideout(){
-  CHARS.forEach(chImg);
+  CHARS.forEach(chImg); ensureAudio(); ['gen_crate.mp3', 'gen_reveal.mp3'].forEach(sndGet);
   const c = chState(), own = CHARS.filter(x => c.own[x.id]).length;
   HO = HO || {}; HO.view = c.own[HO.view] ? HO.view : c.cur; if(HO.bgv == null) HO.bgv = bgIdx();
   const BV = HIDE_BG[HO.bgv], bvOk = bgOk(BV), nBg = HIDE_BG.filter(bgOk).length; bgImg(BV);
@@ -3970,6 +4063,7 @@ function showHideout(){
   $('#hoDraw').onclick = () => {
     if(HO.anim) return;
     const got = chDraw(); if(!got) return;
+    ensureAudio(); sndPlay('gen_crate.mp3', {at: .05, off: 1.3, gain: .55}); sndPlay('gen_reveal.mp3', {at: 1.15, gain: .3 + got.ch.r * .12});
     HO.anim = {...got, t0: performance.now(), t: 0};
     $('#hoDraw').disabled = true;
   };

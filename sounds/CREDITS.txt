@@ -12,3 +12,12 @@ https://creativecommons.org/publicdomain/zero/1.0/
 - shot_magnum_1/2.wav     ← Arisaka .30-06（E_18P.wav），音高略降
 - shot_heavy_1/2.wav      ← Mosin Nagant 7.62x54（M_26P.wav），音高降低
 - shot_suppressed_1.wav   ← Savage Model 10 .300 Blackout（T_27P.wav），加低通濾波
+
+生成的音效（Higgsfield / Mirelo SFX 生成，遊戲自己用）
+- gen_body_heavy.mp3、gen_body_magnum.mp3  重型／麥格農槍聲疊上去的低頻轟鳴
+- gen_plate.mp3     子彈打到鋼板
+- gen_bolt.mp3      拉槍機
+- gen_casing.mp3    彈殼落地
+- gen_crate.mp3     抽角色的補給箱
+- gen_reveal.mp3    抽到角色
+回音不是錄音，是遊戲依地圖和距離即時算出來的。
