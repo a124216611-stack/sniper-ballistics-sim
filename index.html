@@ -339,7 +339,7 @@
   .earth{border-color:#3a6;background:#13241a}
   .earth.off{border-color:var(--red);background:#2a1513}
   /* ===== 介面質感 ===== */
-  h1,h2,h3,h4,.big,.rn,.starLine,#stBig,.hoTix b,.lbT,.gaName,.xBan b,.xPick b,#dialCard .val{font-family:var(--fh)}
+  h1,h2,h3,h4,.big,.rn,.starLine,#stBig,.hoTix b,.gaName,.xBan b,.xPick b,#dialCard .val{font-family:var(--fh)}
   .modal h1,.modal h2{font-weight:900;letter-spacing:.05em}
   .ttl h1{background:linear-gradient(180deg,#ffffff 20%,#aebccb);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
   .ttl h1::after{content:"";display:block;width:64px;height:3px;margin-top:6px;border-radius:2px;background:linear-gradient(90deg,var(--amber),transparent)}
@@ -356,6 +356,19 @@
   .equipCard{background:linear-gradient(160deg,#121820,#0a0d11);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
   .modal{box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04)}
   #tabs button{box-shadow:none;background:transparent;transform:none}
+  /* 捲軸：深色細條 */
+  *{scrollbar-width:thin;scrollbar-color:#3a4754 transparent}
+  ::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:#34404c;border-radius:4px;border:2px solid transparent;background-clip:padding-box} ::-webkit-scrollbar-thumb:hover{background-color:#4a5866}
+  /* 選單背景：不在射擊中時，深色漸層 + 戰術格線 */
+  #overlay.home{background:radial-gradient(ellipse at 50% -10%,rgba(242,178,58,.10),transparent 55%),radial-gradient(ellipse at 50% 120%,#132030,transparent 60%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 48px),repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 48px),#07090b}
+  /* 視窗：上緣金色細線、微漸層 */
+  .modal{background:linear-gradient(180deg,#131820,#0d1116 140px);border-color:#26313c;position:relative}
+  .modal::before{content:"";position:sticky;display:block;top:-26px;height:0;margin:-26px -30px 24px;border-top:2px solid;border-image:linear-gradient(90deg,transparent,rgba(242,178,58,.7),transparent) 1;z-index:1}
+  body.mobile .modal::before{top:-14px;margin:-14px -16px 12px}
+  .modal h2{display:inline-block;padding-bottom:7px;margin-bottom:3px;background:linear-gradient(90deg,var(--amber),rgba(242,178,58,0)) left bottom / 44px 3px no-repeat}
+  .lbT tbody tr:hover td{background:rgba(255,255,255,.03)} .lbT td:nth-child(3){color:var(--amber);font-weight:700}
+  .lv{transition:transform .12s,border-color .15s,box-shadow .15s} .lv:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.4)}
   #tabs button.on{color:var(--text)}
   button{line-height:1.35} body.mobile .menuBtns button{min-height:42px} body.mobile .menuTools button{padding:5px 8px}
 </style>
@@ -3104,7 +3117,8 @@ function openOverlay(html, key = ''){
   const SC = '.modal, .lvScroll, [data-keep]';
   const old = key && key === overlayKey ? [...overlay.querySelectorAll(SC)].map(e => [e.scrollTop, e.scrollLeft]) : [];
   overlay.innerHTML = html;
-  overlay.style.background = S ? '' : '#07090b';
+  overlay.style.background = S ? '' : isXmas() ? 'linear-gradient(rgba(4,6,10,.72), rgba(4,6,10,.86)), url(event/xmas_lobby.webp) center / cover #07090b' : '';
+  overlay.classList.toggle('home', !S);
   overlay.classList.remove('hidden');
   overlayKey = key;
   if(old.length) overlay.querySelectorAll(SC).forEach((e, i) => { if(old[i]){ e.scrollTop = old[i][0]; e.scrollLeft = old[i][1]; } });
@@ -3490,7 +3504,8 @@ const CHANGELOG = [
     TR('新增聖誕限定角色「聖誕狙擊手」，抽到傳說時有一半機會是她', 'New limited character "Christmas Sniper": half of all Legendary draws during the event'),
     TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
     TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw'),
-    TR('介面換新：新字體、立體按鈕、大廳按鈕加上斜角與光澤', 'Interface refresh: new fonts, beveled buttons with a glossy sweep in the main menu')]},
+    TR('介面換新：新字體、立體按鈕、深色捲軸，所有畫面的背景和標題都重新整理', 'Interface refresh: new fonts, beveled buttons, dark scrollbars, and a cleaner look on every screen'),
+    TR('新增 5 個泳裝角色：海灘狙擊手、叢林泳裝、水兵泳裝、衝浪少女、黃金沙灘（傳說）', 'Five new swimsuit characters, including the Legendary "Golden Resort"')]},
   {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
     TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
     TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
@@ -4028,6 +4043,11 @@ const CHARS = [
   {id: 'n_elf', r: 2, name: TR('精靈遊俠', 'Elf Ranger'), desc: TR('活了三百年，風往哪吹她一看就知道。', 'Three hundred years of reading the wind.')},
   {id: 'n_vampire', r: 2, name: TR('吸血鬼伯爵', 'Vampire Countess'), desc: TR('只在夜裡出手，月光就是她的瞄準燈。', 'Strikes only at night; moonlight is her scope light.')},
   {id: 'n_angel', r: 2, name: TR('天使', 'Celestial'), desc: TR('光從瞄準鏡裡照出來，目標就知道結束了。', 'When light shines from her scope, it is over.')},
+  {id: 'b_beach', r: 0, name: TR('海灘狙擊手', 'Beach Sniper'), desc: TR('草帽、花襯衫，度假也要帶著槍。', 'Straw hat, floral shirt, and her rifle even on vacation.')},
+  {id: 'b_camo', r: 0, name: TR('叢林泳裝', 'Jungle Bikini'), desc: TR('迷彩比基尼加軍靴，曬黑的叢林老手。', 'Camo bikini and combat boots, a sun-tanned jungle veteran.')},
+  {id: 'b_navy', r: 1, name: TR('水兵泳裝', 'Sailor Swimsuit'), desc: TR('海軍風泳裝，敬禮完就上甲板狙擊。', 'Navy-style swimsuit; a salute, then up on deck to shoot.')},
+  {id: 'b_surf', r: 1, name: TR('衝浪少女', 'Surfer Girl'), desc: TR('等浪的時候順便等目標。', 'Waiting for a wave, and for a target.')},
+  {id: 'b_gold', r: 2, name: TR('黃金沙灘', 'Golden Resort'), desc: TR('白金泳裝配上雕花金槍，度假村裡最耀眼的狙擊手。', 'White-and-gold swimsuit and an engraved gold rifle: the brightest shot at the resort.')},
   {id: 'x_santa', r: 2, xmas: 1, name: TR('聖誕狙擊手', 'Christmas Sniper'), desc: TR('聖誕節限定。白色的槍綁著紅色蝴蝶結，今晚的禮物是一發命中。', "Christmas limited. A white rifle with a red bow; tonight's gift is a first-round hit.")},
 ];
 const BASE_CHAR = 'm_roc';
