@@ -494,9 +494,9 @@ const CARTS = {};
 for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
 // 活動關卡專用的槍（不在倉庫、不能改裝）。T112 步槍是 5.56mm 的新步槍，跟倉庫裡 12.7mm 的 T112 狙擊槍同名不同槍
 const EV_GUNS = [
-  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:6, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:6, recVis:6, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 5.56mm 突擊步槍，配內紅點瞄具（最多 3 倍）。', "Taiwan's standard 5.56mm service rifle with a red-dot sight (up to 3×).")},
-  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5, recVis:6, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('205 廠新一代 5.56mm 步槍，要取代 T91：多邊形膛線、全長導軌與 M-LOK 護木，配內紅點（最多 3 倍），比 T91 更準。', "The 205th Arsenal's new 5.56mm rifle replacing the T91: polygonal rifling, full-length rail and M-LOK handguard, a red dot (up to 3×), and more accurate than the T91.")},
   {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5.5, sway:.85, swayEv:3, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, auto:1, rpm:750,
    desc:TR('5.56mm 輕機槍，彈鏈供彈、架腳架射擊，用鐵瞄（不能放大）。全自動：按住扳機就一直打，槍口會越打越往上飄，要自己往下壓。', 'A 5.56mm belt-fed light machine gun fired from its bipod with iron sights (no zoom). Fully automatic: hold the trigger and it keeps firing while the muzzle climbs.')},
