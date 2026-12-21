@@ -490,13 +490,13 @@ const CARTS = {};
 for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
 // 活動關卡專用的槍（不在倉庫、不能改裝）。T112 步槍是 5.56mm 的新步槍，跟倉庫裡 12.7mm 的 T112 狙擊槍同名不同槍
 const EV_GUNS = [
-  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:3.5, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:6, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 5.56mm 突擊步槍，配內紅點瞄具（最多 3 倍）。', "Taiwan's standard 5.56mm service rifle with a red-dot sight (up to 3×).")},
-  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:3, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('205 廠新一代 5.56mm 步槍，要取代 T91：多邊形膛線、全長導軌與 M-LOK 護木，配內紅點（最多 3 倍），比 T91 更準。', "The 205th Arsenal's new 5.56mm rifle replacing the T91: polygonal rifling, full-length rail and M-LOK handguard, a red dot (up to 3×), and more accurate than the T91.")},
-  {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:3.5, sway:.85, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, burst:5,
-   desc:TR('5.56mm 輕機槍，彈鏈供彈、架腳架射擊，用鐵瞄（不能放大）。扣一次扳機打 5 發連發，會往上跳一點。', 'A 5.56mm belt-fed light machine gun fired from its bipod with iron sights (no zoom). Each trigger pull fires a 5-round burst that climbs a little.')},
-  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:8, sway:1.3, magMin:1, magMax:1, iron:'notch', turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
+  {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5.5, sway:.85, swayEv:3, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, auto:1, rpm:750,
+   desc:TR('5.56mm 輕機槍，彈鏈供彈、架腳架射擊，用鐵瞄（不能放大）。全自動：按住扳機就一直打，槍口會越打越往上飄，要自己往下壓。', 'A 5.56mm belt-fed light machine gun fired from its bipod with iron sights (no zoom). Fully automatic: hold the trigger and it keeps firing while the muzzle climbs.')},
+  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:13, sway:1.3, swayEv:5, magMin:1, magMax:1, iron:'notch', turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 9mm 手槍，25 m 歸零。', "Taiwan's standard 9mm service pistol, zeroed at 25 m.")},
 ];
 for(const r of EV_GUNS) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
@@ -1946,6 +1946,32 @@ function drawReticle(g){
 // ================================================================
 function windSnapshot(){ return [0, 1, 2].map(windNow); }
 
+// 全自動：按住扳機的時候每 80 ms 再打一發；槍口每發往上飄，玩家要往下壓（直接動準心）
+let trig = false;
+function autoFire(sh, k){
+  const sc = S, dt = 60 / (S.gun.rpm || 750); sh.extra = []; let i = 0;
+  const tick = () => {
+    if(S !== sc || !trig || ended || shotsUsed >= S.rounds) return wrap();
+    i++;
+    aim.p += .00045 + Math.random() * .0002; aim.y += (Math.random() - .5) * .0004;       // 槍口上飄＋左右抖
+    const s2 = k.sig * 1.3 + .0002, c2 = Object.assign({}, S.gun, {v0: S.gun.v0 + randn() * S.gun.vsd});
+    const a2 = simulate({...k.common, cart: c2, elev: k.elev + (aim.p - k.a0.p) + randn() * s2, yaw: k.yaw + (aim.y - k.a0.y) + randn() * s2, winds: k.winds, cor: k.cor});
+    const t2 = a2.at ? {t: a2.at.t, y: a2.at.y, z: a2.at.z + k.sd(a2.at.t)} : null;
+    const pl = t2 && S.evp ? S.evp.find(q => q.down == null && (t2.y - q.y) ** 2 + (t2.z - q.z) ** 2 <= q.r * q.r) : null;
+    const hit2 = !!t2 && (S.evp ? !!pl : t2.y * t2.y + (t2.z - k.tz) ** 2 <= S.plateR * S.plateR), e = a2.end, ft = hit2 ? t2.t : e.t;
+    const q = hit2 ? {x: S.dist, y: t2.y, z: t2.z} : {x: e.x, y: e.y, z: e.z + k.sd(e.t)};
+    sh.extra.push({hit: hit2, plate: pl, impact: q, dt: i * dt});
+    shotsUsed++; playShot(); recoilT = 0; recoilAmt = S.gun.kick * (1 + Math.min(i, 12) * .08);
+    effects.push({type: hit2 ? 'spark' : 'dust', x: q.x - (hit2 ? .5 : 0), y: q.y, z: q.z, t0: T + ft});
+    if(pl) pl.down = T + ft;
+    if(S.ev && S.ev.mode === 'l' && hit2 && !S.ev.fin) evImpact({hit: true});
+    updateStatus();
+    if(S.evp && !S.evp.some(p => p.down == null)){ S.ev.tEnd = performance.now(); setTimeout(() => { if(S === sc) evFinish(true); }, ft * 1000 + 300); return; }
+    setTimeout(tick, dt * 1000);
+  };
+  const wrap = () => { if(S === sc && S.evp && !ended && shotsUsed >= S.rounds && S.evp.some(p => p.down == null)) setTimeout(() => { if(S === sc && state !== 'flight') evFinish(false); }, 900); };
+  setTimeout(tick, dt * 1000);
+}
 function fire(){
   if(!S || ended || state !== 'ready') return;
   if(shotsUsed >= S.rounds) return;
@@ -2015,10 +2041,12 @@ function fire(){
     shot.extra = ex; shotsUsed += n;
     for(const x of ex) setTimeout(() => { if(shot && shot.extra === ex){ playShot(); recoilT = 0; recoilAmt = S.gun.kick * (1 + x.dt * 4); } }, x.dt * 1000);      // 連發每一發都跳，越後面跳越高
   }
+  if(S.gun.auto) autoFire(shot, {common, elev, yaw, sig, winds, cor, sd, tz, a0: {...aim}});
   shotsUsed++;
   state = 'flight';
   trajHidden = false; trajDrawnDone = null;
   recoilT = 0; recoilAmt = cart.kick;
+  if(S.ev && !S.gun.auto){ aim.p += cart.kick * MIL * (.12 + Math.random() * .06); aim.y += (Math.random() - .5) * cart.kick * MIL * .08; }      // 活動：開槍後準心不會完全回原位，要自己壓回來
   holding = false;
   refreshHUD();
 }
@@ -2779,7 +2807,7 @@ function frame(now){
   // 屏息
   if(holding && state !== 'flight'){ breath = Math.max(0, breath - dt / (7 * (S ? S.gun.breath : 1))); }
   else breath = Math.min(1, breath + dt / 4);
-  const target = (holding ? (breath > 0 ? .00005 : .0007) : .0003) * (S ? S.gun.sway : 1);
+  const target = (holding ? (breath > 0 ? .00005 : .0007) : .0003) * (S ? S.gun.sway : 1) * (S && S.ev ? (S.gun.swayEv || 4.5) : 1);      // 活動：站姿／手持，晃得比狙擊明顯
   swayAmp += (target - swayAmp) * Math.min(1, dt * 4);
   // 方向鍵微調
   const g = geom();
@@ -3615,7 +3643,7 @@ function showQuizResult(){
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
-    TR('T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（鐵瞄、5 發連發）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (5-round bursts) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
+    TR('T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（全自動）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (full auto) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
     TR('活動不拿星星、不影響狙擊排行，另外有自己的活動排行榜', 'Events give no stars and do not affect the sniper leaderboard; they have their own event leaderboard')]},
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
@@ -4164,7 +4192,7 @@ function evScore(ev, ok){
   if(ev.mode === 'm'){ const n = S.evp.filter(q => q.down != null).length; return Math.round((n * 100 + (ok ? Math.max(0, 600 - evTime(ev) * 30) : 0)) * mul); }
   return (ev.k * 100 + ev.k * (ev.k - 1) * 25) * mul;
 }
-const evDistAt = (gun, k) => EV_CFG[gun].l.d0 + k * EV_CFG[gun].l.step;
+const evDistAt = (gun, k) => { const c = EV_CFG[gun].l; return c.d0 + Math.min(k, 4) * c.step + Math.max(0, k - 4) * c.step * 2; };      // 前 4 次每次退 step，之後每次退兩倍
 const evTime = ev => ev.t0 ? ((ev.tEnd || performance.now()) - ev.t0) / 1000 : 0;
 const evFmt = (mode, gun, v) => v == null ? '—' : TR(`${v.toLocaleString()} 分`, `${v.toLocaleString()} pts`);
 const evBetter = (mode, a, b) => b == null || a > b;
@@ -4185,14 +4213,14 @@ function startEvent(mode, gun){ EV_SEL = {mode, gun}; $('#toast').className = ''
 function evRules(mode, gun){
   const C = EV_CFG[gun][mode];
   return `<ul style="margin:6px 0;padding-left:20px;line-height:1.7">${mode === 'm' ? `<li>${TR(`${C.n} 個靶，距離 ${C.dist} m`, `${C.n} plates at ${C.dist} m`)}</li><li>${TR(`只有 ${C.rounds} 發，第一槍開始計時`, `${C.rounds} rounds; the clock starts with your first shot`)}</li>`
-    : `<li>${TR(`從 ${C.d0} m 開始，每打中一次往後退 ${C.step} m`, `Starts at ${C.d0} m and moves back ${C.step} m after each hit`)}</li><li>${TR(`可以失誤 ${EV_LIVES} 次`, `You can miss ${EV_LIVES} times`)}</li>`}<li>${TR(`武器得分倍率 ×${EV_MUL[gun]}（手槍 ×3、機槍 ×2、步槍 ×1）`, `Weapon multiplier ×${EV_MUL[gun]} (pistol ×3, MG ×2, rifles ×1)`)}</li><li class="muted">${TR('不拿星星，成績只算活動排行', 'No stars; scores only count on the event leaderboard')}</li></ul>`;
+    : `<li>${TR(`從 ${C.d0} m 開始，每打中一次往後退 ${C.step} m；打中 4 個以後每次退 ${C.step * 2} m`, `Starts at ${C.d0} m and moves back ${C.step} m per hit, then ${C.step * 2} m after 4 hits`)}</li><li>${TR(`可以失誤 ${EV_LIVES} 次`, `You can miss ${EV_LIVES} times`)}</li>`}<li>${TR(`武器得分倍率 ×${EV_MUL[gun]}（手槍 ×3、機槍 ×2、步槍 ×1）`, `Weapon multiplier ×${EV_MUL[gun]} (pistol ×3, MG ×2, rifles ×1)`)}</li><li class="muted">${TR('不拿星星，成績只算活動排行', 'No stars; scores only count on the event leaderboard')}</li></ul>`;
 }
 function evImpact(s){
   const ev = S.ev, sc = S;
   if(ev.mode === 'm'){
     const got = [s.evPlate, ...(s.extra || []).map(x => x.plate)].filter((q, i, a) => q && a.indexOf(q) === i);
     got.forEach((q, i) => q.down = T + i * .08);
-    if(s.extra) showToast(TR(`${s.extra.length + 1} 發連發 · 打倒 ${got.length} 個靶`, `${s.extra.length + 1}-round burst · ${got.length} plate${got.length === 1 ? '' : 's'} down`), got.length ? 'hit' : 'miss');
+    
     if(!S.evp.some(q => q.down == null)){ ev.tEnd = performance.now(); evFinish(true); }
     else if(shotsUsed >= S.rounds) evFinish(false);
     return;
@@ -4956,10 +4984,10 @@ cv.addEventListener('mousedown', e => {
     try{ const p = cv.requestPointerLock(); if(p && p.catch) p.catch(() => {}); }catch(err){}
     dragging = true; return;
   }
-  if(e.button === 0) fire();
+  if(e.button === 0){ trig = true; fire(); }
 });
 let dragging = false;
-window.addEventListener('mouseup', e => { dragging = false; if(e.button === 2) holding = false; });
+window.addEventListener('mouseup', e => { dragging = false; if(e.button === 0) trig = false; if(e.button === 2) holding = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('mousemove', e => {
   if(!S) return;
@@ -5005,12 +5033,13 @@ window.addEventListener('keydown', e => {
     case 'KeyM': showMenu(); break;
     case 'KeyB': repAgain(); break;
     case 'KeyP': $('#panel').classList.toggle('hidden'); setTimeout(resize, 0); break;
-    case 'Space': e.preventDefault(); ensureAudio(); fire(); break;
+    case 'Space': e.preventDefault(); if(e.repeat) break; ensureAudio(); trig = true; fire(); break;
     case 'ShiftLeft': case 'ShiftRight': holding = true; break;
     case 'ArrowUp': case 'ArrowDown': case 'ArrowLeft': case 'ArrowRight': e.preventDefault(); break;
   }
 });
 window.addEventListener('keyup', e => {
+  if(e.code === 'Space') trig = false;
   keys[e.code] = false;
   if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') holding = false;
 });
@@ -5079,8 +5108,8 @@ if(MOBILE){
     b.addEventListener('click', () => { if(S) act[k](); });       // 滑鼠測試用
   });
   const fireB = $('#mFire'), brB = $('#mBreath');
-  fireB.addEventListener('touchstart', e => { e.preventDefault(); if(!S || !overlay.classList.contains('hidden')) return; ensureAudio(); fire(); fireB.classList.add('on'); }, {passive: false});
-  fireB.addEventListener('touchend', () => fireB.classList.remove('on'));
+  fireB.addEventListener('touchstart', e => { e.preventDefault(); if(!S || !overlay.classList.contains('hidden')) return; ensureAudio(); trig = true; fire(); fireB.classList.add('on'); }, {passive: false});
+  fireB.addEventListener('touchend', () => { trig = false; fireB.classList.remove('on'); }); fireB.addEventListener('touchcancel', () => { trig = false; fireB.classList.remove('on'); });
   fireB.addEventListener('click', () => { if(S) fire(); });
   brB.addEventListener('touchstart', e => { e.preventDefault(); holding = true; brB.classList.add('on'); }, {passive: false});
   const brOff = () => { holding = false; brB.classList.remove('on'); };
