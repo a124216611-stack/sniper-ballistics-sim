@@ -118,6 +118,12 @@
   .menuTools{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px} .bkT{width:100%;box-sizing:border-box;background:#0b0e12;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px/1.4 monospace;word-break:break-all;resize:none} .menuTools button{font-size:14px;padding:8px 4px;white-space:nowrap}
   .menuNote{font-size:12px;margin:14px 0 0}
   .hoDot{color:var(--amber);font-weight:700}
+  .modal.title.xmas{background:rgba(14,18,24,.8);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);border-color:rgba(242,178,58,.35)}
+  .xBan{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;width:100%;margin:0 0 12px;padding:9px 14px;text-align:left;border-radius:10px;border:1px solid #c8443c;background:linear-gradient(90deg,#7d1d1d,#a72f2a 55%,#1f5b3a);color:#fff;font-size:14px}
+  .xBan b{font-size:16px} .xBan small{margin-left:auto;opacity:.85} body.mobile .xBan{padding:4px 10px;margin-bottom:4px;font-size:12px} body.mobile .xBan b{font-size:13px} body.mobile .xBan span{display:none} body.mobile .modal.title.xmas .ttl h1{margin-top:0}
+  .xPick{display:flex;gap:12px;align-items:stretch;width:100%;padding:0 12px 0 0;margin:0 0 10px;height:118px;overflow:hidden;text-align:left;border-radius:10px;border:1px solid #c8443c;background:linear-gradient(120deg,#5a1414,#8e2a25 60%,#1d4a31);color:#fff}
+  .xPick img{width:96px;height:236px;object-fit:cover;object-position:50% 0;align-self:flex-start;margin-top:4px;flex:none} .xPick div{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0} .xPick small{opacity:.85} .xPick b{font-size:18px} .xPick span{font-size:12px;opacity:.9} .xPick em{font-style:normal;font-size:12px;color:#ffd58a}
+  body.mobile .xPick{height:70px;gap:8px;margin-bottom:6px} body.mobile .xPick img{width:56px;height:140px} body.mobile .xPick b{font-size:14px} body.mobile .xPick span{display:none}
   .hideout{max-width:1000px;width:96%;padding:14px 18px} .hoTop{display:flex;gap:8px;align-items:center} .hoTop h2{margin:0 auto 0 0} .hoTop button{padding:7px 12px}
   .hoStage{position:relative} .visit{max-width:720px;width:96%} #viCv{width:100%;height:min(56vh,400px);display:block;border-radius:10px;margin-top:10px} .viInfo{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-top:8px;font-size:15px}
   .lbWho{color:inherit;text-decoration:underline dotted;text-underline-offset:3px} body.mobile #viCv{height:min(52vh,220px)} .hoBgB{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;padding:0;font-size:28px;line-height:1;background:rgba(10,12,14,.55);border-color:rgba(255,255,255,.18)} #hoBgP{left:6px} #hoBgN{right:6px}
@@ -3431,6 +3437,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
+    TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
+    TR('新增聖誕限定角色「聖誕狙擊手」，抽到傳說時有一半機會是她', 'New limited character "Christmas Sniper": half of all Legendary draws during the event'),
+    TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event')]},
   {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
     TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
     TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
@@ -3456,10 +3466,7 @@ const CHANGELOG = [
   {date: '2026-12-20', title: TR('存檔備份', 'Backup'), items: [
     TR('主選單新增「存檔備份」，產生一組備份碼，換手機也能接著玩', 'New Backup page in the main menu: make a code and continue on another device'),
     TR('星星、精度、角色、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
-    TR('兩邊都有的關卡會留比較好的成績', 'The better result is kept for each level')]},
-  {date: '2026-12-20', title: TR('新手教學多兩課', 'Two New Lessons'), items: [
-    TR('「小功能與設定」：彈道動畫和環境音怎麼開關', 'Extras and Settings: turn the trajectory animation and ambient sounds on or off'),
-    TR('「移動靶」：一步一步學提前量', 'Moving Targets: learn to lead step by step')]}
+    TR('兩邊都有的關卡會留比較好的成績', 'The better result is kept for each level')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -3580,9 +3587,10 @@ function showBackup(){
   };
 }
 function showMenu(){
-  const r = equipped();
+  const r = equipped(), X = isXmas();
   const total = starsTotal(), max = LEVELS.length * 3 + SPECIALS.length + MOVERS.length * 3;
-  openOverlay(`<div class="modal title">
+  openOverlay(`<div class="modal title${X ? ' xmas' : ''}">
+    ${X ? `<button class="xBan" id="mX"><b>🎄 ${TR('聖誕加倍活動', 'Christmas Double Event')}</b><span>${TR('每天免費抽獎 ×2 · 傳說機率 ×2 · 限定角色「聖誕狙擊手」', 'Free draws ×2 a day · Legendary odds ×2 · Limited "Christmas Sniper"')}</span><small>12/20 – 1/1 ›</small></button>` : ''}
     <div class="ttl">
       <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
       <div class="muted">${TR(`重力、空氣阻力、三段風、旋轉偏移、地球自轉都用真實公式計算，其中風的影響減半，比較好上手。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. Wind effect is halved to make it easier. `)}</div>
@@ -3610,6 +3618,7 @@ function showMenu(){
     <div class="menuTools"><button id="mFs">${isFS() ? TR('離開全螢幕', 'Exit fullscreen') : TR('全螢幕', 'Fullscreen')}</button><button id="mHelp">${TR('操作說明', 'How to play')}</button><button id="mLog">${TR('更新日誌', "What's New")}</button><button id="mBk">${TR('存檔備份', 'Backup')}</button><button id="mLang">${EN ? '🌐 中文' : '🌐 English'}</button></div>
     <p class="muted menuNote">${STAR_RULE}${TR(`星星可以解鎖倉庫裡的新槍。聲音預設 20%，可以在遊戲中的「設定」調整。`, `Stars unlock new rifles in the Armory. Sound starts at 20%; change it in Settings during play. `)}</p>
   </div>`);
+  if(X){ overlay.style.background = `linear-gradient(rgba(4,6,10,.35), rgba(4,6,10,.6)), url(event/xmas_lobby.webp) center / cover #07090b`; const xb = $('#mX'); xb.onclick = showHideout; }
   drawRifle($('#eqCv'), effGun(r.id));
   $('#mLevels').onclick = showLevels;
   const mt = $('#mTut'); if(mt) mt.onclick = () => { const i = TUTORIALS.findIndex((_, k) => !(save.tut || {})[k]); closeOverlay(); startTutorial(Math.max(0, i)); };
@@ -3969,8 +3978,11 @@ const CHARS = [
   {id: 'n_elf', r: 2, name: TR('精靈遊俠', 'Elf Ranger'), desc: TR('活了三百年，風往哪吹她一看就知道。', 'Three hundred years of reading the wind.')},
   {id: 'n_vampire', r: 2, name: TR('吸血鬼伯爵', 'Vampire Countess'), desc: TR('只在夜裡出手，月光就是她的瞄準燈。', 'Strikes only at night; moonlight is her scope light.')},
   {id: 'n_angel', r: 2, name: TR('天使', 'Celestial'), desc: TR('光從瞄準鏡裡照出來，目標就知道結束了。', 'When light shines from her scope, it is over.')},
+  {id: 'x_santa', r: 2, xmas: 1, name: TR('聖誕狙擊手', 'Christmas Sniper'), desc: TR('聖誕節限定。白色的槍綁著紅色蝴蝶結，今晚的禮物是一發命中。', "Christmas limited. A white rifle with a red bow; tonight's gift is a first-round hit.")},
 ];
 const BASE_CHAR = 'm_roc';
+// 聖誕活動：每年 12/20～1/1（看手機或電腦的日期）
+function isXmas(d = new Date()){ return (d.getMonth() === 11 && d.getDate() >= 20) || (d.getMonth() === 0 && d.getDate() <= 1); }
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
 const CHIMG = {};
 const chImg = ch => { let im = CHIMG[ch.id]; if(!im){ im = CHIMG[ch.id] = new Image(); im.src = 'chars/' + ch.id + '.webp'; } return im; };
@@ -4036,15 +4048,16 @@ function chState(){
   for(const k of ['tix', 'starGot', 'frag', 'pity', 'n']) c[k] = c[k] || 0;
   const e = Math.floor(starsTotal() / 10); if(e > c.starGot){ c.tix += e - c.starGot; c.starGot = e; }
   if(c.day !== today()){ c.day = today(); c.daily = 1; }
+  if(isXmas() && c.xday !== today()){ c.xday = today(); c.daily = (c.daily || 0) + 1; }      // 聖誕加倍：今天再多 1 抽
   return c;
 }
-const chTickets = () => { const c = chState(); return c.tix + (c.daily ? 1 : 0); };
+const chTickets = () => { const c = chState(); return c.tix + (c.daily || 0); };
 function chDraw(){
   const c = chState(); if(!chTickets()) return null;
-  if(c.daily) c.daily = 0; else c.tix--;
-  const roll = Math.random(), r = c.pity >= 9 ? (roll < .17 ? 2 : 1) : roll < .05 ? 2 : roll < .3 ? 1 : 0;
+  if(c.daily) c.daily--; else c.tix--;
+  const X = isXmas(), L = X ? .1 : .05, roll = Math.random(), r = c.pity >= 9 ? (roll < (X ? .3 : .17) ? 2 : 1) : roll < L ? 2 : roll < L + .25 ? 1 : 0;
   c.pity = r ? 0 : c.pity + 1; c.n++;
-  const pool = CHARS.filter(x => x.r === r && !x.base), ch = pool[Math.floor(Math.random() * pool.length)], fresh = !c.own[ch.id];
+  const pool = CHARS.filter(x => x.r === r && !x.base && !x.xmas), ch = r === 2 && X && Math.random() < .5 ? charOf('x_santa') : pool[Math.floor(Math.random() * pool.length)], fresh = !c.own[ch.id];
   let bonus = false;
   if(fresh) c.own[ch.id] = 1; else { c.frag++; if(c.frag >= 5){ c.frag -= 5; c.tix++; bonus = true; } }
   persist();
@@ -4071,20 +4084,21 @@ function showHideout(){
     <div class="hoTop"><h2>${TR('藏身處', 'Hideout')}</h2><button id="hoArm">${TR('倉庫（換槍）', 'Armory')}</button><button id="hoWork">${TR('武器工房', 'Workshop')}</button><button id="hoBack">${TR('返回', 'Back')}</button></div>
     <div class="hoGrid">
       <div class="hoL"><div class="hoStage"><canvas id="hoCv"></canvas><button class="hoBgB" id="hoBgP" aria-label="${TR('上一個背景', 'Previous background')}">‹</button><button class="hoBgB" id="hoBgN" aria-label="${TR('下一個背景', 'Next background')}">›</button><span class="hoBgN">${TR('背景', 'Scene')} ${HO.bgv + 1}/${HIDE_BG.length} · ${BV.name}${bvOk ? '' : ` · 🔒 ★${BV.need}`}　<span class="muted">${TR(`已解鎖 ${nBg}`, `${nBg} unlocked`)}</span></span></div>
-        <div class="hoName"><b>${v.name}</b> <span style="color:${R.c}">${R.n}</span>${v.id === c.cur ? `<span class="hoUse">${TR('使用中', 'In use')}</span>` : c.own[v.id] ? `<button id="hoSet" class="primary">${TR('使用這個角色', 'Use this character')}</button>` : `<span class="hoLock">🔒 ${TR('還沒抽到', 'Not owned yet')}</span>`}</div>
+        <div class="hoName"><b>${v.name}</b> <span style="color:${R.c}">${R.n}</span>${v.id === c.cur ? `<span class="hoUse">${TR('使用中', 'In use')}</span>` : c.own[v.id] ? `<button id="hoSet" class="primary">${TR('使用這個角色', 'Use this character')}</button>` : `<span class="hoLock">🔒 ${v.xmas && !isXmas() ? TR('聖誕限定，活動期間才抽得到', 'Christmas limited, only during the event') : TR('還沒抽到', 'Not owned yet')}</span>`}</div>
         <div class="hoDesc muted">${v.desc}</div>
         <div class="hoRow">${CHARS.map(x => `<button class="hoTh${x.id === HO.view ? ' on' : ''}" data-ch="${x.id}" title="${x.name}" style="border-color:${c.own[x.id] ? RARITY[x.r].c : '#2c3742'}"><img src="chars/${x.id}.webp" alt=""${c.own[x.id] ? '' : ' class="lock"'}>${c.own[x.id] ? '' : '<b>🔒</b>'}</button>`).join('')}</div>
       </div>
       <div class="hoR">
+        ${isXmas() ? `<button class="xPick" id="hoX"><img src="chars/x_santa.webp" alt=""><div><small>🎄 ${TR('聖誕限定 · 傳說', 'Christmas limited · Legendary')}</small><b>${charOf('x_santa').name}</b><span>${TR('活動期間傳說機率 ×2，抽到傳說有一半是她', 'Legendary odds ×2; half of all Legendary draws are her')}</span><em>${c.own.x_santa ? TR('✓ 已擁有', '✓ Owned') : '12/20 – 1/1'}</em></div></button>` : ''}
         <h4>${TR('抽角色', 'Recruit')}</h4>
         <div class="hoTix">🎁 <b>${n}</b> ${TR('抽', n === 1 ? 'draw' : 'draws')}</div>
         <button id="hoDraw" class="primary big" ${n ? '' : 'disabled'}>${n ? TR('抽一次', 'Draw once') : TR('沒有抽獎次數', 'No draws left')}</button>
         <ul class="hoInfo">
           <li>${TR(`每 10 顆星 1 抽，星星不會被扣掉。再 ${need} 顆星就多 1 抽`, `One draw per 10 stars, and you keep the stars. ${need} more for the next one`)}</li>
-          <li>${c.daily ? TR('今天的免費 1 抽還沒用', "Today's free draw is ready") : TR('今天的免費 1 抽用過了，明天再來', "Today's free draw is used. Come back tomorrow")}</li>
+          <li>${c.daily ? TR(`今天的免費 ${c.daily} 抽還沒用`, `${c.daily} free draw${c.daily > 1 ? 's' : ''} left today`) : TR('今天的免費抽獎用過了，明天再來', "Today's free draws are used. Come back tomorrow")}${isXmas() ? TR('（聖誕加倍：每天 2 抽）', ' (Christmas: 2 a day)') : ''}</li>
           <li>${TR(`重複的角色變成碎片：${c.frag} / 5，集滿換 1 抽`, `Duplicates become shards: ${c.frag} / 5, five make a draw`)}</li>
         </ul>
-        <div class="muted hoOdds">${TR(`已收集 ${own} / ${CHARS.length}。機率：普通 70%、稀有 25%、傳說 5%；連 10 抽沒出稀有，下一抽保證稀有以上。角色只是外觀，不影響射擊。`, `Collected ${own} / ${CHARS.length}. Odds: Common 70%, Rare 25%, Legendary 5%; after 10 draws without a Rare, the next is Rare or better. Characters are cosmetic only.`)}</div>
+        <div class="muted hoOdds">${TR(`已收集 ${own} / ${CHARS.length}。機率：${isXmas() ? '普通 65%、稀有 25%、<b style="color:#f2b23a">傳說 10%（聖誕加倍）</b>，抽到傳說有一半是聖誕限定' : '普通 70%、稀有 25%、傳說 5%'}；連 10 抽沒出稀有，下一抽保證稀有以上。角色只是外觀，不影響射擊。`, `Collected ${own} / ${CHARS.length}. Odds: ${isXmas() ? 'Common 65%, Rare 25%, <b style="color:#f2b23a">Legendary 10% (Christmas x2)</b>, half of them the Christmas limited' : 'Common 70%, Rare 25%, Legendary 5%'}; after 10 draws without a Rare, the next is Rare or better. Characters are cosmetic only.`)}</div>
       </div>
     </div></div>`, 'ho');
   $('#hoBack').onclick = () => { HO = null; showMenu(); };
@@ -4093,6 +4107,7 @@ function showHideout(){
   const bgStep = d => { if(HO.anim) return; HO.bgv = (HO.bgv + d + HIDE_BG.length) % HIDE_BG.length; const b = HIDE_BG[HO.bgv]; if(bgOk(b) && c.bg !== b.id){ c.bg = b.id; persist(); lbSync(); } showHideout(); };
   $('#hoBgP').onclick = () => bgStep(-1); $('#hoBgN').onclick = () => bgStep(1);
   bgImg(HIDE_BG[(HO.bgv + 1) % HIDE_BG.length]); bgImg(HIDE_BG[(HO.bgv + HIDE_BG.length - 1) % HIDE_BG.length]);      // 先載入前後兩張，切換比較順
+  const hx = $('#hoX'); if(hx) hx.onclick = () => chZoom(charOf('x_santa'), !!c.own.x_santa);
   const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); lbSync(); showHideout(); };
   overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { if(HO.anim) return; HO.view = b.dataset.ch; showHideout(); });
   $('#hoDraw').onclick = () => {
