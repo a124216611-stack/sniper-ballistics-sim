@@ -3409,25 +3409,35 @@ const CHAT_BAD = /幹你|幹妳|操你|操妳|靠北|靠杯|三小|雞掰|機掰
 const chatClean = t => String(t || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)
   .replace(CHAT_BAD, m => '＊'.repeat(m.length)).replace(/(https?:\/\/|www\.)\S+/gi, TR('（連結）', '(link)'));
 let chatTimer = 0, chatLast = 0;
+const CHAT_MAX = 100;      // 只留 100 句：chat/0～99 輪流覆蓋，chatmeta/c 記到第幾句
 async function chatLoad(){
   const r = await fetch(`${FS()}:runQuery?key=${FIREBASE.apiKey}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({structuredQuery: {from: [{collectionId: 'chat'}], orderBy: [{field: {fieldPath: 't'}, direction: 'DESCENDING'}], limit: 60}})});
+    body: JSON.stringify({structuredQuery: {from: [{collectionId: 'chat'}], orderBy: [{field: {fieldPath: 't'}, direction: 'DESCENDING'}], limit: CHAT_MAX}})});
   if(!r.ok) throw Object.assign(new Error('HTTP ' + r.status), {status: r.status});
   return (await r.json()).filter(x => x.document).map(x => { const f = x.document.fields, o = {}; for(const k in f) o[k] = fsVal(f[k]); return o; }).reverse();
 }
+async function chatN(){
+  const r = await fetch(`${FS()}/chatmeta/c?key=${FIREBASE.apiKey}`);
+  if(r.status === 404) return 0;
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); return +((j.fields || {}).n || {}).integerValue || 0;
+}
 async function chatSend(text){
   clearTimeout(lbTimer);                     // 別跟自動上傳撞在一起
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const w = {update: {name: docPath('chat/' + id), fields: {name: {stringValue: lb.name}, text: {stringValue: text}}},
-    updateTransforms: [{fieldPath: 't', setToServerValue: 'REQUEST_TIME'}], currentDocument: {exists: false}};
-  const got = await lbWrite(lb.name, {also: [w]});
-  lb.sent = {stars: starsTotal(), tut: tutDone(), ...got}; lbPersist();
+  for(let k = 0; ; k++){
+    const n = await chatN(), i = n + 1;      // 第 i 句寫在 chat/(i % 100)，舊的那句就被刷掉
+    const w = {update: {name: docPath('chat/' + (i % CHAT_MAX)), fields: {name: {stringValue: lb.name}, text: {stringValue: text}, i: {integerValue: String(i)}}},
+      updateTransforms: [{fieldPath: 't', setToServerValue: 'REQUEST_TIME'}]};
+    const m = {update: {name: docPath('chatmeta/c'), fields: {n: {integerValue: String(i)}}}, currentDocument: {exists: n > 0}};
+    try{ const got = await lbWrite(lb.name, {also: [w, m]}); lb.sent = {stars: starsTotal(), tut: tutDone(), ...got}; lbPersist(); return; }
+    catch(e){ if(k >= 2 || (e.status !== 'PERMISSION_DENIED' && e.status !== 'FAILED_PRECONDITION' && e.status !== 'ABORTED')) throw e; await new Promise(res => setTimeout(res, 400 + Math.random() * 600)); }      // 可能剛好有人同時發言，重拿號碼再送
+  }
 }
 function showChat(back){
   clearInterval(chatTimer);
   openOverlay(`<div class="modal chatM" style="max-width:620px">
     <h2>${TR('聊天室', 'Chat')}</h2>
-    <p class="muted" style="margin:0 0 8px">${TR('所有玩家都看得到，請友善發言。每 5 秒可以說一句，一句最多 100 字。', 'Everyone can see this, so be kind. One message every 5 seconds, up to 100 characters.')}</p>
+    <p class="muted" style="margin:0 0 8px">${TR('所有玩家都看得到，請友善發言。每 5 秒可以說一句，一句最多 100 字；只保留最新 100 句。', 'Everyone can see this, so be kind. One message every 5 seconds, up to 100 characters. Only the latest 100 are kept.')}</p>
     <div id="chatList" class="chatList"><p class="muted">${TR('讀取中…', 'Loading…')}</p></div>
     <div class="chatIn"><input id="chatTx" maxlength="100" autocomplete="off" placeholder="${lb.name ? TR(`以「${escH(lb.name)}」發言…`, `Say something as "${escH(lb.name)}"…`) : TR('要先設定 ID 才能發言', 'Set an ID first to chat')}"><button class="primary" id="chatGo">${TR('送出', 'Send')}</button></div>
     <p id="chatErr" class="miss" style="min-height:18px;margin:4px 0 0"></p>

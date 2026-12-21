@@ -33,16 +33,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 聊天室：只能新增，不能改、不能刪；發言時要在同一批寫入裡更新自己的排行榜資料（證明 ID 是你的，也限制每 5 秒一句）
+    // 聊天室：只保留 100 句。第 i 句寫在 chat/(i % 100)，覆蓋最舊的那句；chatmeta/c 的 n 記到第幾句，每句只能 +1
+    // 發言時要在同一批寫入裡更新自己的排行榜資料（證明 ID 是你的，也限制每 5 秒一句）；不能刪
+    function owner(name) {
+      let b = getAfter(/databases/$(db)/documents/board/$(name.lower())).data;
+      return b.updated == request.time && b.name == name;
+    }
     match /chat/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['name', 'text', 't'])
+      allow create, update: if request.resource.data.keys().hasOnly(['name', 'text', 't', 'i'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 16
         && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 100
         && request.resource.data.t == request.time
-        && getAfter(/databases/$(db)/documents/board/$(request.resource.data.name.lower())).data.updated == request.time
-        && getAfter(/databases/$(db)/documents/board/$(request.resource.data.name.lower())).data.name == request.resource.data.name;
-      allow update, delete: if false;
+        && request.resource.data.i is int && id == string(request.resource.data.i % 100)
+        && getAfter(/databases/$(db)/documents/chatmeta/c).data.n == request.resource.data.i
+        && ((!exists(/databases/$(db)/documents/chatmeta/c) && request.resource.data.i == 1) || (exists(/databases/$(db)/documents/chatmeta/c) && get(/databases/$(db)/documents/chatmeta/c).data.n == request.resource.data.i - 1))
+        && owner(request.resource.data.name);
+      allow delete: if false;
+    }
+    match /chatmeta/c {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1
+        && getAfter(/databases/$(db)/documents/chat/1).data.i == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1
+        && getAfter(/databases/$(db)/documents/chat/$(string(request.resource.data.n % 100))).data.i == request.resource.data.n;
+      allow delete: if false;
     }
   }
 }
