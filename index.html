@@ -133,7 +133,7 @@
   body.mobile .chatList{height:38vh}
   .evGuns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .evG{display:flex;flex-direction:column;align-items:center;padding:6px 8px 8px} .evG canvas{width:100%;height:auto} .evG small{opacity:.7;font-size:11px}
   .evG.on,.evM.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 14px rgba(242,178,58,.25)}
-  .evModes{display:grid;grid-template-columns:1fr 1fr;gap:8px} .evM{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px} .evM b{font-size:16px} .evM span{font-size:12px;opacity:.8;line-height:1.5} .evM em{font-style:normal;font-size:13px;color:var(--amber)}
+  .evModes{display:grid;grid-template-columns:1fr 1fr;gap:8px} .evG.off{opacity:.35} .evM{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px} .evM b{font-size:16px} .evM span{font-size:12px;opacity:.8;line-height:1.5} .evM em{font-style:normal;font-size:13px;color:var(--amber)}
   .evScore{font-family:var(--fh);font-size:40px;font-weight:700;color:var(--amber);margin:4px 0}
   body.mobile .evG small,body.mobile .evM span{display:none} body.mobile .evG canvas{height:54px;width:auto;max-width:100%} body.mobile .evG{padding:4px} body.mobile .modal h4{margin:6px 0 4px}
   .xBan b{font-size:16px} .xBan small{margin-left:auto;opacity:.85} body.mobile .xBan{padding:4px 10px;margin-bottom:4px;font-size:12px} body.mobile .xBan b{font-size:13px} body.mobile .xBan span{display:none} body.mobile .modal.title.xmas .ttl h1{margin-top:0}
@@ -789,7 +789,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
     rounds: src.ev ? src.rounds : sIdx >= 0 ? src.rounds : idx >= 0 || mIdx >= 0 ? 5 : Infinity,
     sp: sIdx >= 0 ? src : null, figs: sIdx >= 0 ? src.figs.map(f => Object.assign({}, f)) : [],
     tut: tIdx >= 0 ? src : null, target: src.target || 'plate',
-    ev: src.ev || null, evp: src.ev && src.ev.mode === 'm' ? evPlates(src) : null,
+    ev: src.ev || null, evp: src.ev && src.ev.mode !== 'l' ? evPlates(src) : null,
     off: {y: (src.misalign || {}).y || 0, p: (src.misalign || {}).p || 0},   // 瞄準鏡沒歸零時的偏差
   };
   S.atm = atmosphere(S.temp, S.alt);
@@ -1980,7 +1980,7 @@ function fire(){
   if(!S || ended || state !== 'ready') return;
   if(shotsUsed >= S.rounds) return;
   ensureAudio(); playShot(); ambShot();
-  if(S.ev && S.ev.mode === 'm' && !S.ev.t0) S.ev.t0 = performance.now();      // 多目標：第一槍開始計時
+  if(S.ev && S.ev.mode !== 'l' && !S.ev.t0) S.ev.t0 = performance.now();      // 多目標、表次：第一槍開始計時
   if(!S.tut && !S.ev){ save.guns = save.guns || {}; save.guns[S.gun.id] = (save.guns[S.gun.id] || 0) + 1; persist(); }   // 統計最常用的槍（教學不算）
   // 每一發都有一點點不同：槍本身的散布（MOA）＋ 子彈初速誤差（m/s）
   const dv = randn() * S.gun.vsd;
@@ -2470,7 +2470,7 @@ function playShot(){
     // 拉槍機、彈殼落地（半自動槍直接退殼）
     const semi = SEMI.includes(S.gun.id);
     if(!semi) sndPlay('gen_bolt.mp3', {at: .85, gain: 3.2});
-    sndPlay('gen_casing.mp3', {at: semi ? .45 : 1.25, off: .55, gain: .35, rate: .95 + Math.random() * .1});
+    playCasing(semi ? .45 : 1.25, heavy);
     return;
   }
   ['gen_body_heavy.mp3', 'gen_body_magnum.mp3', 'gen_bolt.mp3', 'gen_casing.mp3'].forEach(sndGet);
@@ -2478,6 +2478,17 @@ function playShot(){
   a.volume = Math.min(1, v * (kind === 'suppressed' ? .55 : kind === 'heavy' ? .8 : .7));
   const p = a.play();
   if(p && p.catch) p.catch(playShotSynth);   // 檔案讀不到時，改用合成的槍聲
+}
+// 彈殼落地：錄音（0.35 太小聲被槍聲蓋掉，改大）＋合成的金屬彈跳聲（叮、叮叮）；大口徑彈殼比較低沉
+function playCasing(at, heavy = 0){
+  const v = prefs.vol / 100; if(!AC || v <= 0 || AC.state !== 'running') return;
+  sndPlay('gen_casing.mp3', {at, off: .55, gain: 1.1, rate: (1 - heavy * .25) * (.95 + Math.random() * .1)});
+  const t0 = AC.currentTime + at, base = (heavy ? 2300 : 3600) * (.9 + Math.random() * .2);
+  [[0, .16], [.13 + Math.random() * .04, .1], [.22 + Math.random() * .04, .06], [.28 + Math.random() * .03, .035]].forEach(([dt, a]) => {
+    const t = t0 + dt, gn = AC.createGain(); gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(a * v, t + .004); gn.gain.exponentialRampToValueAtTime(.0001, t + .18 + heavy * .1);
+    gn.connect(AC.destination);
+    for(const m of [1, 2.76, 5.4]){ const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = base * m * (.98 + Math.random() * .04); const og = AC.createGain(); og.gain.value = 1 / m; o.connect(og); og.connect(gn); o.start(t); o.stop(t + .3 + heavy * .1); }
+  });
 }
 function playShotSynth(){
   const v = prefs.vol / 100; if(!AC || v <= 0) return;
@@ -2811,7 +2822,7 @@ function frame(now){
   // 屏息
   if(holding && state !== 'flight'){ breath = Math.max(0, breath - dt / (7 * (S ? S.gun.breath : 1))); }
   else breath = Math.min(1, breath + dt / 4);
-  const target = (holding ? (breath > 0 ? .00005 : .0007) : .0003) * (S ? S.gun.sway : 1) * (S && S.ev ? (S.gun.swayEv || 4.5) : 1);      // 活動：站姿／手持，晃得比狙擊明顯
+  const target = (holding ? (breath > 0 ? .00005 : .0007) : .0003) * (S ? S.gun.sway : 1) * (S && S.ev ? (S.gun.swayEv || 4.5) * (isQ(S.ev.mode) ? POSE[EV_Q[S.ev.mode][S.ev.st].pose].sw : 1) : 1);      // 活動：站姿／手持，晃得比狙擊明顯
   swayAmp += (target - swayAmp) * Math.min(1, dt * 4);
   // 方向鍵微調
   const g = geom();
@@ -2936,7 +2947,8 @@ function updateStatus(){
   }
   if(S.ev && state !== 'flight'){
     const ev = S.ev;
-    if(ev.mode === 'm'){ const n = S.evp.filter(q => q.down == null).length; line = TR(`剩 ${n} / ${S.evp.length} 個靶 · ${S.dist} m`, `${n} / ${S.evp.length} plates left · ${S.dist} m`); big = evTime(ev).toFixed(2) + ' s'; sub = TR(`子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`); }
+    if(isQ(ev.mode)){ const st = EV_Q[ev.mode][ev.st], lim = Q_LIMIT[ev.mode]; line = TR(`${POSE[st.pose].n} · ${st.d} m · 第 ${ev.st + 1}/${EV_Q[ev.mode].length} 段`, `${POSE[st.pose].n} · ${st.d} m · stage ${ev.st + 1}/${EV_Q[ev.mode].length}`); big = TR(`命中 ${ev.hits}`, `Hits ${ev.hits}`); sub = TR(`子彈 ${left}　|　合格 ${Q_PASS[ev.mode]} 發`, `Rounds ${left} | Pass ${Q_PASS[ev.mode]}`) + (lim ? TR(`　|　剩 ${Math.max(0, lim - evTime(ev)).toFixed(0)} 秒`, ` | ${Math.max(0, lim - evTime(ev)).toFixed(0)} s left`) : ''); }
+    else if(ev.mode === 'm'){ const n = S.evp.filter(q => q.down == null).length; line = TR(`剩 ${n} / ${S.evp.length} 個靶 · ${S.dist} m`, `${n} / ${S.evp.length} plates left · ${S.dist} m`); big = evTime(ev).toFixed(2) + ' s'; sub = TR(`子彈 ${left}　|　屏息 ${Math.round(breath * 100)}%`, `Rounds ${left} | Breath ${Math.round(breath * 100)}%`); }
     else { line = TR(`第 ${ev.k + 1} 個靶 · ${S.dist} m`, `Plate ${ev.k + 1} · ${S.dist} m`); big = TR(`命中 ${ev.k}`, `Hits ${ev.k}`); sub = TR(`機會 `, 'Lives ') + '●'.repeat(EV_LIVES - ev.miss) + '○'.repeat(ev.miss) + TR(`　|　屏息 ${Math.round(breath * 100)}%`, ` | Breath ${Math.round(breath * 100)}%`); }
   }
   $('#stLine').textContent = line; $('#stBig').textContent = big; $('#stSub').textContent = sub;
@@ -3719,7 +3731,7 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
     TR('主選單新增「聊天室」：所有玩家都能發言（要先有 ID，每 5 秒一句）', 'New Chat in the main menu: every player can talk (needs an ID, one message every 5 s)'),
-    TR('T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（全自動）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (full auto) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
+    TR('新增國軍步槍「3-1 表」（175 m 臥射 30 發）和「3-2 表」（臥／跪／立三段、限時 1 分 45 秒）。T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（全自動）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'New ROC Army rifle qualification Tables 3-1 (prone at 175 m, 30 rounds) and 3-2 (prone/kneeling/standing, 1:45 limit). T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (full auto) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
     TR('活動不拿星星、不影響狙擊排行，另外有自己的活動排行榜', 'Events give no stars and do not affect the sniper leaderboard; they have their own event leaderboard')]},
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
@@ -4259,14 +4271,22 @@ const EV_CFG = {
 };
 const EV_MODE = {m: {n: TR('多目標速射', 'Multi-target Speed'), d: TR('一排 6 個長官人形靶，每打倒一個 100 分，全倒越快獎勵越多。子彈有限。', 'Six officer targets: 100 pts each, plus a speed bonus for clearing them all. Ammo is limited.')},
   l: {n: TR('遠距挑戰', 'Long-range Challenge'), d: TR('打中一個，靶就往後退一段，越遠的越多分。總共有 3 次失誤機會。', 'Every hit pushes the target farther back, and farther hits score more. You can miss 3 times.')}};
+EV_MODE.a = {n: TR('步槍 3-1 表', 'Rifle Table 3-1'), d: TR('基礎鑑定射擊：175 m 臥射，30 發，人形靶打倒後會再立起來。命中 20 發合格。', 'Basic qualification: prone at 175 m, 30 rounds; the silhouette pops back up after each hit. 20 hits to pass.')};
+EV_MODE.b = {n: TR('步槍 3-2 表', 'Rifle Table 3-2'), d: TR('基礎應用射擊：臥射 300 m → 換彈匣跪射 175 m → 換彈匣立射 75 m，共 28 發、限時 1 分 45 秒。命中 15 發合格。', 'Applied qualification: prone at 300 m, kneeling at 175 m, standing at 75 m, with magazine changes. 28 rounds in 1:45. 15 hits to pass.')};
+// 表次射擊（國軍步槍）：每段的距離、發數、姿勢
+const POSE = [{n: TR('臥射', 'Prone'), sw: .45}, {n: TR('跪射', 'Kneeling'), sw: .9}, {n: TR('立射', 'Standing'), sw: 1.5}];
+const EV_Q = {a: [{d: 175, n: 30, pose: 0}], b: [{d: 300, n: 9, pose: 0}, {d: 175, n: 9, pose: 1}, {d: 75, n: 10, pose: 2}]};
+const Q_PASS = {a: 20, b: 15}, Q_LIMIT = {b: 105}, EV_RIFLE = ['t91', 't112r'], EV_MODES = ['m', 'l', 'a', 'b'];
+const isQ = m => m === 'a' || m === 'b', qTotal = m => EV_Q[m].reduce((s, x) => s + x.n, 0);
 let EV_SEL = {gun: 't91', mode: 'm'};
 function evMods(){ const m = {charge: 0, zero: 100}; for(const k in PARTS) m[k] = PARTS[k].opts[0].id; return m; }
 const evGun = id => effGun(id, evMods());
-const evKey = (mode, gun) => (mode === 'm' ? 's' : 'd') + '.' + gun;      // 分數制（舊的 m./l. 是秒數和個數，不再用）
+const evKey = (mode, gun) => ({m: 's', l: 'd', a: 'a', b: 'b'})[mode] + '.' + gun;      // 分數制（舊的 m./l. 是秒數和個數，不再用）
 const EV_MUL = {t75k3: 3, m249: 2, t91: 1, t112r: 1};                       // 手槍分數最高，再來機槍，步槍最低
 // 多目標：每倒一個 100，全倒再加時間獎勵；遠距：每中一個 100，越遠的加越多；最後乘上武器倍率
 function evScore(ev, ok){
   const mul = EV_MUL[ev.gun];
+  if(isQ(ev.mode)){ const pass = ev.hits >= Q_PASS[ev.mode]; return (ev.hits * 100 + (pass ? 500 : 0) + (pass && Q_LIMIT[ev.mode] ? Math.max(0, Math.round((Q_LIMIT[ev.mode] - evTime(ev)) * 5)) : 0)) * mul; }
   if(ev.mode === 'm'){ const n = S.evp.filter(q => q.down != null).length; return Math.round((n * 100 + (ok ? Math.max(0, 600 - evTime(ev) * 30) : 0)) * mul); }
   return (ev.k * 100 + ev.k * (ev.k - 1) * 25) * mul;
 }
@@ -4275,26 +4295,46 @@ const evTime = ev => ev.t0 ? ((ev.tEnd || performance.now()) - ev.t0) / 1000 : 0
 const evFmt = (mode, gun, v) => v == null ? '—' : TR(`${v.toLocaleString()} 分`, `${v.toLocaleString()} pts`);
 const evBetter = (mode, a, b) => b == null || a > b;
 // 上傳用：m.t91.1234,l.t112.7
-function evStr(){ return Object.entries(save.ev || {}).filter(([k, v]) => /^[sd][.](t91|t112r|m249|t75k3)$/.test(k) && v > 0).map(([k, v]) => k + '.' + v).join(','); }
-function evParse(t){ const o = {}; for(const q of String(t || '').split(',')){ const m = /^([sd][.][a-z0-9]+)[.](\d{1,6})$/.exec(q); if(m) o[m[1]] = +m[2]; } return o; }
+function evStr(){ return Object.entries(save.ev || {}).filter(([k, v]) => /^[sdab][.](t91|t112r|m249|t75k3)$/.test(k) && v > 0).map(([k, v]) => k + '.' + v).join(','); }
+function evParse(t){ const o = {}; for(const q of String(t || '').split(',')){ const m = /^([sdab][.][a-z0-9]+)[.](\d{1,6})$/.exec(q); if(m) o[m[1]] = +m[2]; } return o; }
 function evPlates(src){
   const n = src.evN, r = src.plateR, sp = Math.max(r * 3.4, src.dist * .012), rnd = rng(Math.round(Math.random() * 1e6));
   return [...Array(n)].map((_, i) => ({z: +((i - (n - 1) / 2) * sp).toFixed(3), y: +((i % 2 ? 1.5 : -.3) * r + (rnd() - .5) * r * .6).toFixed(3), r, down: null}));
 }
 function evSrc(ev){
+  if(isQ(ev.mode)){
+    const st = EV_Q[ev.mode][ev.st], g = CARTS[ev.gun];
+    return {ev, evGun: ev.gun, evN: 1, name: TR(`活動 · ${EV_MODE[ev.mode].n} · ${POSE[st.pose].n} ${st.d} m`, `Event · ${EV_MODE[ev.mode].n} · ${POSE[st.pose].n} ${st.d} m`), desc: EV_MODE[ev.mode].d,
+      theme: 'summer', dist: st.d, plateR: .25, winds: [[1, 3], [1.5, 3], [1, 3]], gust: false, showWind: true, lat: 24, az: 90, temp: 26, alt: 50, rounds: st.n};
+  }
   const C = EV_CFG[ev.gun][ev.mode], g = CARTS[ev.gun], M = ev.mode === 'm';
   const dist = M ? C.dist : evDistAt(ev.gun, ev.k), plateR = M ? C.r : +(C.r * Math.sqrt(dist / C.d0)).toFixed(3);
   return {ev, evGun: ev.gun, evN: C.n, name: TR(`活動 · ${EV_MODE[ev.mode].n} · ${g.name.split(' · ')[0]}`, `Event · ${EV_MODE[ev.mode].n} · ${g.name.split(' · ')[0]}`), desc: EV_MODE[ev.mode].d,
     theme: M ? 'summer' : 'plateau', dist, plateR, winds: M ? [[1, 3], [1, 3], [1, 3]] : [[1.5, 3], [2, 3], [1.5, 4]], gust: !M, showWind: true, lat: 24, az: 90, temp: 24, alt: M ? 50 : 600, rounds: M ? C.rounds : Infinity};
 }
-function startEvent(mode, gun){ EV_SEL = {mode, gun}; $('#toast').className = ''; const ev = {mode, gun, k: 0, miss: 0, t0: 0, tEnd: 0}; closeOverlay(); buildScenario(evSrc(ev), -1); setTab('mission'); }
+function startEvent(mode, gun){ if(isQ(mode) && !EV_RIFLE.includes(gun)) gun = 't91'; EV_SEL = {mode, gun}; $('#toast').className = ''; const ev = {mode, gun, k: 0, miss: 0, t0: 0, tEnd: 0, st: 0, hits: 0};
+  if(Q_LIMIT[mode]){ const iv = setInterval(() => { if(ev.fin || !S || S.ev !== ev){ clearInterval(iv); return; } if(ev.t0 && evTime(ev) > Q_LIMIT[mode]){ clearInterval(iv); showToast(TR('時間到！', 'Time!'), 'miss'); evFinish(true); } }, 200); } closeOverlay(); buildScenario(evSrc(ev), -1); setTab('mission'); }
 function evRules(mode, gun){
+  if(isQ(mode)) return `<ul style="margin:6px 0;padding-left:20px;line-height:1.7">${EV_Q[mode].map((s, i) => `<li>${i ? TR('換彈匣 → ', 'Change magazine → ') : ''}${POSE[s.pose].n} ${s.d} m：${s.n} ${TR('發', 'rounds')}</li>`).join('')}<li>${TR(`命中 ${Q_PASS[mode]} 發合格`, `${Q_PASS[mode]} hits to pass`)}${Q_LIMIT[mode] ? TR(`，限時 ${Math.floor(Q_LIMIT[mode] / 60)} 分 ${Q_LIMIT[mode] % 60} 秒（第一槍開始算）`, `, ${Math.floor(Q_LIMIT[mode] / 60)}:${String(Q_LIMIT[mode] % 60).padStart(2, '0')} time limit from the first shot`) : ''}</li><li>${TR('人形靶打倒後 1.5 秒會再立起來；臥射最穩、立射晃最大', 'The silhouette pops back up 1.5 s after a hit. Prone is steadiest, standing sways the most')}</li><li class="muted">${TR('只能用步槍（T91、T112 步槍）；不拿星星', 'Rifles only (T91, T112); no stars')}</li></ul>`;
   const C = EV_CFG[gun][mode];
   return `<ul style="margin:6px 0;padding-left:20px;line-height:1.7">${mode === 'm' ? `<li>${TR(`${C.n} 個靶，距離 ${C.dist} m`, `${C.n} plates at ${C.dist} m`)}</li><li>${TR(`只有 ${C.rounds} 發，第一槍開始計時`, `${C.rounds} rounds; the clock starts with your first shot`)}</li>`
     : `<li>${TR(`從 ${C.d0} m 開始，每打中一次往後退 ${C.step} m；打中 4 個以後每次退 ${C.step * 2} m`, `Starts at ${C.d0} m and moves back ${C.step} m per hit, then ${C.step * 2} m after 4 hits`)}</li><li>${TR(`可以失誤 ${EV_LIVES} 次`, `You can miss ${EV_LIVES} times`)}</li>`}<li>${TR(`武器得分倍率 ×${EV_MUL[gun]}（手槍 ×3、機槍 ×2、步槍 ×1）`, `Weapon multiplier ×${EV_MUL[gun]} (pistol ×3, MG ×2, rifles ×1)`)}</li><li class="muted">${TR('不拿星星，成績只算活動排行', 'No stars; scores only count on the event leaderboard')}</li></ul>`;
 }
 function evImpact(s){
   const ev = S.ev, sc = S;
+  if(isQ(ev.mode)){
+    const q = S.evp[0];
+    if(s.hit && q){ ev.hits++; q.down = T; setTimeout(() => { if(S === sc && !ev.fin) q.down = null; }, 1500); }
+    if(shotsUsed >= S.rounds){
+      const stg = EV_Q[ev.mode];
+      if(ev.st < stg.length - 1){
+        ev.st++; ended = true; const n = stg[ev.st];
+        showToast(TR(`換彈匣，改${POSE[n.pose].n} ${n.d} m`, `Change magazine: ${POSE[n.pose].n} at ${n.d} m`), 'hit');
+        setTimeout(() => { if(S === sc && !ev.fin){ buildScenario(evSrc(ev), -1); setTab('mission'); } }, 2500);
+      } else { ev.tEnd = performance.now(); evFinish(true); }
+    }
+    return;
+  }
   if(ev.mode === 'm'){
     const got = [s.evPlate, ...(s.extra || []).map(x => x.plate)].filter((q, i, a) => q && a.indexOf(q) === i);
     got.forEach((q, i) => q.down = T + i * .08);
@@ -4323,12 +4363,12 @@ function evFinish(ok){
 }
 function showEvEnd(ok, score, best, old){
   if(document.pointerLockElement) document.exitPointerLock();
-  const ev = S.ev, M = ev.mode === 'm';
-  const msg = M ? (ok ? TR(`6 個靶全倒，用了 ${shotsUsed} 發。`, `All 6 plates down using ${shotsUsed} rounds.`) : TR(`子彈用完了，打倒 ${S.evp.filter(q => q.down != null).length} 個。`, `Out of rounds: ${S.evp.filter(q => q.down != null).length} down.`))
+  const ev = S.ev, M = ev.mode === 'm', Q = isQ(ev.mode), pass = Q && ev.hits >= Q_PASS[ev.mode];
+  const msg = Q ? TR(`命中 ${ev.hits} / ${qTotal(ev.mode)} 發（${Q_PASS[ev.mode]} 發合格）${Q_LIMIT[ev.mode] && ev.t0 ? `，用時 ${Math.min(evTime(ev), Q_LIMIT[ev.mode]).toFixed(1)} 秒` : ''}。`, `${ev.hits} / ${qTotal(ev.mode)} hits (${Q_PASS[ev.mode]} to pass)${Q_LIMIT[ev.mode] && ev.t0 ? `, ${Math.min(evTime(ev), Q_LIMIT[ev.mode]).toFixed(1)} s` : ''}.`) : M ? (ok ? TR(`6 個靶全倒，用了 ${shotsUsed} 發。`, `All 6 plates down using ${shotsUsed} rounds.`) : TR(`子彈用完了，打倒 ${S.evp.filter(q => q.down != null).length} 個。`, `Out of rounds: ${S.evp.filter(q => q.down != null).length} down.`))
     : TR(`總共打中 ${ev.k} 個，最遠到 ${ev.k ? evDistAt(ev.gun, ev.k - 1) : 0} m。`, `${ev.k} hits, farthest at ${ev.k ? evDistAt(ev.gun, ev.k - 1) : 0} m.`);
   openOverlay(`<div class="modal" style="text-align:center;max-width:480px">
-    <div class="muted">${EV_MODE[ev.mode].n} · ${CARTS[ev.gun].name.split(' · ')[0]}</div><h2>${M ? (ok ? TR('完成', 'Cleared') : TR('沒全倒', 'Not cleared')) : TR('挑戰結束', 'Challenge over')}</h2>
-    <div class="evScore">${evFmt(ev.mode, ev.gun, score)}</div><p>${msg}${M && ok ? TR(`用時 ${evTime(ev).toFixed(2)} 秒。`, ` Time ${evTime(ev).toFixed(2)} s.`) : ''}<br><span class="muted">${TR(`武器倍率 ×${EV_MUL[ev.gun]}`, `Weapon multiplier ×${EV_MUL[ev.gun]}`)}</span></p>
+    <div class="muted">${EV_MODE[ev.mode].n} · ${CARTS[ev.gun].name.split(' · ')[0]}</div><h2>${Q ? (pass ? TR('合格', 'Passed') : TR('不合格', 'Failed')) : M ? (ok ? TR('完成', 'Cleared') : TR('沒全倒', 'Not cleared')) : TR('挑戰結束', 'Challenge over')}</h2>
+    <div class="evScore">${evFmt(ev.mode, ev.gun, score)}</div><p>${msg}${M && !Q && ok ? TR(`用時 ${evTime(ev).toFixed(2)} 秒。`, ` Time ${evTime(ev).toFixed(2)} s.`) : ''}<br><span class="muted">${TR(`武器倍率 ×${EV_MUL[ev.gun]}`, `Weapon multiplier ×${EV_MUL[ev.gun]}`)}</span></p>
     <p class="${best ? '' : 'muted'}" style="${best ? 'color:var(--amber);font-weight:700' : ''}">${best ? TR('🏆 新紀錄！', '🏆 New personal best!') : TR(`你的最佳：${evFmt(ev.mode, ev.gun, old)}`, `Your best: ${evFmt(ev.mode, ev.gun, old)}`)}</p>
     <div class="btns" style="justify-content:center"><button class="primary" id="eRetry">${TR('↻ 再來一次', '↻ Try again')}</button><button id="eLb">${TR('活動排行榜', 'Event leaderboard')}</button><button id="eList">${TR('活動選單', 'Event menu')}</button></div></div>`);
   $('#eRetry').onclick = () => startEvent(ev.mode, ev.gun);
@@ -4376,13 +4416,13 @@ function showEvents(){
     <h2>${TR('活動關卡', 'Events')}</h2>
     <p class="muted" style="margin-top:2px">${TR('單純好玩：不拿星星，也不影響狙擊的排行榜。成績另外有活動排行。', "Just for fun: no stars, and it does not affect the sniper leaderboard. Scores go on a separate event leaderboard.")}</p>
     <h4>${TR('選武器', 'Weapon')}</h4>
-    <div class="evGuns">${EV_GUN_IDS.map(id => `<button class="evG ${id === S0.gun ? 'on' : ''}" data-g="${id}"><canvas width="420" height="130" data-evg="${id}"></canvas><b>${CARTS[id].name.split(' · ')[0]}</b><small>${CARTS[id].cal} · <span style="color:var(--amber)">${TR('得分', 'Score')} ×${EV_MUL[id]}</span></small></button>`).join('')}</div>
+    <div class="evGuns">${EV_GUN_IDS.map(id => `<button class="evG ${id === S0.gun ? 'on' : ''} ${isQ(S0.mode) && !EV_RIFLE.includes(id) ? 'off' : ''}" data-g="${id}"><canvas width="420" height="130" data-evg="${id}"></canvas><b>${CARTS[id].name.split(' · ')[0]}</b><small>${CARTS[id].cal} · <span style="color:var(--amber)">${TR('得分', 'Score')} ×${EV_MUL[id]}</span></small></button>`).join('')}</div>
     <h4>${TR('選關卡', 'Mode')}</h4>
-    <div class="evModes">${['m', 'l'].map(m => `<button class="evM ${m === S0.mode ? 'on' : ''}" data-m="${m}"><b>${EV_MODE[m].n}</b><span>${EV_MODE[m].d}</span><em>${TR('你的最佳', 'Your best')}：${evFmt(m, S0.gun, mb[evKey(m, S0.gun)])}</em></button>`).join('')}</div>
+    <div class="evModes">${EV_MODES.map(m => `<button class="evM ${m === S0.mode ? 'on' : ''}" data-m="${m}"><b>${EV_MODE[m].n}</b><span>${EV_MODE[m].d}</span><em>${TR('你的最佳', 'Your best')}：${evFmt(m, S0.gun, mb[evKey(m, S0.gun)])}</em></button>`).join('')}</div>
     <div class="btns qzNav"><button class="primary" id="evGo">${TR('開始', 'Start')}</button><button id="evLb">${TR('活動排行榜', 'Event leaderboard')}</button><button id="evBack">${TR('返回', 'Back')}</button></div></div>`, 'ev');
   overlay.querySelectorAll('canvas[data-evg]').forEach(c => drawRifle(c, evGun(c.dataset.evg)));
-  overlay.querySelectorAll('.evG').forEach(b => b.onclick = () => { EV_SEL.gun = b.dataset.g; showEvents(); });
-  overlay.querySelectorAll('.evM').forEach(b => b.onclick = () => { EV_SEL.mode = b.dataset.m; showEvents(); });
+  overlay.querySelectorAll('.evG').forEach(b => b.onclick = () => { EV_SEL.gun = b.dataset.g; if(isQ(EV_SEL.mode) && !EV_RIFLE.includes(EV_SEL.gun)) EV_SEL.mode = 'm'; showEvents(); });
+  overlay.querySelectorAll('.evM').forEach(b => b.onclick = () => { EV_SEL.mode = b.dataset.m; if(isQ(EV_SEL.mode) && !EV_RIFLE.includes(EV_SEL.gun)) EV_SEL.gun = 't91'; showEvents(); });
   $('#evGo').onclick = () => startEvent(EV_SEL.mode, EV_SEL.gun);
   $('#evLb').onclick = () => showEvBoard(EV_SEL.mode, EV_SEL.gun, showEvents);
   $('#evBack').onclick = showMenu;
@@ -4392,7 +4432,7 @@ async function showEvBoard(mode, gun, back){
   const mb = best(save.ev || {}), mine = mb && mb.sc;
   openOverlay(`<div class="modal" style="max-width:640px">
     <h2>${TR('活動排行榜', 'Event Leaderboard')}</h2>
-    <div class="lvTabs">${['m', 'l'].map(m => `<button data-bm="${m}" class="${m === mode ? 'primary' : ''}">${EV_MODE[m].n}</button>`).join('')}</div>
+    <div class="lvTabs">${EV_MODES.map(m => `<button data-bm="${m}" class="${m === mode ? 'primary' : ''}">${EV_MODE[m].n}</button>`).join('')}</div>
     <p class="muted" style="margin:8px 0">${TR('所有武器一起比分數（手槍 ×3、機槍 ×2、步槍 ×1）。你的最佳', 'All weapons compete on points (pistol ×3, MG ×2, rifles ×1). Your best')}：${evFmt(mode, gun, mine)}</p>
     <div id="evBody"><p class="muted">${TR('讀取中…', 'Loading…')}</p></div>
     <div class="btns qzNav"><button id="evBk">${TR('返回', 'Back')}</button></div></div>`, 'evb');
