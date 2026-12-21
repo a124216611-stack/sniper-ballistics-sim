@@ -7,7 +7,7 @@ service cloud.firestore {
 
     function valid() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['name', 'stars', 'tut', 'updated', 'h', 's', 'gun', 'acc', 'ho'])
+      return d.keys().hasOnly(['name', 'stars', 'tut', 'updated', 'h', 's', 'gun', 'acc', 'ho', 'ev'])
         && d.keys().hasAll(['name', 'stars', 'tut', 'updated', 'h', 's'])
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 16
         && !d.name.matches('.*[/.#$<>`\\[\\]\\\\].*')
@@ -16,6 +16,7 @@ service cloud.firestore {
         && (!('gun' in d) || (d.gun is string && d.gun.matches('[a-z0-9]{1,16}')))
         && (!('acc' in d) || (d.acc is string && d.acc.size() <= 800 && d.acc.matches('[0-9:,;]*')))
         && (!('ho' in d) || (d.ho is string && d.ho.matches('[a-z0-9_]{1,16}[.][a-z0-9_]{1,16}')))
+        && (!('ev' in d) || (d.ev is string && d.ev.size() <= 120 && d.ev.matches('[a-z0-9.,]*')))
         && d.updated == request.time
         && d.h is string && d.h.size() == 44
         && d.s is string && d.s.size() <= 64;
