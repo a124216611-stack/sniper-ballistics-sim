@@ -4426,8 +4426,17 @@ function drawGunPhoto(c, im, locked){
 }
 function drawRifle(c, r, locked){
   if(!c) return;
-  const im = r.modded ? null : gunImg(r.id);
-  if(im && im.complete && im.naturalWidth) return drawGunPhoto(c, im, locked);
+  const im = r.mod ? null : gunImg(r.id);      // 模組的槍沒有照片，用程式畫
+  if(im && im.complete && im.naturalWidth){
+    drawGunPhoto(c, im, locked);
+    if(r.modded && !locked && c.id){      // 改裝過：右上角標「已改裝」（倉庫卡片本來就有文字標籤，不重複）
+      const o = c.getContext('2d'), fs = Math.max(11, c.height * .1), t = TR('已改裝', 'Modified');
+      o.font = `700 ${fs}px "Noto Sans TC", sans-serif`; const tw = o.measureText(t).width, pw = tw + fs, ph = fs * 1.6, x = c.width - pw - fs * .4, y = fs * .4;
+      o.fillStyle = 'rgba(242,178,58,.92)'; o.beginPath(); o.roundRect ? o.roundRect(x, y, pw, ph, ph / 2) : o.rect(x, y, pw, ph); o.fill();
+      o.fillStyle = '#1a1206'; o.textBaseline = 'middle'; o.fillText(t, x + fs / 2, y + ph / 2); o.textBaseline = 'alphabetic';
+    }
+    return;
+  }
   try{ GUN_ART.draw(c, r, locked); }catch(e){}
   if(im && !im.complete) im.addEventListener('load', () => { if(c.isConnected) drawRifle(c, r, locked); }, {once: true});
 }
