@@ -119,17 +119,18 @@
   .menuNote{font-size:12px;margin:14px 0 0}
   .hoDot{color:var(--amber);font-weight:700}
   .hideout{max-width:1000px;width:96%;padding:14px 18px} .hoTop{display:flex;gap:8px;align-items:center} .hoTop h2{margin:0 auto 0 0} .hoTop button{padding:7px 12px}
-  .hoStage{position:relative} .hoBgB{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;padding:0;font-size:28px;line-height:1;background:rgba(10,12,14,.55);border-color:rgba(255,255,255,.18)} #hoBgP{left:6px} #hoBgN{right:6px}
+  .hoStage{position:relative} .visit{max-width:720px;width:96%} #viCv{width:100%;height:min(56vh,400px);display:block;border-radius:10px;margin-top:10px} .viInfo{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin-top:8px;font-size:15px}
+  .lbWho{color:inherit;text-decoration:underline dotted;text-underline-offset:3px} body.mobile #viCv{height:min(52vh,220px)} .hoBgB{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;padding:0;font-size:28px;line-height:1;background:rgba(10,12,14,.55);border-color:rgba(255,255,255,.18)} #hoBgP{left:6px} #hoBgN{right:6px}
   .hoBgN{position:absolute;left:8px;bottom:6px;font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(10,12,14,.6);color:#d6dde4;pointer-events:none}
   body.mobile .hoBgB{width:28px;height:40px;font-size:22px} body.mobile .hoBgN{font-size:11px}
   .hoGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:10px} .hoL{min-width:0} #hoCv{width:100%;height:min(46vh,340px);display:block;border-radius:10px;cursor:pointer}
   .hoName{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:18px} .hoName button{margin-left:auto;padding:6px 12px} .hoUse{margin-left:auto;font-size:13px;color:var(--green)}
-  .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
+  .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px;max-height:104px;overflow-y:auto;scrollbar-width:thin} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
   .hoTh{position:relative;background:#1e252c} .hoTh img{width:100%;height:200%;display:block;object-fit:cover;object-position:50% 0} .hoTh img.lock{filter:brightness(0);opacity:.55} .hoTh b{position:absolute;inset:0;display:grid;place-items:center;color:#56606b;font-size:20px} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
   .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} #hoDraw{width:100%}
   .hoInfo{margin:10px 0 6px;padding-left:20px;font-size:13px;line-height:1.7} .hoOdds{font-size:12px;margin-bottom:12px}
   body.mobile .hideout{padding:10px 14px} body.mobile .hoGrid{gap:12px;margin-top:6px} body.mobile #hoCv{height:min(42vh,190px)} body.mobile .hoName{font-size:15px;margin-top:4px} body.mobile .hoDesc{margin:2px 0 6px;font-size:12px}
-  body.mobile .hoTh{width:34px;height:34px;border-radius:6px} body.mobile .hoRow{gap:4px} body.mobile .hoTop button{padding:5px 10px;font-size:13px} body.mobile .hoTop h2{font-size:18px} body.mobile .hoTix{font-size:15px;margin-bottom:4px} body.mobile .hoTix b{font-size:22px} body.mobile .hoInfo{margin:6px 0 4px;font-size:12px;line-height:1.5} body.mobile .hoOdds{font-size:11px;margin-bottom:8px}
+  body.mobile .hoTh{width:34px;height:34px;border-radius:6px} body.mobile .hoRow{gap:4px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding-bottom:3px} body.mobile .hoTop button{padding:5px 10px;font-size:13px} body.mobile .hoTop h2{font-size:18px} body.mobile .hoTix{font-size:15px;margin-bottom:4px} body.mobile .hoTix b{font-size:22px} body.mobile .hoInfo{margin:6px 0 4px;font-size:12px;line-height:1.5} body.mobile .hoOdds{font-size:11px;margin-bottom:8px}
   button.big{font-size:17px;padding:12px 16px;text-align:left}
   .equipCard{background:#0b0e12;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
   .equipCard canvas{display:block;width:100%;max-width:340px;margin:6px 0}
@@ -3044,7 +3045,10 @@ function favGun(){
   const n = save.guns || {}, cur = (lb.sent || {}).gun;
   return RIFLES.map(r => r.id).filter(id => n[id] > 0).sort((a, b) => n[b] - n[a] || (b === cur) - (a === cur))[0] || '';
 }
-let lbNoGun = false, lbNoAcc = false;   // 資料庫規則還不收 gun／acc 欄位時，這次連線就不再送
+let lbNoGun = false, lbNoAcc = false, lbNoHo = false;
+// 藏身處：角色.背景（排行榜上別人點你的名字會看到）
+const hoStr = () => { const c = chState(); return `${c.cur}.${HIDE_BG[bgIdx()].id}`; };
+const hoParse = t => { const [a, b] = String(t || '').split('.'); return {ch: CHARS.find(x => x.id === a) || charOf(BASE_CHAR), bg: HIDE_BG.find(x => x.id === b) || HIDE_BG[0], set: !!t}; };   // 資料庫規則還不收 gun／acc 欄位時，這次連線就不再送
 // 每關精度壓成一個字串：關卡:平均,散布,命中;…（MOA × 100；舊紀錄沒有命中數就留空）
 function accStr(){
   const n = v => Math.min(99999, Math.round(v * 100)), o = [];
@@ -3066,8 +3070,8 @@ async function lbWrite(name, {create = false, hide = false, extraOnly = false} =
     tut: {integerValue: String(hide ? 0 : tutDone())},
     h: {stringValue: await sha64(next)},
   };
-  const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun(), acc = hide || lbNoAcc ? '' : accStr();
-  const gx = gun ? {gun: {stringValue: gun}} : {}, sets = [...(acc ? [{...gx, acc: {stringValue: acc}}] : []), ...(gun ? [gx] : []), ...(extraOnly ? [] : [{}])];
+  const keys = create ? [''] : [lb.secret, lb.prevPending].filter(Boolean), gun = hide || lbNoGun ? '' : favGun(), acc = hide || lbNoAcc ? '' : accStr(), ho = hide || lbNoHo ? '' : hoStr();
+  const gx = gun ? {gun: {stringValue: gun}} : {}, sets = [...(ho ? [{...gx, ...(acc ? {acc: {stringValue: acc}} : {}), ho: {stringValue: ho}}] : []), ...(acc ? [{...gx, acc: {stringValue: acc}}] : []), ...(gun ? [gx] : []), ...(extraOnly ? [] : [{}])];
   const tries = sets.flatMap(x => keys.map(s => [s, x]));
   if(!hide && starsTotal() > 90) for(const [s, x] of [...tries]) tries.push([s, {...x, stars: {integerValue: '90'}}]);   // 舊規則最多只收 90 顆
   let err = new Error('no secret');
@@ -3079,7 +3083,8 @@ async function lbWrite(name, {create = false, hide = false, extraOnly = false} =
       lb.secret = next; lb.pending = ''; lb.prevPending = ''; lbPersist();
       if(gun && !extra.gun) lbNoGun = true;
       if(acc && !extra.acc) lbNoAcc = true;
-      return {gun: extra.gun ? gun : '', acc: extra.acc ? acc : ''};
+      if(ho && !extra.ho) lbNoHo = true;
+      return {gun: extra.gun ? gun : '', acc: extra.acc ? acc : '', ho: extra.ho ? ho : ''};
     }catch(e){ err = e; if(e.status !== 'PERMISSION_DENIED') break; }
   }
   lb.prevPending = lb.pending; lb.pending = ''; lbPersist();
@@ -3114,11 +3119,11 @@ function lbSync(){
   if(!lbOn() || !lb.name || !lb.secret) return;
   const now = {stars: starsTotal(), tut: tutDone()};
   const same = lb.sent && lb.sent.stars === now.stars && lb.sent.tut === now.tut;
-  if(same && (lbNoGun || !favGun() || lb.sent.gun === favGun()) && (lbNoAcc || !accStr() || lb.sent.acc === accStr())) return;
+  if(same && (lbNoGun || !favGun() || lb.sent.gun === favGun()) && (lbNoAcc || !accStr() || lb.sent.acc === accStr()) && (lbNoHo || lb.sent.ho === hoStr())) return;
   clearTimeout(lbTimer);
   lbTimer = setTimeout(async () => {
     try{ Object.assign(now, await lbWrite(lb.name, {extraOnly: same})); lb.sent = now; lbPersist(); }
-    catch(e){ if(same && e.status === 'PERMISSION_DENIED'){ lbNoGun = lbNoAcc = true; return; } console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
+    catch(e){ if(same && e.status === 'PERMISSION_DENIED'){ lbNoGun = lbNoAcc = lbNoHo = true; return; } console.warn(TR('排行榜上傳失敗', 'Leaderboard upload failed'), e.message); }
   }, 6000);
 }
 function fsVal(v){ return v.integerValue != null ? +v.integerValue : v.stringValue != null ? v.stringValue : v.timestampValue || null; }
@@ -3220,7 +3225,7 @@ async function showLeaderboard(backFn, lv = null){
     rows.forEach((r, i) => {
       if(r.stars !== prev){ rank = i + 1; prev = r.stars; }
       const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
-      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td>${escH(r.name)}${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUT_CORE}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td><a href="#" class="lbWho" data-i="${i}">${escH(r.name)}</a>${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUT_CORE}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
     });
     h += '</table>';
     if(!rows.length) h = '<p class="muted">' + TR('還沒有人上榜，成為第一個吧！', 'Nobody is on the board yet. Be the first!') + '</p>';
@@ -3229,10 +3234,34 @@ async function showLeaderboard(backFn, lv = null){
       if(rk) h += `<p style="margin-top:10px">${TR(`你：<b>${escH(lb.name)}</b>　★ ${me}　第 <b>${rk}</b> 名`, `You: <b>${escH(lb.name)}</b> &nbsp;★ ${me} &nbsp;Rank <b>${rk}</b>`)}</p>`;
     }
     if(!lb.name) h += `<p class="muted" style="margin-top:10px">${TR(`設定 ID 之後，你的星星就會出現在這裡。`, `Set an ID and your stars will appear here. `)}</p>`;
-    body.innerHTML = h;
+    body.innerHTML = h + (rows.length ? `<p class="muted" style="margin-top:8px;font-size:12px">${TR('點玩家的名字，可以看他的藏身處。', "Tap a player's name to visit their Hideout.")}</p>` : '');
+    body.querySelectorAll('.lbWho').forEach(a => a.onclick = e => { e.preventDefault(); const r = rows[+a.dataset.i], mine = !!lb.name && nameKey(r.name) === nameKey(lb.name); showVisit(mine ? {...r, ho: hoStr()} : r, () => showLeaderboard(backFn, lv)); });
   }catch(e){
     body.innerHTML = `<p class="miss">${TR(`讀取失敗：`, `Could not load: `)}${escH(e.message)}</p>`;
   }
+}
+// 參觀別人的藏身處：他的背景和角色
+function showVisit(r, back){
+  const v = hoParse(r.ho), R = RARITY[v.ch.r], gun = RIFLES.find(x => x.id === r.gun);
+  bgImg(v.bg); chImg(v.ch);
+  openOverlay(`<div class="modal visit">
+    <div class="hoTop"><h2>${TR(`${escH(r.name)} 的藏身處`, `${escH(r.name)}'s Hideout`)}</h2><button id="viBack">${TR('返回', 'Back')}</button></div>
+    <canvas id="viCv"></canvas>
+    <div class="viInfo"><span><b>${v.ch.name}</b> <span style="color:${R.c}">${R.n}</span></span><span>★ ${r.stars}</span><span class="muted">${gun ? gun.name : ''}</span><span class="muted">${v.bg.name}</span></div>
+    ${v.set ? '' : `<p class="muted" style="font-size:12px;margin:4px 0 0">${TR('這位玩家還沒更新到有藏身處的版本，先顯示預設的樣子。', 'This player has not updated to the Hideout version yet, so the default is shown.')}</p>`}</div>`);
+  $('#viBack').onclick = back;
+  const cv = $('#viCv');
+  const loop = now => {
+    if(!cv.isConnected) return;
+    const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+    if(cv.width !== Math.round(w * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+    const im = bgImg(v.bg);
+    if(im.complete && im.naturalWidth){ const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s; g.drawImage(im, (w - iw) / 2, (h - ih) * .7, iw, ih); } else drawHideRoom(g, w, h);
+    drawChar(g, v.ch, w * .5, h * .95, h * .82, now / 1000);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
 // 第一次進遊戲：請玩家輸入 ID
 function lbFirstRun(){ if(!lb.name && !lb.skip) showIdPrompt(); else lbSync(); }
@@ -3306,9 +3335,11 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
     TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
-    TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 10 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 10 anime-style snipers to collect'),
+    TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 30 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 30 anime-style snipers to collect'),
     TR('每 10 顆星 1 抽，每天再送 1 抽；角色只是外觀，不影響射擊', 'One draw per 10 stars plus a free draw every day. Characters are cosmetic only'),
-    TR('藏身處有 10 個背景可以免費換，按畫面兩邊的箭頭', 'Pick from 10 free Hideout scenes with the arrows on each side')]},
+    TR('藏身處有 10 個背景可以免費換，按畫面兩邊的箭頭', 'Pick from 10 free Hideout scenes with the arrows on each side'),
+    TR('再多 20 位動漫風角色可以抽，巫女、偶像、精靈、天使都有', '20 more anime characters to draw, from shrine maiden and idol to elf and angel'),
+    TR('排行榜點玩家的名字，可以參觀他的藏身處', "Tap a name on the leaderboard to visit that player's Hideout")]},
   {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
     TR('沒打中時，鏡頭會停在靶前，標出子彈從哪裡飛過、差多少', 'On a miss, the camera stops at the target and marks where the bullet passed'),
     TR('新增「重看上一發」按鈕，電腦也可以按 B', 'New button to watch the last shot again (B on a keyboard)'),
@@ -3795,11 +3826,31 @@ const CHARS = [
   {id: 'w_desert', r: 0, name: TR('沙漠射手', 'Desert Marksman'), desc: TR('熱浪裡也能看清 800 公尺外的靶。', 'Sees an 800 m plate clearly through the heat haze.')},
   {id: 'w_urban', r: 0, name: TR('都市特勤', 'Urban Operator'), desc: TR('專門處理城市裡的人質事件。', 'Handles hostage situations in the city.')},
   {id: 'w_mount', r: 0, name: TR('山地獵兵', 'Mountain Ranger'), desc: TR('背著繩索爬上稜線，只為找最好的射擊位置。', 'Climbs any ridge to find the best firing position.')},
+  {id: 'n_street', r: 0, name: TR('街頭少女', 'Street Kid'), desc: TR('耳機一戴，誰都別想打擾她瞄準。', 'Headphones on, nobody breaks her focus.')},
+  {id: 'n_agent', r: 0, name: TR('特務秘書', 'Secret Agent'), desc: TR('白天處理公文，晚上處理目標。', 'Paperwork by day, targets by night.')},
+  {id: 'n_police', r: 0, name: TR('女警', 'Police Marksman'), desc: TR('警隊射擊比賽冠軍，敬禮也很標準。', 'Police shooting champion with a perfect salute.')},
+  {id: 'n_pilot', r: 0, name: TR('飛行員', 'Aviator'), desc: TR('從天上看過風，所以更懂風。', 'She has seen the wind from above.')},
+  {id: 'n_cowgirl', r: 0, name: TR('西部牛仔', 'Cowgirl'), desc: TR('槓桿槍也能打很遠，她說的。', 'Says a lever-action reaches far enough.')},
+  {id: 'n_biker', r: 0, name: TR('重機騎士', 'Biker'), desc: TR('騎車到射擊位置，只要三分鐘。', 'Three minutes from bike to firing position.')},
+  {id: 'n_racer', r: 0, name: TR('賽車手', 'Racer'), desc: TR('比速度也比準度，兩樣都要贏。', 'Wins on speed and on accuracy.')},
+  {id: 'n_detective', r: 0, name: TR('偵探', 'Detective'), desc: TR('先找線索，再找彈著點。', 'Finds the clues, then the point of impact.')},
+  {id: 'n_medic', r: 0, name: TR('戰地醫護', 'Field Medic'), desc: TR('救人和射擊，她都很溫柔。', 'Gentle at saving lives and at shooting.')},
+  {id: 'n_summer', r: 0, name: TR('夏日少女', 'Summer Girl'), desc: TR('草帽和向日葵，還有一把狙擊槍。', 'A straw hat, a sunflower and a sniper rifle.')},
   {id: 'w_snow', r: 1, name: TR('雪地白狼', 'Snow Wolf'), desc: TR('零下二十度，手還是很穩。', 'Steady hands at twenty below.')},
   {id: 'w_night', r: 1, name: TR('夜鷹', 'Night Hawk'), desc: TR('夜視鏡一戴，黑夜就是白天。', 'With night vision on, night is day.')},
   {id: 'w_roc', r: 1, name: TR('國軍女狙擊手', 'ROC Army Markswoman'), desc: TR('數位迷彩配鋼盔，射擊成績全連第一。', 'Digital camo and a helmet. Top shot in her company.')},
+  {id: 'n_miko', r: 1, name: TR('巫女', 'Shrine Maiden'), desc: TR('每一發都先祈禱，所以從來不偏。', 'Prays before every shot. Never misses.')},
+  {id: 'n_qipao', r: 1, name: TR('旗袍槍手', 'Qipao Gunslinger'), desc: TR('優雅地走進來，優雅地命中。', 'Walks in elegantly, hits elegantly.')},
+  {id: 'n_samurai', r: 1, name: TR('女武士', 'Samurai'), desc: TR('刀是傳家寶，槍才是吃飯的傢伙。', 'The katana is an heirloom; the rifle is the job.')},
+  {id: 'n_goth', r: 1, name: TR('哥德少女', 'Gothic Lady'), desc: TR('黑色蕾絲和銀色花紋的槍，很配。', 'Black lace and a silver-filigree rifle. A perfect match.')},
+  {id: 'n_idol', r: 1, name: TR('偶像歌手', 'Idol'), desc: TR('演唱會結束，換上粉紅狙擊槍。', 'After the concert, out comes the pink rifle.')},
+  {id: 'n_ninja', r: 1, name: TR('忍者', 'Kunoichi'), desc: TR('沒有腳步聲，只有一聲槍響。', 'No footsteps. Just one shot.')},
   {id: 'w_ghillie', r: 2, name: TR('吉利服幽靈', 'Ghillie Ghost'), desc: TR('你站在她旁邊也看不到她。', 'You could stand next to her and never see her.')},
   {id: 'w_gold', r: 2, name: TR('黃金狙神', 'Golden Legend'), desc: TR('傳說她打 3,000 公尺從來不用第二發。', 'Legend says she never needs a second shot at 3,000 m.')},
+  {id: 'n_cyber', r: 2, name: TR('賽博駭客', 'Cyber Runner'), desc: TR('護目鏡直接算好彈道，她只要扣扳機。', 'Her visor solves the ballistics. She just pulls the trigger.')},
+  {id: 'n_elf', r: 2, name: TR('精靈遊俠', 'Elf Ranger'), desc: TR('活了三百年，風往哪吹她一看就知道。', 'Three hundred years of reading the wind.')},
+  {id: 'n_vampire', r: 2, name: TR('吸血鬼伯爵', 'Vampire Countess'), desc: TR('只在夜裡出手，月光就是她的瞄準燈。', 'Strikes only at night; moonlight is her scope light.')},
+  {id: 'n_angel', r: 2, name: TR('天使', 'Celestial'), desc: TR('光從瞄準鏡裡照出來，目標就知道結束了。', 'When light shines from her scope, it is over.')},
 ];
 const BASE_CHAR = 'm_roc';
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
@@ -3902,10 +3953,10 @@ function showHideout(){
   $('#hoBack').onclick = () => { HO = null; showMenu(); };
   $('#hoArm').onclick = () => showArmory(false, showHideout);
   $('#hoWork').onclick = () => showWorkshop(false, showHideout);
-  const bgStep = d => { if(HO.anim) return; c.bg = HIDE_BG[(bgIdx() + d + HIDE_BG.length) % HIDE_BG.length].id; persist(); showHideout(); };
+  const bgStep = d => { if(HO.anim) return; c.bg = HIDE_BG[(bgIdx() + d + HIDE_BG.length) % HIDE_BG.length].id; persist(); lbSync(); showHideout(); };
   $('#hoBgP').onclick = () => bgStep(-1); $('#hoBgN').onclick = () => bgStep(1);
   bgImg(HIDE_BG[(bgIdx() + 1) % HIDE_BG.length]);      // 先載入下一張，切換比較順
-  const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); showHideout(); };
+  const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); lbSync(); showHideout(); };
   overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { if(HO.anim) return; HO.view = b.dataset.ch; showHideout(); });
   $('#hoDraw').onclick = () => {
     if(HO.anim) return;
