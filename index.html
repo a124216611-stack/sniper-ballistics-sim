@@ -395,6 +395,8 @@ const RIFLES = [
    desc:TR('美軍 M24 的升級版，改用 .300 Win Mag 麥格農口徑，射程從 800 m 提升到約 1,200 m 以上。', 'The upgraded US Army M24, rechambered in .300 Win Mag. Effective range went from 800 m to over about 1,200 m.')},
   {id:'t108',  name:'T108', cal:'7.62×51mm NATO',              bullet:'175gr', v0:788, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.7, sway:.95,  magMin:4, magMax:20, turret:30, unlock:10, disp:.75, barrel:.6, weight:5.8, tw:TR('國造', 'Taiwan'),
    desc:TR('由 T93 研改而成的輕型狙擊槍，是海軍陸戰隊的新型號。', "A lighter sniper rifle developed from the T93, and a newer model used by Taiwan's Marine Corps.")},
+  {id:'repr',  name:'LWRC REPR', cal:'7.62×51mm NATO',          bullet:'175gr', v0:785, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.3, sway:.92,  magMin:4, magMax:20, turret:30, unlock:12, disp:1.05, barrel:.508, weight:5.7, tw:TR('國軍使用', 'Taiwan military'),
+   desc:TR('美國 LWRC 生產的 7.62mm 半自動精準步槍（Rapid Engagement Precision Rifle），黑色 AR-10 式槍身，國軍有向美國採購。半自動可以很快打第二發，但精度比栓動槍稍差。', "A 7.62mm semi-automatic precision rifle (Rapid Engagement Precision Rifle) made by LWRC in the US, with a black AR-10 style body; Taiwan's military bought it from the US. Being semi-auto it fires follow-up shots quickly, but it is a little less accurate than a bolt-action.")},
   {id:'awm',   name:'AWM', cal:'.338 Lapua Magnum',            bullet:'300gr', v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5, sway:.82,  magMin:5, magMax:30, turret:40, unlock:15, disp:0.6,  barrel:.69, weight:8.0,
    desc:TR('Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。', "Accuracy International's magnum version. The heavy, high-BC .338 Lapua bullet is a long-range icon.")},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
@@ -2249,7 +2251,7 @@ function playThump(f, a, len, echo){
   g.gain.setValueAtTime(a * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   o.connect(g); g.connect(AC.destination); if(echo) echoOut(g, echo); o.start(t); o.stop(t + len + .05);
 }
-const SEMI = ['m107', 'm82'];      // 半自動，不用拉槍機
+const SEMI = ['m107', 'm82', 'repr'];      // 半自動，不用拉槍機
 function playShot(){
   const v = prefs.vol / 100; if(v <= 0 || !S) return;
   const kind = sfxKind(S.gun), list = SFX[kind], heavy = kind === 'heavy' ? 1 : kind === 'magnum' ? .5 : 0, ec = {heavy, dist: S.dist};
@@ -3429,7 +3431,8 @@ const CHANGELOG = [
   {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
     TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
     TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
-    TR('新增拉槍機、彈殼落地、打中鋼板和抽角色的音效', 'New sounds for cycling the bolt, falling brass, steel hits and drawing characters')]},
+    TR('新增拉槍機、彈殼落地、打中鋼板和抽角色的音效', 'New sounds for cycling the bolt, falling brass, steel hits and drawing characters'),
+    TR('倉庫新增國軍使用的半自動狙擊槍 LWRC REPR（12 顆星解鎖）', 'New rifle: the LWRC REPR semi-automatic used by Taiwan\'s military (unlocks at 12 stars)')]},
   {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
     TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
     TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 30 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 30 anime-style snipers to collect'),
@@ -3857,6 +3860,25 @@ const GUN_ART = (() => {
       body('M232 -2H300V56H232ZM248 14V34H284V14Z', BLK, -4, 56); action(330, 610, 24, BLK, {big: 1}); body('M296 4H352L366 16H640V46L590 60H400L384 66H296Z', BLK, 2, 66); grip(296, 60, '#2a2e32', 104); trigger(384, 62); mag(448, 56, 130, 92, '#2d3135', 3);
       body('M596 -28H1000L1016 -8V22L1000 36H700L596 44Z', BLK, -28, 42); slant(650, 996, -20, 17, 8, 12, 12); slots(700, 996, 14, 9, 7); rail(340, 1000, -38);
       return {e, sx: 455, ry: -38, bip: [965, 36], c: STEEL, foot: 176, bt: 160};
+    },
+    // LWRC REPR：AR-10 式半自動，緩衝管＋可調槍托、上下機匣、長護木
+    repr(r){
+      const e = barrel(r, 560, 1075, 12.5, 10.5, {mz: 'ports', n: 2, k: 1.9});
+      // PRS 式可調槍托：緩衝管、托身與斜撐中間鏤空、上方獨立托腮板、底下單腳架
+      cyl(120, 304, 10, 15, BLK); pad(0, -6, 118, 18);
+      body('M18 -4Q18 -12 28 -12H76L84 -4V24H196V40H150L92 112H18ZM48 44V96H74L118 44Z', POLY, -12, 112);
+      for(const x of [96, 120]) cyl(x, x + 7, -16, 6, STEEL); body('M30 -36Q32 -48 46 -48H158Q170 -46 170 -36V-24H30Z', POLY, -48, -24);
+      cyl(72, 84, 118, 6, STEEL); box(62, 128, 32, 8, '#202428', 3);
+      // 下機匣、彈匣、握把
+      body('M300 12H552L558 30L548 48H544V70H450V58H372L352 50H312Q298 48 298 34Z', BLK, 10, 70); grip(332, 54, POLY, 96); trigger(404, 58);
+      mag(456, 66, 84, 80, '#2a2e32', 5); hole(R(470, 24, 62, 9, 4)); screw(322, 26, 3.4); screw(536, 24, 3.4);
+      // 上機匣：拉機柄、拋殼口、輔助推機柄
+      body('M296 -30H566V14H296Z', BLK, -30, 14); box(282, -27, 26, 12, BLK, 3); box(276, -30, 10, 18, BLK, 3); hole(R(410, -16, 96, 20, 4)); cyl(414, 502, -6, 7, '#a9b0b6');
+      cyl(520, 548, 8, 7, BLK); ring(546, 8, 9, 6, BLK);
+      // 長護木（M-LOK 孔）
+      body('M562 -27H910L918 -18V20L908 28H562Z', BLK, -27, 28); slots(590, 900, -12, 9, 9, 10); slots(590, 900, 10, 9, 9, 10);
+      rail(300, 916, -36);
+      return {e, sx: 440, ry: -36, bip: [870, 28], bt: 116};
     },
     m82(r){ return barrett(r, BLK, 'arrow'); },
     m107(r){ return barrett(r, GREY, 'ports'); },
