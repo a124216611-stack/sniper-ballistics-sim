@@ -490,13 +490,13 @@ const CARTS = {};
 for(const r of RIFLES) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
 // 活動關卡專用的槍（不在倉庫、不能改裝）。T112 步槍是 5.56mm 的新步槍，跟倉庫裡 12.7mm 的 T112 狙擊槍同名不同槍
 const EV_GUNS = [
-  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:1.3, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t91', ev:1, name:'T91', cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.065, kick:3.5, sway:1.0, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:2.2, barrel:.508, weight:3.3, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 5.56mm 突擊步槍，配內紅點瞄具（最多 3 倍）。', "Taiwan's standard 5.56mm service rifle with a red-dot sight (up to 3×).")},
-  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:1.2, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
+  {id:'t112r', ev:1, name:TR('T112 步槍', 'T112 Rifle'), cal:'5.56×45mm NATO', bullet:'62gr', v0:920, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:3, sway:.95, magMin:1, magMax:3, dot:1, turret:12, unlock:0, disp:1.9, barrel:.368, weight:3.5, zero0:100, tw:TR('國造', 'Taiwan'),
    desc:TR('205 廠新一代 5.56mm 步槍，要取代 T91：多邊形膛線、全長導軌與 M-LOK 護木，配內紅點（最多 3 倍），比 T91 更準。', "The 205th Arsenal's new 5.56mm rifle replacing the T91: polygonal rifling, full-length rail and M-LOK handguard, a red dot (up to 3×), and more accurate than the T91.")},
-  {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:.9, sway:.85, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, burst:5,
+  {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:3.5, sway:.85, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, burst:5,
    desc:TR('5.56mm 輕機槍，彈鏈供彈、架腳架射擊，用鐵瞄（不能放大）。扣一次扳機打 5 發連發，會往上跳一點。', 'A 5.56mm belt-fed light machine gun fired from its bipod with iron sights (no zoom). Each trigger pull fires a 5-round burst that climbs a little.')},
-  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:1.8, sway:1.3, magMin:1, magMax:1, iron:1, turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
+  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:8, sway:1.3, magMin:1, magMax:1, iron:'notch', turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 9mm 手槍，25 m 歸零。', "Taiwan's standard 9mm service pistol, zeroed at 25 m.")},
 ];
 for(const r of EV_GUNS) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
@@ -1823,7 +1823,27 @@ function drawPaper(g, view){
   });
 }
 
+// 手槍：三點式（照門是方形缺口＋兩個白點，準星柱上一個白點；柱頂和照門頂齊平、對在缺口正中）
+function drawNotch(g){
+  const {cx, cy} = g, Rn = g.Rn || g.R, gap = Rn * .075, pw = Rn * .06, dot = Math.max(3, Rn * .016);
+  // 照門（離眼睛近，有點糊）
+  ctx.save(); ctx.filter = 'blur(' + Math.max(1, Rn * .006).toFixed(1) + 'px)';
+  ctx.fillStyle = '#121314';
+  const bw = Rn * .3, sw = Rn * .24;
+  ctx.beginPath(); ctx.moveTo(cx - bw, cy + Rn * .04); ctx.lineTo(cx - bw + Rn * .03, cy); ctx.lineTo(cx - gap, cy); ctx.lineTo(cx - gap, cy + Rn * .22);
+  ctx.lineTo(cx + gap, cy + Rn * .22); ctx.lineTo(cx + gap, cy); ctx.lineTo(cx + bw - Rn * .03, cy); ctx.lineTo(cx + bw, cy + Rn * .04); ctx.lineTo(cx + bw, cy + Rn * .2); ctx.lineTo(cx + sw, cy + Rn * .26); ctx.lineTo(cx + sw * 1.25, H + 10); ctx.lineTo(cx - sw * 1.25, H + 10); ctx.lineTo(cx - sw, cy + Rn * .26); ctx.lineTo(cx - bw, cy + Rn * .2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(235,235,225,.85)';
+  for(const s of [-1, 1]){ ctx.beginPath(); ctx.arc(cx + s * (gap + Rn * .07), cy + Rn * .1, dot * 1.15, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  // 準星（清楚）
+  ctx.fillStyle = '#0d0e0f'; ctx.fillRect(cx - pw / 2, cy, pw, Rn * .24);
+  const bq = ctx.createLinearGradient(0, cy + Rn * .2, 0, cy + Rn * .3); bq.addColorStop(0, '#0d0e0f'); bq.addColorStop(1, 'rgba(13,14,15,0)');
+  ctx.fillStyle = bq; ctx.fillRect(cx - pw / 2, cy + Rn * .2, pw, Rn * .1);
+  ctx.fillStyle = '#f2f2ea'; ctx.beginPath(); ctx.arc(cx, cy + Rn * .1, dot, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(220,226,232,.75)'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(TR('三點式照門／準星', '3-dot sights'), cx, cy + Rn * .42); ctx.textAlign = 'left';
+}
 function drawIron(g){
+  if(S.gun.iron === 'notch') return drawNotch(g);
   const {cx, cy} = g, Rn = g.Rn || g.R, a = Rn * .34, t = Rn * .16;
   // 照門：近在眼前、對不到焦，所以是一圈模糊的暗環，中間的孔看出去
   const q = ctx.createRadialGradient(cx, cy, a * .78, cx, cy, a + t * 1.6);
@@ -1993,7 +2013,7 @@ function fire(){
       ex.push({hit: hit2, plate: pl, impact: hit2 ? {x: S.dist, y: t2.y, z: t2.z} : {x: e.x, y: e.y, z: e.z + sd(e.t)}, dt: i * .08});
     }
     shot.extra = ex; shotsUsed += n;
-    for(const x of ex) setTimeout(() => { if(shot && shot.extra === ex) playShot(); }, x.dt * 1000);
+    for(const x of ex) setTimeout(() => { if(shot && shot.extra === ex){ playShot(); recoilT = 0; recoilAmt = S.gun.kick * (1 + x.dt * 4); } }, x.dt * 1000);      // 連發每一發都跳，越後面跳越高
   }
   shotsUsed++;
   state = 'flight';
@@ -3595,7 +3615,7 @@ function showQuizResult(){
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
-    TR('T91、T112 步槍改用內紅點，M249、T75K3 用鐵瞄。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（鐵瞄、5 發連發）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 and T75K3 use iron sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (5-round bursts) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
+    TR('T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（鐵瞄、5 發連發）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (5-round bursts) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
     TR('活動不拿星星、不影響狙擊排行，另外有自己的活動排行榜', 'Events give no stars and do not affect the sniper leaderboard; they have their own event leaderboard')]},
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
