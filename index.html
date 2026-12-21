@@ -127,6 +127,10 @@
   .hoDot{color:var(--amber);font-weight:700}
   .modal.title.xmas{background:rgba(14,18,24,.8);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);border-color:rgba(242,178,58,.35)}
   .xBan{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;width:100%;margin:0 0 12px;padding:9px 14px;text-align:left;border-radius:10px;border:1px solid #c8443c;background:linear-gradient(90deg,#7d1d1d,#a72f2a 55%,#1f5b3a);color:#fff;font-size:14px}
+  .chatList{height:min(46vh,360px);overflow-y:auto;background:#0b0f13;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .chatMsg{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)} .chatMsg b{color:var(--amber);margin-right:8px} .chatMsg span{font-size:12px} .chatMsg div{word-break:break-word;margin-top:1px}
+  .chatMsg.me b{color:#7fd3ff} .chatIn{display:flex;gap:8px;margin-top:8px} .chatIn input{flex:1;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--txt)}
+  body.mobile .chatList{height:38vh}
   .evGuns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .evG{display:flex;flex-direction:column;align-items:center;padding:6px 8px 8px} .evG canvas{width:100%;height:auto} .evG small{opacity:.7;font-size:11px}
   .evG.on,.evM.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 14px rgba(242,178,58,.25)}
   .evModes{display:grid;grid-template-columns:1fr 1fr;gap:8px} .evM{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px} .evM b{font-size:16px} .evM span{font-size:12px;opacity:.8;line-height:1.5} .evM em{font-style:normal;font-size:13px;color:var(--amber)}
@@ -3367,7 +3371,7 @@ function accParse(t){
   return o;
 }
 // 寫一筆成績，回傳實際存到的 {gun, acc}。extraOnly：只有 gun／acc 變了。create：第一次登記這個 ID；hide：改名時把舊 ID 藏起來（stars = -1）
-async function lbWrite(name, {create = false, hide = false, extraOnly = false} = {}){
+async function lbWrite(name, {create = false, hide = false, extraOnly = false, also = []} = {}){
   const next = newSecret();
   lb.pending = next; lbPersist();             // 萬一送出後斷線，下次還能用這組證明
   const fields = {
@@ -3385,7 +3389,7 @@ async function lbWrite(name, {create = false, hide = false, extraOnly = false} =
     try{
       await lbCommit([{update: {name: docPath('board/' + nameKey(name)), fields: {...fields, ...extra, s: {stringValue: s}}},
         updateTransforms: [{fieldPath: 'updated', setToServerValue: 'REQUEST_TIME'}],
-        currentDocument: create ? {exists: false} : {exists: true}}]);
+        currentDocument: create ? {exists: false} : {exists: true}}, ...also]);
       lb.secret = next; lb.pending = ''; lb.prevPending = ''; lbPersist();
       if(gun && !extra.gun) lbNoGun = true;
       if(acc && !extra.acc) lbNoAcc = true;
@@ -3396,6 +3400,67 @@ async function lbWrite(name, {create = false, hide = false, extraOnly = false} =
   }
   lb.prevPending = lb.pending; lb.pending = ''; lbPersist();
   throw err;
+}
+// ================================================================
+//  聊天室：所有人看得到。發言時會順便更新一次自己的排行榜資料（要有私密碼），
+//  所以別人冒用不了你的 ID；排行榜每 5 秒才能更新一次，也剛好擋洗版
+// ================================================================
+const CHAT_BAD = /幹你|幹妳|操你|操妳|靠北|靠杯|三小|雞掰|機掰|垃圾|白癡|智障|去死|fuck|shit|bitch|cunt/gi;
+const chatClean = t => String(t || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)
+  .replace(CHAT_BAD, m => '＊'.repeat(m.length)).replace(/(https?:\/\/|www\.)\S+/gi, TR('（連結）', '(link)'));
+let chatTimer = 0, chatLast = 0;
+async function chatLoad(){
+  const r = await fetch(`${FS()}:runQuery?key=${FIREBASE.apiKey}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({structuredQuery: {from: [{collectionId: 'chat'}], orderBy: [{field: {fieldPath: 't'}, direction: 'DESCENDING'}], limit: 60}})});
+  if(!r.ok) throw Object.assign(new Error('HTTP ' + r.status), {status: r.status});
+  return (await r.json()).filter(x => x.document).map(x => { const f = x.document.fields, o = {}; for(const k in f) o[k] = fsVal(f[k]); return o; }).reverse();
+}
+async function chatSend(text){
+  clearTimeout(lbTimer);                     // 別跟自動上傳撞在一起
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const w = {update: {name: docPath('chat/' + id), fields: {name: {stringValue: lb.name}, text: {stringValue: text}}},
+    updateTransforms: [{fieldPath: 't', setToServerValue: 'REQUEST_TIME'}], currentDocument: {exists: false}};
+  const got = await lbWrite(lb.name, {also: [w]});
+  lb.sent = {stars: starsTotal(), tut: tutDone(), ...got}; lbPersist();
+}
+function showChat(back){
+  clearInterval(chatTimer);
+  openOverlay(`<div class="modal chatM" style="max-width:620px">
+    <h2>${TR('聊天室', 'Chat')}</h2>
+    <p class="muted" style="margin:0 0 8px">${TR('所有玩家都看得到，請友善發言。每 5 秒可以說一句，一句最多 100 字。', 'Everyone can see this, so be kind. One message every 5 seconds, up to 100 characters.')}</p>
+    <div id="chatList" class="chatList"><p class="muted">${TR('讀取中…', 'Loading…')}</p></div>
+    <div class="chatIn"><input id="chatTx" maxlength="100" autocomplete="off" placeholder="${lb.name ? TR(`以「${escH(lb.name)}」發言…`, `Say something as "${escH(lb.name)}"…`) : TR('要先設定 ID 才能發言', 'Set an ID first to chat')}"><button class="primary" id="chatGo">${TR('送出', 'Send')}</button></div>
+    <p id="chatErr" class="miss" style="min-height:18px;margin:4px 0 0"></p>
+    <div class="btns qzNav"><button id="chatBk">${TR('返回', 'Back')}</button></div></div>`, 'chat');
+  const list = $('#chatList'), inp = $('#chatTx'), go = $('#chatGo'), err = $('#chatErr');
+  const stop = () => clearInterval(chatTimer);
+  $('#chatBk').onclick = () => { stop(); (back || showMenu)(); };
+  if(!lbOn()){ list.innerHTML = `<p class="muted">${TR('排行榜還沒設定好，聊天室也無法使用。', 'The leaderboard is not set up, so chat is unavailable.')}</p>`; return; }
+  const fmtT = t => { const d = new Date(t); return isNaN(d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const refresh = async (stick) => {
+    if(!list.isConnected){ stop(); return; }
+    try{
+      const rows = await chatLoad(); if(!list.isConnected) return;
+      const atEnd = stick || list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
+      list.innerHTML = rows.length ? rows.map(m => `<div class="chatMsg ${lb.name && nameKey(String(m.name)) === nameKey(lb.name) ? 'me' : ''}"><b>${escH(m.name)}</b><span class="muted">${fmtT(m.t)}</span><div>${escH(chatClean(m.text))}</div></div>`).join('')
+        : `<p class="muted">${TR('還沒有人說話，來打聲招呼吧！', 'No messages yet. Say hi!')}</p>`;
+      if(atEnd) list.scrollTop = list.scrollHeight;
+    }catch(e){ if(list.isConnected && !list.querySelector('.chatMsg')) list.innerHTML = `<p class="muted">${TR('聊天室還沒開通，或連線失敗。', 'Chat is not available yet, or the connection failed.')}</p>`; }
+  };
+  refresh(true); chatTimer = setInterval(() => { if(!document.hidden) refresh(false); }, 6000);
+  if(!lb.name){ inp.disabled = go.disabled = true; return; }
+  const send = async () => {
+    const t = chatClean(inp.value); if(!t) return;
+    const wait = 5.5 - (Date.now() - chatLast) / 1000;
+    if(wait > 0){ err.textContent = TR(`說太快了，再等 ${Math.ceil(wait)} 秒`, `Too fast. Wait ${Math.ceil(wait)} s`); return; }
+    go.disabled = true; err.textContent = TR('送出中…', 'Sending…');
+    try{ await chatSend(t); chatLast = Date.now(); inp.value = ''; err.textContent = ''; refresh(true); }
+    catch(e){ err.textContent = e.status === 'PERMISSION_DENIED' ? TR('送不出去：說太快了（等 5 秒），或聊天室還沒開通', 'Could not send: too fast (wait 5 s), or chat is not enabled yet') : TR('送不出去：', 'Could not send: ') + e.message; }
+    go.disabled = false; inp.focus();
+  };
+  go.onclick = send;
+  inp.onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter' && !e.isComposing) send(); };
+  inp.onkeyup = e => e.stopPropagation();
 }
 // 設定或更改 ID
 async function lbSetName(name){
@@ -3643,6 +3708,7 @@ function showQuizResult(){
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
+    TR('主選單新增「聊天室」：所有玩家都能發言（要先有 ID，每 5 秒一句）', 'New Chat in the main menu: every player can talk (needs an ID, one message every 5 s)'),
     TR('T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（全自動）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (full auto) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
     TR('活動不拿星星、不影響狙擊排行，另外有自己的活動排行榜', 'Events give no stars and do not affect the sniper leaderboard; they have their own event leaderboard')]},
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
@@ -3818,6 +3884,7 @@ function showMenu(){
         <button class="big" id="mWork">${TR('武器工房', 'Workshop')}<small>${total < WORKSHOP_UNLOCK ? '🔒 ★' + WORKSHOP_UNLOCK : TR('改槍', 'mods')}</small></button>
         <button class="big" id="mQuiz">${TR('學科測驗', 'Theory Quiz')}</button>
         <button class="big" id="mLb">${TR('排行榜', 'Leaderboard')}</button>
+        <button class="big" id="mChat">${TR('聊天室', 'Chat')}</button>
       </div>
       <div class="equipCard">
         <div class="muted">${TR(`目前裝備`, `Equipped`)}</div>
@@ -3845,6 +3912,7 @@ function showMenu(){
   $('#mQuiz').onclick = showQuizMenu;
   $('#mLang').onclick = () => setLang(EN ? 'zh' : 'en');
   $('#mLb').onclick = () => showLeaderboard();
+  $('#mChat').onclick = () => showChat();
   $('#mFs').onclick = () => { toggleFS(); if(!$('#iosTip')) setTimeout(showMenu, 400); };
   const bk = $('#mBack'); if(bk) bk.onclick = closeOverlay;
 }
