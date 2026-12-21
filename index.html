@@ -117,6 +117,16 @@
   .ttl{position:relative} .ttl #mBack{position:absolute;right:0;top:0}
   .menuTools{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px} .bkT{width:100%;box-sizing:border-box;background:#0b0e12;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:12px/1.4 monospace;word-break:break-all;resize:none} .menuTools button{font-size:14px;padding:8px 4px;white-space:nowrap}
   .menuNote{font-size:12px;margin:14px 0 0}
+  .hoDot{color:var(--amber);font-weight:700}
+  .hideout{max-width:1000px;width:96%;padding:14px 18px} .hoTop{display:flex;gap:8px;align-items:center} .hoTop h2{margin:0 auto 0 0} .hoTop button{padding:7px 12px}
+  .hoGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:10px} .hoL{min-width:0} #hoCv{width:100%;height:min(46vh,340px);display:block;border-radius:10px;cursor:pointer}
+  .hoName{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:18px} .hoName button{margin-left:auto;padding:6px 12px} .hoUse{margin-left:auto;font-size:13px;color:var(--green)}
+  .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
+  .hoTh img{width:100%;height:100%;display:block} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
+  .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} #hoDraw{width:100%}
+  .hoInfo{margin:10px 0 6px;padding-left:20px;font-size:13px;line-height:1.7} .hoOdds{font-size:12px;margin-bottom:12px}
+  body.mobile .hideout{padding:10px 14px} body.mobile .hoGrid{gap:12px;margin-top:6px} body.mobile #hoCv{height:min(42vh,190px)} body.mobile .hoName{font-size:15px;margin-top:4px} body.mobile .hoDesc{margin:2px 0 6px;font-size:12px}
+  body.mobile .hoTh{width:34px;height:34px;border-radius:6px} body.mobile .hoRow{gap:4px} body.mobile .hoTop button{padding:5px 10px;font-size:13px} body.mobile .hoTop h2{font-size:18px} body.mobile .hoTix{font-size:15px;margin-bottom:4px} body.mobile .hoTix b{font-size:22px} body.mobile .hoInfo{margin:6px 0 4px;font-size:12px;line-height:1.5} body.mobile .hoOdds{font-size:11px;margin-bottom:8px}
   button.big{font-size:17px;padding:12px 16px;text-align:left}
   .equipCard{background:#0b0e12;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
   .equipCard canvas{display:block;width:100%;max-width:340px;margin:6px 0}
@@ -3291,6 +3301,10 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
+    TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
+    TR('藏身處會顯示你的角色，一開始送「新兵」，共有 12 個角色可以收集', 'Your character stands in the Hideout. You start with the Recruit, and there are 12 to collect'),
+    TR('每 10 顆星 1 抽，每天再送 1 抽；角色只是外觀，不影響射擊', 'One draw per 10 stars plus a free draw every day. Characters are cosmetic only')]},
   {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
     TR('沒打中時，鏡頭會停在靶前，標出子彈從哪裡飛過、差多少', 'On a miss, the camera stops at the target and marks where the bullet passed'),
     TR('新增「重看上一發」按鈕，電腦也可以按 B', 'New button to watch the last shot again (B on a keyboard)'),
@@ -3303,7 +3317,7 @@ const CHANGELOG = [
     TR('射擊畫面右上角新增「選單」按鈕，不想打這關隨時可以離開', 'New Menu button at the top right while shooting, so you can leave a level anytime')]},
   {date: '2026-12-20', title: TR('存檔備份', 'Backup'), items: [
     TR('主選單新增「存檔備份」，產生一組備份碼，換手機也能接著玩', 'New Backup page in the main menu: make a code and continue on another device'),
-    TR('星星、精度、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
+    TR('星星、精度、角色、槍的改裝和排行榜 ID 都會一起還原', 'Restores your stars, accuracy, rifle mods and leaderboard ID'),
     TR('兩邊都有的關卡會留比較好的成績', 'The better result is kept for each level')]},
   {date: '2026-12-20', title: TR('新手教學多兩課', 'Two New Lessons'), items: [
     TR('「小功能與設定」：彈道動畫和環境音怎麼開關', 'Extras and Settings: turn the trajectory animation and ambient sounds on or off'),
@@ -3311,11 +3325,7 @@ const CHANGELOG = [
   {date: '2026-12-20', title: TR('移動靶', 'Moving Targets'), items: [
     TR('任務頁新增 8 關移動靶，從 200 到 1,000 公尺，每關最多 3 顆星', '8 moving-target levels from 200 to 1,000 m, up to 3 stars each'),
     TR('子彈飛行時靶會繼續走，十字要放在靶的前方', 'The plate keeps moving while the bullet flies, so aim ahead of it'),
-    TR('「結果」會告訴你提前量差多少；更新日誌改成保留 6 則', 'The Result tab shows how far off your lead was; What\'s New now keeps 6 updates')]},
-  {date: '2026-12-20', title: TR('地圖環境音', 'Ambient Sounds'), items: [
-    TR('每張地圖有自己的聲音：風聲、草聲、鳥叫、蟬鳴、雨聲、雷聲、城市車聲等', 'Every map has its own sounds: wind, grass, birds, cicadas, rain, thunder, city traffic and more'),
-    TR('風越大，風聲和草聲越大；開槍後鳥和蟲會安靜幾秒', 'Stronger wind is louder in the air and grass; birds and insects go quiet after a shot'),
-    TR('「設定」可以單獨調整或關掉環境音', 'Adjust or turn off the ambience on its own in Settings')]}
+    TR('「結果」會告訴你提前量差多少；更新日誌改成保留 6 則', 'The Result tab shows how far off your lead was; What\'s New now keeps 6 updates')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -3330,7 +3340,7 @@ const BK_HEAD = 'SNIPER1';
 // 檢查碼：只用來發現少貼或貼錯
 function bkSum(t){ let h = 2166136261; for(let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
 function bkMake(){
-  const d = {progress: save.progress, sp: save.sp, mv: save.mv, tut: save.tut, acc: save.acc, guns: save.guns, mods: save.mods, equipped: save.equipped};
+  const d = {progress: save.progress, sp: save.sp, mv: save.mv, tut: save.tut, acc: save.acc, guns: save.guns, mods: save.mods, equipped: save.equipped, ch: save.ch};
   if(lb.name && lb.secret) d.lb = {name: lb.name, secret: lb.secret};
   let s = ''; for(const b of new TextEncoder().encode(JSON.stringify(d))) s += String.fromCharCode(b);
   const body = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -3358,6 +3368,7 @@ function bkRead(text){
     for(const k in PARTS) if(PARTS[k].opts.some(x => x.id === m[k])) t[k] = m[k];
   }
   if(RIFLES.some(r => r.id === d.equipped)) o.equipped = d.equipped;
+  const c = d.ch; if(c && typeof c === 'object'){ const own = {rec: 1}; for(const x of CHARS) if((c.own || {})[x.id]) own[x.id] = 1; const n = v => Number.isInteger(v) && v >= 0 ? Math.min(v, 999) : 0; o.ch = {own, cur: own[c.cur] ? c.cur : 'rec', tix: n(c.tix), starGot: n(c.starGot), frag: Math.min(4, n(c.frag)), pity: Math.min(9, n(c.pity)), n: n(c.n)}; }
   const l = d.lb; if(l && typeof l.name === 'string' && !nameProblem(l.name) && /^[\w=-]{8,64}$/.test(l.secret)) o.lb = {name: l.name, secret: l.secret};
   return o;
 }
@@ -3373,6 +3384,7 @@ function bkMerge(o){
   }
   save.mods = {...save.mods, ...o.mods};
   if(o.equipped) save.equipped = o.equipped;
+  if(o.ch){ const c = chState(), b = o.ch; Object.assign(c.own, b.own); c.cur = b.cur; for(const k of ['tix', 'starGot', 'frag', 'pity', 'n']) c[k] = Math.max(c[k], b[k]); }
   persist();
 }
 // 接上排行榜 ID：馬上寫一次確認能用，不行就保留這台原本的設定
@@ -3447,7 +3459,7 @@ function showMenu(){
         ${tutAllDone() ? '' : `<button class="primary big full" id="mTut">${TR('新手教學', 'Tutorial')}<small>${tutDone() < TUT_CORE ? TR('第一次先玩這個', 'Start here') : TR('有新的課', 'New lessons')} ${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}</small></button>`}
         <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">${TR('開始任務', 'Missions')}</button>
         <button class="big" id="mFree">${TR('自由練習', 'Free Practice')}</button>
-        <button class="big" id="mArmory">${TR('倉庫', 'Armory')}<small>${TR('換槍', 'rifles')}</small></button>
+        <button class="big" id="mArmory">${TR('藏身處', 'Hideout')}<small>${chTickets() ? `<span class="hoDot">🎁 ${chTickets()}</span>` : TR('角色·倉庫', 'gear')}</small></button>
         <button class="big" id="mWork">${TR('武器工房', 'Workshop')}<small>${total < WORKSHOP_UNLOCK ? '🔒 ★' + WORKSHOP_UNLOCK : TR('改槍', 'mods')}</small></button>
         <button class="big" id="mQuiz">${TR('學科測驗', 'Theory Quiz')}</button>
         <button class="big" id="mLb">${TR('排行榜', 'Leaderboard')}</button>
@@ -3468,7 +3480,7 @@ function showMenu(){
   $('#mLevels').onclick = showLevels;
   const mt = $('#mTut'); if(mt) mt.onclick = () => { const i = TUTORIALS.findIndex((_, k) => !(save.tut || {})[k]); closeOverlay(); startTutorial(Math.max(0, i)); };
   $('#mFree').onclick = () => { closeOverlay(); startFree(); };
-  $('#mArmory').onclick = () => showArmory(false);
+  $('#mArmory').onclick = showHideout;
   $('#mWork').onclick = () => showWorkshop(false);
   $('#mHelp').onclick = showHelp;
   $('#mLog').onclick = showChangelog;
@@ -3766,6 +3778,246 @@ const GUN_ART = (() => {
 function drawRifle(c, r, locked){ if(c) GUN_ART.draw(c, r, locked); }
 
 // 倉庫
+// ================================================================
+//  藏身處：玩家角色（只是外觀，不影響射擊）、抽角色、倉庫入口
+// ================================================================
+// r 稀有度：0 普通、1 稀有、2 傳說。look 是畫角色用的外觀設定
+const RARITY = [{n: TR('普通', 'Common'), c: '#a7b0b9'}, {n: TR('稀有', 'Rare'), c: '#5aa9ff'}, {n: TR('傳說', 'Legendary'), c: '#f2b23a'}];
+const CHARS = [
+  {id: 'rec', r: 0, name: TR('新兵', 'Recruit'), desc: TR('剛分發到狙擊組的新人，什麼都想學。', 'Fresh out of training and eager to learn.'),
+   look: {skin: '#e0b48c', hair: '#2a211c', head: 'cap', headC: '#56603d', top: '#5f6b45', pants: '#525c3d', boots: '#2b2620'}},
+  {id: 'hunter', r: 0, name: TR('獵人', 'Hunter'), desc: TR('山裡長大，看風比看天氣預報還準。', 'Grew up in the hills and reads wind better than any forecast.'),
+   look: {skin: '#d9a77f', hair: '#4a3324', head: 'cap', headC: '#e06a1c', top: '#6b5136', vest: '#ef7a22', pants: '#4b4a3d', boots: '#5a3a22'}},
+  {id: 'jungle', r: 0, name: TR('叢林偵察兵', 'Jungle Scout'), desc: TR('在雨林裡可以三天不被發現。', 'Can stay hidden in the jungle for three days.'),
+   look: {skin: '#c99466', hair: '#1d1a17', head: 'boonie', headC: '#55633a', top: '#5d6b3e', camo: ['#3c4a2a', '#7a6a45', '#1f2618'], pants: '#5d6b3e', pcamo: 1, vest: '#4a5232', boots: '#2b2620'}},
+  {id: 'desert', r: 0, name: TR('沙漠射手', 'Desert Marksman'), desc: TR('熱浪裡也能看清 800 公尺外的靶。', 'Sees an 800 m plate clearly through the heat haze.'),
+   look: {skin: '#b98760', hair: '#2a211c', head: 'boonie', headC: '#b89a6a', top: '#c2a77a', camo: ['#a88a5c', '#d8c49b', '#8c7350'], pants: '#c2a77a', pcamo: 1, vest: '#9c8257', boots: '#8a6c48', shemagh: '#d9cfb8'}},
+  {id: 'urban', r: 0, name: TR('都市特勤', 'Urban Operator'), desc: TR('專門處理城市裡的人質事件。', 'Handles hostage situations in the city.'),
+   look: {skin: '#d6a27a', head: 'helmet', headC: '#1d2024', top: '#2a2d31', pants: '#2a2d31', vest: '#16181b', boots: '#111111', glove: '#1a1a1a', mask: '#18191b'}},
+  {id: 'vet', r: 0, name: TR('老兵', 'Veteran'), desc: TR('打過的子彈比你看過的還多。', 'Has fired more rounds than you have seen.'),
+   look: {skin: '#c89a74', hair: '#9a9894', head: 'boonie', headC: '#5c6145', top: '#6a6044', pants: '#555b45', vest: '#4e4a36', boots: '#3a2e22', beard: '#b5b2ab'}},
+  {id: 'snow', r: 1, name: TR('雪地白狼', 'Snow Wolf'), desc: TR('零下二十度，手還是很穩。', 'Steady hands at twenty below.'),
+   look: {skin: '#ecc4a0', hair: '#6b4a2f', head: 'beanie', headC: '#f1f3f5', top: '#e9eef2', camo: ['#c9d2da', '#aab6c2'], pants: '#e9eef2', pcamo: 1, vest: '#d7dde2', boots: '#9aa3ab', goggles: 1, glove: '#d8dde2', gun: '#e3e6e8'}},
+  {id: 'roc', r: 1, name: TR('國軍狙擊手', 'ROC Army Sniper'), desc: TR('數位迷彩、T93 不離身。', 'Digital camo and a T93 that never leaves his side.'),
+   look: {skin: '#d9a77f', hair: '#1d1a17', head: 'helmet', headC: '#4f5a3a', top: '#57633f', camo: ['#3d4a2e', '#7a8556', '#2a2f22', '#8f8f66'], pix: 1, pants: '#57633f', pcamo: 1, vest: '#46502f', boots: '#1c1a18'}},
+  {id: 'night', r: 1, name: TR('夜鷹', 'Night Hawk'), desc: TR('夜視鏡一戴，黑夜就是白天。', 'With night vision on, night is day.'),
+   look: {skin: '#c9946c', head: 'helmet', headC: '#20262e', nvg: 1, top: '#262d38', camo: ['#1c222b', '#36404e'], pants: '#262d38', pcamo: 1, vest: '#181d24', boots: '#111111', glove: '#1b1f25', paint: 1}},
+  {id: 'valk', r: 1, name: TR('女武神', 'Valkyrie'), desc: TR('射擊大賽三連霸，最怕人家說她運氣好。', 'Three-time champion who hates being called lucky.'),
+   look: {skin: '#f0c7a4', hair: '#5a3826', long: 1, head: 'beret', headC: '#2f4a6b', top: '#5a6347', camo: ['#7c7a55', '#3e4530', '#9c8a62'], pants: '#5a6347', pcamo: 1, vest: '#3c4230', boots: '#2b2620', lips: 1}},
+  {id: 'ghillie', r: 2, name: TR('吉利服幽靈', 'Ghillie Ghost'), desc: TR('你站在他旁邊也看不到他。', 'You could stand next to him and never see him.'),
+   look: {skin: '#7d6a4a', head: 'none', top: '#4b5a32', pants: '#4b5a32', boots: '#2b2620', ghillie: 1, paint: 1, gun: '#3d4630'}},
+  {id: 'gold', r: 2, name: TR('黃金狙神', 'Golden Legend'), desc: TR('傳說他打 3,000 公尺從來不用第二發。', 'Legend says he never needs a second shot at 3,000 m.'),
+   look: {skin: '#dcae88', hair: '#111111', head: 'beret', headC: '#a61e22', top: '#16181b', pants: '#16181b', vest: '#0d0e10', trim: '#d9b24a', boots: '#0d0e10', shades: 1, gun: '#c9a23a', glove: '#111111'}},
+];
+const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
+const shade = (hex, k) => css(lit(hex.match(/\w\w/g).map(v => parseInt(v, 16)), k));
+// 畫一個角色。x, y 是兩腳中間的地面，h 是身高（像素），t 讓他輕輕呼吸
+function drawChar(c, ch, x, y, h, t = 0){
+  const L = ch.look, s = h / 182, br = Math.sin(t * 2) * .7, r = rng(ch.id.length * 977 + ch.id.charCodeAt(0)), ol = 'rgba(0,0,0,.4)';
+  c.save(); c.translate(x, y); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
+  c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(0, 0, 38, 7, 0, 0, 6.3); c.fill();
+  // 一塊布：先填底色，有迷彩就在裡面點上斑塊
+  const cloth = (path, base, camo, n = 26) => {
+    c.save(); path(); c.fillStyle = base; c.fill();
+    if(camo){
+      c.clip();
+      for(let i = 0; i < n * 3; i++){
+        c.fillStyle = camo[i % camo.length]; const px = -60 + r() * 120, py = -190 + r() * 195, w = 4 + r() * (L.pix ? 5 : 10);
+        if(L.pix) c.fillRect(Math.round(px / 3) * 3, Math.round(py / 3) * 3, Math.round(w / 3) * 3, Math.round(w * .8 / 3) * 3);
+        else { c.beginPath(); c.ellipse(px, py, w, w * .6, r() * 3, 0, 6.3); c.fill(); }
+      }
+    }
+    c.restore(); c.save(); path(); c.strokeStyle = ol; c.lineWidth = 1.3; c.stroke(); c.restore();
+  };
+  const rect = (x0, y0, w, h0, rad) => () => { c.beginPath(); c.roundRect(x0, y0, w, h0, rad); };
+  const camo = L.camo, pc = L.pcamo ? camo : null;
+  if(L.long){ c.fillStyle = L.hair; c.beginPath(); c.roundRect(-14, -176, 28, 34, 10); c.fill(); }
+  // 腿與靴子
+  cloth(rect(-22, -98, 19, 86, 6), L.pants, pc, 14); cloth(rect(3, -98, 19, 86, 6), L.pants, pc, 14);
+  c.fillStyle = L.boots; c.beginPath(); c.roundRect(-25, -16, 23, 16, [4, 4, 3, 6]); c.roundRect(2, -16, 23, 16, [4, 4, 6, 3]); c.fill();
+  // 身體
+  c.save(); c.translate(0, br * .3);
+  cloth(rect(-27, -153, 54, 60, 11), L.top, camo, 30);
+  c.fillStyle = '#26221c'; c.fillRect(-25, -100, 50, 6); c.fillStyle = '#8a7a52'; c.fillRect(-4, -100, 8, 6);
+  if(L.vest){
+    cloth(rect(-22, -148, 44, 44, 7), L.vest, null);
+    c.fillStyle = 'rgba(0,0,0,.22)'; for(const px of [-19, -6, 7]) c.fillRect(px, -116, 12, 11);
+    if(L.trim){ c.strokeStyle = L.trim; c.lineWidth = 2; c.beginPath(); c.roundRect(-22, -148, 44, 44, 7); c.stroke(); c.beginPath(); c.moveTo(0, -148); c.lineTo(0, -104); c.stroke(); }
+  }
+  if(L.shemagh){ c.fillStyle = L.shemagh; c.beginPath(); c.ellipse(0, -150, 17, 8, 0, 0, 6.3); c.fill(); }
+  // 槍：斜放在身前
+  c.save(); c.translate(0, -121); c.rotate(-.62); c.fillStyle = L.gun || '#2b2f34';
+  c.beginPath(); c.moveTo(-58, -2); c.lineTo(-28, -5); c.lineTo(-26, 5); c.lineTo(-60, 9); c.closePath(); c.fill();
+  c.fillRect(-28, -4, 60, 8); c.fillRect(30, -1.8, 36, 3.6); c.fillRect(-4, 4, 7, 11);
+  c.fillStyle = '#15181b'; c.fillRect(-10, -12, 30, 6); c.fillStyle = '#3d6f8f'; c.fillRect(19, -12, 2.5, 6);
+  c.restore();
+  // 手臂與手
+  const arm = (pts, col) => { for(const [w, cc] of [[12.5, ol], [11, col]]){ c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); } };
+  const slv = camo ? camo[0] : shade(L.top, -.12);
+  arm([[-24, -145], [-34, -122], [-15, -109]], slv); arm([[24, -145], [33, -128], [15, -131]], slv);
+  c.fillStyle = L.glove || L.skin; c.beginPath(); c.arc(-15, -109, 5, 0, 6.3); c.arc(15, -131, 5, 0, 6.3); c.fill();
+  c.restore();
+  // 頭
+  c.save(); c.translate(0, br * .5);
+  c.fillStyle = L.skin; c.fillRect(-5, -160, 10, 9);
+  c.beginPath(); c.ellipse(0, -168, 11.5, 13.5, 0, 0, 6.3); c.fill(); c.strokeStyle = ol; c.lineWidth = 1; c.stroke();
+  if(L.paint){ c.fillStyle = 'rgba(40,52,30,.55)'; c.beginPath(); c.ellipse(-4, -164, 7, 3, .4, 0, 6.3); c.ellipse(5, -170, 6, 2.5, -.3, 0, 6.3); c.fill(); }
+  if(L.mask){ c.fillStyle = L.mask; c.beginPath(); c.ellipse(0, -168, 12, 14, 0, 0, 6.3); c.fill(); c.fillStyle = L.skin; c.fillRect(-9, -172, 18, 6); }
+  if(L.beard){ c.fillStyle = L.beard; c.beginPath(); c.ellipse(0, -160, 10, 7, 0, 0, Math.PI); c.fill(); c.fillRect(-10, -162, 20, 3); }
+  // 臉
+  c.fillStyle = '#1b1612'; c.beginPath(); c.arc(-4.2, -169, 1.3, 0, 6.3); c.arc(4.2, -169, 1.3, 0, 6.3); c.fill();
+  c.strokeStyle = 'rgba(40,25,15,.65)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-6.5, -172.5); c.lineTo(-2, -172); c.moveTo(2, -172); c.lineTo(6.5, -172.5); c.stroke();
+  if(!L.mask && !L.beard && !L.shemagh){ c.strokeStyle = L.lips ? '#b4565a' : 'rgba(90,50,35,.7)'; c.lineWidth = L.lips ? 1.6 : 1.1; c.beginPath(); c.moveTo(-3, -161.5); c.quadraticCurveTo(0, -160, 3, -161.5); c.stroke(); }
+  if(L.shemagh){ c.fillStyle = L.shemagh; c.beginPath(); c.roundRect(-12, -165, 24, 14, 5); c.fill(); c.strokeStyle = '#a33b2e'; c.lineWidth = .9; for(let i = -9; i < 12; i += 4){ c.beginPath(); c.moveTo(i, -165); c.lineTo(i - 3, -152); c.stroke(); } }
+  if(L.shades){ c.fillStyle = '#0b0b0c'; c.beginPath(); c.roundRect(-10, -172, 9, 5, 2); c.roundRect(1, -172, 9, 5, 2); c.fill(); c.fillRect(-1, -171, 2, 1.5); }
+  // 頭髮與帽子
+  const hc = L.headC;
+  if(L.hair && L.head !== 'helmet' && L.head !== 'none'){ c.fillStyle = L.hair; c.beginPath(); c.ellipse(0, -176, 11.8, 7, 0, Math.PI, 6.3); c.fill(); if(L.long){ c.fillRect(-12, -177, 4, 22); c.fillRect(8, -177, 4, 22); } }
+  if(L.head === 'cap'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -178, 12.5, 9, 0, Math.PI, 6.3); c.fill(); c.beginPath(); c.ellipse(0, -177.5, 13, 3.2, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(-13, -178, 26, 1.5); }
+  if(L.head === 'boonie'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -177, 21, 4.5, 0, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(0, -179, 12.5, 9.5, 0, Math.PI, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-12.5, -181, 25, 2); }
+  if(L.head === 'beanie'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -178, 12.6, 11, 0, Math.PI, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(-12.6, -180, 25.2, 4); }
+  if(L.head === 'beret'){ c.fillStyle = hc; c.beginPath(); c.ellipse(2, -180, 14, 6.5, -.18, 0, 6.3); c.fill(); c.fillStyle = '#d9b24a'; c.beginPath(); c.arc(-6, -179, 1.8, 0, 6.3); c.fill(); }
+  if(L.head === 'helmet'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -175, 14.5, 13, 0, Math.PI, 6.3); c.fill(); c.fillRect(-14.5, -176, 29, 4); c.strokeStyle = ol; c.lineWidth = 1; c.stroke(); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-10, -178, 6, 3); c.fillRect(4, -178, 6, 3); }
+  if(L.nvg){ c.fillStyle = '#121416'; c.fillRect(-6, -190, 12, 7); c.fillStyle = '#3cff7a'; c.beginPath(); c.arc(-3, -186.5, 1.6, 0, 6.3); c.arc(3, -186.5, 1.6, 0, 6.3); c.fill(); }
+  if(L.goggles){ c.fillStyle = '#3a3f45'; c.fillRect(-12.5, -182, 25, 3); c.fillStyle = '#e9a43a'; c.beginPath(); c.roundRect(-10, -184, 9, 6, 2); c.roundRect(1, -184, 9, 6, 2); c.fill(); }
+  c.restore();
+  // 吉利服：整個人覆上一條一條的草
+  if(L.ghillie){
+    const cols = ['#4b5a32', '#5f6b3a', '#6e6440', '#3b4628', '#7d7449'];
+    c.lineWidth = 2.2;
+    for(let i = 0; i < 520; i++){
+      const u = r(), px = u < .18 ? (r() - .5) * 30 : (r() - .5) * (u < .7 ? 62 : 46), py = u < .18 ? -192 + r() * 26 : u < .7 ? -158 + r() * 66 : -98 + r() * 80;
+      if(u < .18 && Math.abs(px) < 8 && py > -175 && py < -160) continue;           // 留出眼睛
+      c.strokeStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + (r() - .5) * 8, py + 6, px + (r() - .5) * 6, py + 9 + r() * 9); c.stroke();
+    }
+  }
+  c.restore();
+}
+// 藏身處的房間（背景）
+function drawHideRoom(c, w, h){
+  let g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#22262a'); g.addColorStop(.72, '#2d3135'); g.addColorStop(.72, '#3a2f24'); g.addColorStop(1, '#241c15'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.18)'; for(let x = 0; x < w; x += 46) c.fillRect(x, 0, 2, h * .72);
+  c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; for(let y = h * .72; y < h; y += 14){ c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  // 牆上的地圖
+  const mx = w * .06, my = h * .1, mw = w * .3, mh = h * .26;
+  c.fillStyle = '#c9c0a2'; c.fillRect(mx, my, mw, mh); c.strokeStyle = '#7e8a6a'; c.lineWidth = 1.2;
+  for(let i = 0; i < 6; i++){ c.beginPath(); c.ellipse(mx + mw * (.3 + i * .08), my + mh * .55, mw * (.12 + i * .05), mh * (.1 + i * .06), .3, 0, 6.3); c.stroke(); }
+  c.strokeStyle = '#b8402e'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx + mw * .2, my + mh * .8); c.lineTo(mx + mw * .7, my + mh * .3); c.stroke(); c.fillStyle = '#b8402e'; c.beginPath(); c.arc(mx + mw * .7, my + mh * .3, 3, 0, 6.3); c.fill();
+  // 槍架
+  const rx = w * .7, ry = h * .14; c.fillStyle = '#3f3226'; c.fillRect(rx, ry, w * .24, 6); c.fillRect(rx, ry + h * .4, w * .24, 6);
+  for(let i = 0; i < 3; i++){ c.save(); c.translate(rx + w * (.04 + i * .08), ry + h * .22); c.rotate(-1.47); c.fillStyle = '#16181b'; c.fillRect(-h * .2, -2.5, h * .42, 5); c.fillRect(-h * .02, -7, h * .1, 4); c.restore(); }
+  // 箱子和燈
+  c.fillStyle = '#4a5233'; c.fillRect(w * .76, h * .6, w * .2, h * .16); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(w * .76, h * .6, w * .2, 4); c.fillStyle = '#c9b878'; c.font = `bold ${Math.round(h * .035)}px sans-serif`; c.textAlign = 'left'; c.fillText('AMMO', w * .8, h * .7);
+  g = c.createRadialGradient(w * .5, 0, 0, w * .5, 0, h * .9); g.addColorStop(0, 'rgba(255,214,150,.22)'); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#111'; c.fillRect(w * .5 - 1, 0, 2, h * .05); c.fillStyle = '#ffd99a'; c.beginPath(); c.arc(w * .5, h * .06, 5, 0, 6.3); c.fill();
+}
+
+// ---------------- 抽角色 ----------------
+// 每 10 顆星 1 抽（星星不會被花掉），每天另外送 1 抽（沒抽不會累積）。
+// 重複的角色變碎片，5 片換 1 抽；連 10 抽沒出稀有，下一抽一定是稀有以上
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function chState(){
+  const c = save.ch = save.ch || {};
+  c.own = c.own || {rec: 1}; c.own.rec = 1; c.cur = c.own[c.cur] ? c.cur : 'rec';
+  for(const k of ['tix', 'starGot', 'frag', 'pity', 'n']) c[k] = c[k] || 0;
+  const e = Math.floor(starsTotal() / 10); if(e > c.starGot){ c.tix += e - c.starGot; c.starGot = e; }
+  if(c.day !== today()){ c.day = today(); c.daily = 1; }
+  return c;
+}
+const chTickets = () => { const c = chState(); return c.tix + (c.daily ? 1 : 0); };
+function chDraw(){
+  const c = chState(); if(!chTickets()) return null;
+  if(c.daily) c.daily = 0; else c.tix--;
+  const roll = Math.random(), r = c.pity >= 9 ? (roll < .17 ? 2 : 1) : roll < .05 ? 2 : roll < .3 ? 1 : 0;
+  c.pity = r ? 0 : c.pity + 1; c.n++;
+  const pool = CHARS.filter(x => x.r === r), ch = pool[Math.floor(Math.random() * pool.length)], fresh = !c.own[ch.id];
+  let bonus = false;
+  if(fresh) c.own[ch.id] = 1; else { c.frag++; if(c.frag >= 5){ c.frag -= 5; c.tix++; bonus = true; } }
+  persist();
+  return {ch, fresh, bonus};
+}
+// 縮圖：只畫上半身
+const thumbCache = {};
+function charThumb(ch, own){
+  const k = ch.id + own; if(thumbCache[k]) return thumbCache[k];
+  const px = 56, e = document.createElement('canvas'); e.width = e.height = px * 2; const c = e.getContext('2d');
+  c.fillStyle = own ? '#1e252c' : '#14181c'; c.fillRect(0, 0, px * 2, px * 2);
+  drawChar(c, ch, px, px * 2 + px * 1.45, px * 3.4);
+  if(!own){ c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#05070a'; c.fillRect(0, 0, px * 2, px * 2); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#56606b'; c.font = `bold ${px}px sans-serif`; c.textAlign = 'center'; c.fillText('?', px, px * 1.35); }
+  return thumbCache[k] = e.toDataURL();
+}
+let HO = null;      // 藏身處畫面：{view 正在看的角色, anim 開箱動畫}
+function showHideout(){
+  const c = chState(), own = CHARS.filter(x => c.own[x.id]).length;
+  HO = HO || {}; HO.view = c.own[HO.view] ? HO.view : c.cur;
+  const v = charOf(HO.view), n = chTickets(), R = RARITY[v.r], need = 10 - starsTotal() % 10;
+  openOverlay(`<div class="modal hideout">
+    <div class="hoTop"><h2>${TR('藏身處', 'Hideout')}</h2><button id="hoArm">${TR('倉庫（換槍）', 'Armory')}</button><button id="hoWork">${TR('武器工房', 'Workshop')}</button><button id="hoBack">${TR('返回', 'Back')}</button></div>
+    <div class="hoGrid">
+      <div class="hoL"><canvas id="hoCv"></canvas>
+        <div class="hoName"><b>${v.name}</b> <span style="color:${R.c}">${R.n}</span>${v.id === c.cur ? `<span class="hoUse">${TR('使用中', 'In use')}</span>` : `<button id="hoSet" class="primary">${TR('使用這個角色', 'Use this character')}</button>`}</div>
+        <div class="hoDesc muted">${v.desc}</div>
+        <div class="hoRow">${CHARS.map(x => `<button class="hoTh${x.id === HO.view ? ' on' : ''}" data-ch="${x.id}" ${c.own[x.id] ? '' : 'disabled'} style="border-color:${c.own[x.id] ? RARITY[x.r].c : '#2c3742'}"><img src="${charThumb(x, !!c.own[x.id])}" alt=""></button>`).join('')}</div>
+      </div>
+      <div class="hoR">
+        <h4>${TR('抽角色', 'Recruit')}</h4>
+        <div class="hoTix">🎁 <b>${n}</b> ${TR('抽', n === 1 ? 'draw' : 'draws')}</div>
+        <button id="hoDraw" class="primary big" ${n ? '' : 'disabled'}>${n ? TR('抽一次', 'Draw once') : TR('沒有抽獎次數', 'No draws left')}</button>
+        <ul class="hoInfo">
+          <li>${TR(`每 10 顆星 1 抽，星星不會被扣掉。再 ${need} 顆星就多 1 抽`, `One draw per 10 stars, and you keep the stars. ${need} more for the next one`)}</li>
+          <li>${c.daily ? TR('今天的免費 1 抽還沒用', "Today's free draw is ready") : TR('今天的免費 1 抽用過了，明天再來', "Today's free draw is used. Come back tomorrow")}</li>
+          <li>${TR(`重複的角色變成碎片：${c.frag} / 5，集滿換 1 抽`, `Duplicates become shards: ${c.frag} / 5, five make a draw`)}</li>
+        </ul>
+        <div class="muted hoOdds">${TR(`已收集 ${own} / ${CHARS.length}。機率：普通 70%、稀有 25%、傳說 5%；連 10 抽沒出稀有，下一抽保證稀有以上。角色只是外觀，不影響射擊。`, `Collected ${own} / ${CHARS.length}. Odds: Common 70%, Rare 25%, Legendary 5%; after 10 draws without a Rare, the next is Rare or better. Characters are cosmetic only.`)}</div>
+      </div>
+    </div></div>`, 'ho');
+  $('#hoBack').onclick = () => { HO = null; showMenu(); };
+  $('#hoArm').onclick = () => showArmory(false, showHideout);
+  $('#hoWork').onclick = () => showWorkshop(false, showHideout);
+  const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); showHideout(); };
+  overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { if(HO.anim) return; HO.view = b.dataset.ch; showHideout(); });
+  $('#hoDraw').onclick = () => {
+    if(HO.anim) return;
+    const got = chDraw(); if(!got) return;
+    HO.anim = {...got, t0: performance.now(), t: 0};
+    $('#hoDraw').disabled = true;
+  };
+  const cv = $('#hoCv');
+  cv.onclick = () => { if(HO.anim && HO.anim.t < 1.2) HO.anim.t0 = performance.now() - 1200; };      // 點一下跳過開箱
+  const loop = now => {
+    if(!cv.isConnected) return;
+    const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+    if(cv.width !== Math.round(w * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); drawHideRoom(g, w, h);
+    const A = HO.anim, ft = now / 1000, bx = w * .5, by = h * .95;
+    if(!A) drawChar(g, v, bx, by, h * .82, ft);
+    else {
+      const t = A.t = (now - A.t0) / 1000, col = RARITY[A.ch.r].c;
+      if(t < 1.2){       // 補給箱掉下來、晃一晃、閃光
+        const drop = Math.min(1, t / .35), y = by - h * .9 * (1 - drop * drop), sh = t > .4 ? Math.sin(t * 60) * 4 * Math.min(1, (t - .4) * 3) : 0, bw = h * .34;
+        g.save(); g.translate(bx + sh, y); g.fillStyle = '#4d5634'; g.fillRect(-bw / 2, -bw * .7, bw, bw * .7); g.fillStyle = '#3c4428'; g.fillRect(-bw / 2, -bw * .78, bw, bw * .14);
+        g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(-bw / 2, -bw * .7, bw, bw * .7); g.fillStyle = col; g.fillRect(-bw * .08, -bw * .7, bw * .16, bw * .7);
+        g.fillStyle = '#d9cf9e'; g.font = `bold ${Math.round(bw * .13)}px sans-serif`; g.textAlign = 'center'; g.fillText('SUPPLY', 0, -bw * .25); g.restore();
+        if(t > .8){ g.fillStyle = col; g.globalAlpha = (t - .8) / .4; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+      } else {
+        const k = Math.min(1, (t - 1.2) / .5);
+        g.save(); g.translate(bx, by - h * .45); g.globalAlpha = .5 * k;      // 光芒，越稀有轉越快
+        for(let i = 0; i < 12; i++){ g.rotate(Math.PI / 6 + ft * .003 * (A.ch.r + 1)); const q = g.createLinearGradient(0, 0, h * .7, 0); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.lineTo(h * .7, -h * .06); g.lineTo(h * .7, h * .06); g.fill(); }
+        g.restore(); g.globalAlpha = 1;
+        drawChar(g, A.ch, bx, by, h * .82 * (.85 + .15 * k), ft);
+        g.fillStyle = col; g.globalAlpha = Math.max(0, 1 - (t - 1.2) * 2.5); g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+        g.textAlign = 'center'; g.font = `bold ${Math.round(h * .07)}px "Microsoft JhengHei",sans-serif`; g.fillStyle = col;
+        g.fillText(`${RARITY[A.ch.r].n} · ${A.ch.name}`, bx, h * .1);
+        g.font = `bold ${Math.round(h * .05)}px "Microsoft JhengHei",sans-serif`; g.fillStyle = '#fff';
+        g.fillText(A.fresh ? TR('新角色！', 'New character!') : A.bonus ? TR('重複，碎片集滿，再送 1 抽！', 'Duplicate: 5 shards, +1 draw!') : TR('重複，碎片 +1', 'Duplicate: +1 shard'), bx, h * .18);
+        if(t > 3){ HO.anim = null; HO.view = A.ch.id; showHideout(); return; }
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 function showArmory(inGame, backFn){
   const total = starsTotal(), cur = equipped();
   const maxV = 900, maxBC = .52, maxKick = 8;
