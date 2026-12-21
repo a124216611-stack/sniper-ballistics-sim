@@ -131,6 +131,8 @@
   .chatMsg{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)} .chatMsg b{color:var(--amber);margin-right:8px} .chatMsg span{font-size:12px} .chatMsg div{word-break:break-word;margin-top:1px}
   .chatMsg.me b{color:#7fd3ff} .chatIn{display:flex;gap:8px;margin-top:8px} .chatIn input{flex:1;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--txt)}
   body.mobile .chatList{height:38vh}
+  .mapGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px} .mapC{display:flex;flex-direction:column;gap:6px;padding:6px;text-align:left} .mapC i{display:block;height:56px;border-radius:6px} .mapC b{font-size:14px} .mapC.on{outline:2px solid var(--amber)}
+  body.mobile .mapC i{height:34px} body.mobile .mapGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
   .evGuns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .evG{display:flex;flex-direction:column;align-items:center;padding:6px 8px 8px} .evG canvas{width:100%;height:auto} .evG small{opacity:.7;font-size:11px}
   .evG.on,.evM.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 14px rgba(242,178,58,.25)}
   .evModes{display:grid;grid-template-columns:1fr 1fr;gap:8px} .evG.off{opacity:.35} .evM{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px} .evM b{font-size:16px} .evM span{font-size:12px;opacity:.8;line-height:1.5} .evM em{font-style:normal;font-size:13px;color:var(--amber)}
@@ -778,7 +780,7 @@ function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; 
 function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   levelIdx = idx; tutIdx = tIdx; spIdx = sIdx; mvIdx = mIdx; repClear();
   S = {
-    mv: src.mv || null, theme: src.theme,
+    mv: src.mv || null, theme: src.indoor ? 'city' : src.theme, indoor: !!src.indoor,
     name: src.ev ? src.name : mIdx >= 0 ? TR(`移動靶 ${mIdx+1} · ${src.name}`, `Moving ${mIdx+1} · ${src.name}`) : sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
     desc: src.desc || '',
     cart: src.evGun || equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
@@ -798,7 +800,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   // 場景物件
   const r = rng(Math.round(S.dist * 7 + S.lat * 13 + 99));
   props = [];
-  for(let i = 0; i < 3; i++){
+  for(let i = 0; i < (S.indoor ? 0 : 3); i++){      // 室內沒有風向袋
     const x = S.dist * (i * 2 + 1) / 6;
     const side = i % 2 ? 1 : -1;
     props.push({type: 'flag', zone: i, x, z: S.sp || S.mv || S.evp ? spFlagZ(x, side) : side * Math.max(3, x * .006), h: 4});
@@ -806,6 +808,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   props.push({type: 'target', x: S.dist, z: 0});
   props.sort((a, b) => b.x - a.x);
   buildScene(r);
+  if(S.indoor) hill.h0 = 1e9;      // 室內：地板平的
   plateHits = []; lastImpact = null; effects = []; plateSwing = -10;
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.mv ? .21 * S.dist / (S.mv.amp + 2) : S.dist / 90);
@@ -1678,11 +1681,56 @@ function drawNineHole(g, view){
     ctx.strokeStyle = 'rgba(190,150,100,.35)'; ctx.lineWidth = Math.max(1, k * .003); ctx.strokeRect(q.x - w / 2 - 1, q.y - hgt / 2 - 1, w + 2, hgt + 2); }
   ctx.restore();
 }
+// 室內靶場：地板、牆、天花板燈條、分道線、距離牌、最後面的擋彈牆（無風）
+function drawIndoor(view, g){
+  const D = S.dist, xf = D + 4, Wz = 2.6, Fy = -EYE, Cy = 1.5, P = (x, y, z) => proj(g, view, x, y, z);
+  const shade = (c, x) => { const f = Math.max(.35, 1 - x / (D * 1.6 + 40)); return `rgb(${c.map(v => Math.round(v * f)).join(',')})`; };
+  const quad = (a, b, c, d, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.lineTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.closePath(); ctx.fill(); };
+  ctx.fillStyle = '#141518'; ctx.fillRect(g.cx - g.R, g.cy - g.R, g.R * 2, g.R * 2);
+  const step = D > 120 ? 10 : D > 40 ? 5 : 2, xs = [];
+  for(let x = .8; x < xf; x += step) xs.push(x); xs.push(xf);
+  for(let i = xs.length - 2; i >= 0; i--){
+    const a = xs[i], b = xs[i + 1], odd = i % 2;
+    quad(P(a, Fy, -Wz), P(a, Fy, Wz), P(b, Fy, Wz), P(b, Fy, -Wz), shade(odd ? [74, 72, 68] : [80, 78, 73], a));            // 地板
+    quad(P(a, Cy, -Wz), P(a, Cy, Wz), P(b, Cy, Wz), P(b, Cy, -Wz), shade([44, 46, 50], a));                                  // 天花板
+    quad(P(a, Fy, -Wz), P(a, Cy, -Wz), P(b, Cy, -Wz), P(b, Fy, -Wz), shade(odd ? [92, 88, 80] : [98, 94, 86], a));          // 左牆（吸音板）
+    quad(P(a, Fy, Wz), P(a, Cy, Wz), P(b, Cy, Wz), P(b, Fy, Wz), shade(odd ? [88, 84, 77] : [94, 90, 83], a));               // 右牆
+    quad(P(a, Cy - .02, -.35), P(a, Cy - .02, .35), P(a + step * .35, Cy - .02, .35), P(a + step * .35, Cy - .02, -.35), `rgba(255,250,232,${Math.max(.35, 1 - a / (D * 2 + 60))})`);   // 燈條
+  }
+  // 分道線
+  ctx.strokeStyle = 'rgba(230,226,210,.45)'; ctx.lineWidth = 1.5;
+  for(const z of [-1, 1]){ const n = P(1, Fy, z), f = P(xf, Fy, z); ctx.beginPath(); ctx.moveTo(n.sx, n.sy); ctx.lineTo(f.sx, f.sy); ctx.stroke(); }
+  // 擋彈牆
+  quad(P(xf, Fy, -Wz), P(xf, Cy, -Wz), P(xf, Cy, Wz), P(xf, Fy, Wz), '#2c2622');
+  quad(P(xf - .1, Fy, -Wz), P(xf - .1, Fy + .5, -Wz), P(xf - .1, Fy + .5, Wz), P(xf - .1, Fy, Wz), '#3a312a');
+  // 距離牌（左牆）
+  const mk = D > 120 ? 50 : D > 40 ? 25 : 10;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for(let x = mk; x < xf; x += mk){
+    const q = P(x, .3, -Wz + .02), s = .45 * q.m; if(s < 4) continue;
+    ctx.fillStyle = '#e8c04a'; ctx.fillRect(q.sx - s * .4, q.sy - s / 2, s * .8, s);
+    ctx.fillStyle = '#1a1406'; ctx.font = `700 ${Math.max(6, s * .5)}px sans-serif`; ctx.fillText(String(x), q.sx, q.sy + 1);
+  }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+// 地圖名稱（自由練習可以選）
+const MAPS = [['', TR('自動（依氣溫、海拔）', 'Auto (by temp & altitude)')], ['indoor', TR('室內靶場（無風）', 'Indoor range (no wind)')], ['meadow', TR('草原', 'Meadow')], ['summer', TR('夏日黃土', 'Summer fields')], ['valley', TR('山谷', 'Valley')], ['autumn', TR('秋林', 'Autumn')], ['snow', TR('雪地', 'Snow')], ['plateau', TR('高原', 'Plateau')], ['desert', TR('沙漠', 'Desert')], ['canyon', TR('峽谷', 'Canyon')], ['fog', TR('霧中', 'Fog')], ['tundra', TR('苔原', 'Tundra')], ['tropic', TR('熱帶', 'Tropics')], ['pampas', TR('草海', 'Pampas')], ['storm', TR('暴風雨', 'Storm')], ['city', TR('城市', 'City')], ['night', TR('夜間', 'Night')], ['dusk', TR('黃昏', 'Dusk')]];
+function showFreeMaps(){
+  const sw = k => { if(k === 'indoor') return 'linear-gradient(180deg,#2c2e33 0 30%,#5e5a52 30% 70%,#4a4844 70%)'; if(!k) return 'linear-gradient(135deg,#6a8fb8,#7c8a4a 50%,#d8d2c4)';
+    const t = THEMES[k], c = a => `rgb(${a.join(',')})`; return `linear-gradient(180deg,${c(t.sky[0])},${c(t.sky[1])} 45%,${c(t.mt[1])} 52%,${c(t.h[1])} 60%,${c(t.g[0])})`; };
+  openOverlay(`<div class="modal" style="max-width:760px">
+    <h2>${TR('自由練習：選地圖', 'Free Practice: choose a map')}</h2>
+    <p class="muted" style="margin-top:2px">${TR('距離、風、氣溫等等可以在「設定」分頁自己調。', 'Distance, wind, temperature and so on can be set in the Settings tab.')}</p>
+    <div class="mapGrid">${MAPS.map(([k, n]) => `<button class="mapC ${(free.map || '') === k ? 'on' : ''}" data-k="${k}"><i style="background:${sw(k)}"></i><b>${n}</b></button>`).join('')}</div>
+    <div class="btns qzNav"><button id="mapBk">${TR('返回', 'Back')}</button></div></div>`, 'maps');
+  overlay.querySelectorAll('.mapC').forEach(b => b.onclick = () => { free.map = b.dataset.k; save.free = free; persist(); closeOverlay(); startFree(); });
+  $('#mapBk').onclick = () => showMenu();
+}
 function drawScene(view, g){
   ctx.save();
   ctx.beginPath(); ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); ctx.clip();
   ctx.imageSmoothingEnabled = true;
-  drawBackdrop(view, g);
+  if(S.indoor) drawIndoor(view, g); else drawBackdrop(view, g);
   const margin = g.half * 1.2;
   for(const p of props){
     const ang = p.z / p.x;
@@ -1713,7 +1761,7 @@ function drawScene(view, g){
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.sx, q.sy, rr, 0, Math.PI * 2); ctx.fill();
     }
   }
-  drawWeather(g);
+  if(!S.indoor) drawWeather(g);
   // 上一發落點
   if(prefs.showLast && lastImpact && state !== 'flight'){
     const q = proj(g, view, lastImpact.x, lastImpact.y, lastImpact.z);
@@ -2952,7 +3000,8 @@ function refreshHUD(){
   $('#dialW').textContent = dialText(dialW, TR('右', 'R'), TR('左', 'L'));
   $('#magV').textContent = mag.toFixed(1) + '×';
   const wt = $('#windTxt');
-  if(S.showWind) wt.innerHTML = TR(`<b>風速</b><br>近 / 中 / 遠<br>上方 = 目標方向<br><span style="color:#f2b23a">箭頭 = 風吹往</span>`, `<b>Wind</b><br>near / mid / far<br>Up = target<br><span style="color:#f2b23a">Arrow = blows to</span>`);
+  if(S.indoor) wt.innerHTML = TR('<b>室內靶場</b><br>沒有風，專心練瞄準和扳機', '<b>Indoor range</b><br>No wind. Focus on aim and trigger');
+  else if(S.showWind) wt.innerHTML = TR(`<b>風速</b><br>近 / 中 / 遠<br>上方 = 目標方向<br><span style="color:#f2b23a">箭頭 = 風吹往</span>`, `<b>Wind</b><br>near / mid / far<br>Up = target<br><span style="color:#f2b23a">Arrow = blows to</span>`);
   else wt.innerHTML = TR(`<b>看旗判風</b><br>這關不顯示風速，觀察旗子飄的方向和角度`, `<b>Read the flags</b><br>No numbers here. Watch the flags.`);
 }
 function updateStatus(){
@@ -3245,7 +3294,8 @@ function settingsHTML(){
     <div class="row"><label>${TR(`彈道動畫`, `Trajectory animation`)}</label><input id="sTraj" type="checkbox" ${prefs.trajAnim ? 'checked' : ''}><span class="muted">${TR(`每次開槍都顯示（V 鍵臨時開關）`, `Shown on every shot (V toggles it)`)}</span></div>
     <h4>${TR(`射擊環境 `, `Environment `)}${lock ? '<span class="muted">' + TR('（關卡模式不能改，到自由練習可以自訂）', '(locked in levels; customize it in Free Practice)') + '</span>' : ''}</h4>
     <div class="row"><label>${TR(`使用的槍`, `Rifle`)}</label><span>${S.gun.name}</span><button id="fArmory">${TR(`去倉庫換槍`, `Change rifle`)}</button></div>
-    <div class="row"><label>${TR(`距離 (m)`, `Distance (m)`)}</label><input id="fDist" type="number" min="100" max="3000" step="10" value="${F.dist}" ${dis}></div>
+    ${lock ? '' : `<div class="row"><label>${TR('地圖', 'Map')}</label><select id="fMap">${MAPS.map(([k, n]) => `<option value="${k}" ${(free.map || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
+    <div class="row"><label>${TR(`距離 (m)`, `Distance (m)`)}</label><input id="fDist" type="number" min="${!lock && free.map === 'indoor' ? 10 : 100}" max="${!lock && free.map === 'indoor' ? 300 : 3000}" step="${!lock && free.map === 'indoor' ? 5 : 10}" value="${lock ? F.dist : free.map === 'indoor' ? (free.indoorDist || 100) : F.dist}" ${dis}>${!lock && free.map === 'indoor' ? '<span class="muted">' + TR('室內 10～300 m，無風', 'Indoor: 10–300 m, no wind') + '</span>' : ''}</div>
     <div class="row"><label>${TR(`鋼板直徑`, `Plate size`)}</label><select id="fPlate" ${dis}>${[.15, .25, .3, .4, .5, .6, .8].map(r => `<option value="${r}" ${Math.abs(F.plateR - r) < 1e-6 ? 'selected' : ''}>${r * 200} cm</option>`).join('')}</select></div>
     ${[TR('近段', 'Near'), TR('中段', 'Mid'), TR('遠段', 'Far')].map((n, i) => `<div class="row"><label>${TR(`${n}風`, `${n} wind`)}</label><input id="fWs${i}" type="number" min="0" max="20" step="0.5" value="${winds[i][0]}" ${dis}>${TR(` m/s 從 `, ` m/s from `)}<select id="fWd${i}" ${dis}>${clockOpts(winds[i][1])}</select></div>`).join('')}
     <div class="row"><label>${TR(`陣風變化`, `Gusts`)}</label><input id="fGust" type="checkbox" ${F.gust ? 'checked' : ''} ${dis}> <label style="min-width:0">${TR(`顯示風速`, `Show wind speed`)}</label><input id="fShowW" type="checkbox" ${F.showWind ? 'checked' : ''} ${dis}></div>
@@ -3275,9 +3325,10 @@ function bindSettings(){
   on('sRep', 'change', e => { prefs.replay = e.target.value; persist(); });
   on('sTraj', 'change', e => { prefs.trajAnim = e.target.checked; trajHidden = false; persist(); });
   on('fArmory', 'click', () => showArmory(true));
+  on('fMap', 'change', e => { free.map = e.target.value; save.free = free; persist(); startFree(); setTab('settings'); });
   if(scored() || S.sp) return;
   const read = () => {
-    free.dist = Math.max(100, Math.min(3000, +$('#fDist').value || 1000));
+    if(free.map === 'indoor') free.indoorDist = Math.max(10, Math.min(300, +$('#fDist').value || 100)); else free.dist = Math.max(100, Math.min(3000, +$('#fDist').value || 1000));
     free.plateR = +$('#fPlate').value;
     free.winds = [0, 1, 2].map(i => [Math.max(0, Math.min(20, +$('#fWs' + i).value || 0)), +$('#fWd' + i).value]);
     free.gust = $('#fGust').checked; free.showWind = $('#fShowW').checked;
@@ -3759,6 +3810,8 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-22', title: TR('自由練習選地圖', 'Free Practice maps'), items: [
+    TR('自由練習可以選地圖（16 種戶外地圖），也新增「室內靶場」：10～300 m、無風', 'Free Practice lets you pick a map (16 outdoor maps), plus a new indoor range: 10–300 m, no wind')]},
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
     TR('主選單新增「聊天室」：所有玩家都能發言（要先有 ID，每 5 秒一句）', 'New Chat in the main menu: every player can talk (needs an ID, one message every 5 s)'),
     TR('新增國軍步槍「3-1 表」（175 m 臥射 30 發）和「3-2 表」（臥／跪／立三段、限時 1 分 45 秒）。T91、T112 步槍改用內紅點，M249 用圓孔照門，T75K3 用三點式照門。活動改成分數制（手槍 ×3、機槍 ×2、步槍 ×1，所有武器同榜比），靶換成長官人形靶。主選單新增「活動關卡」：可以用 T91 步槍、T112 步槍、M249 機槍（全自動）、T75K3 手槍（鐵瞄），玩「多目標速射」和「遠距挑戰」', 'New ROC Army rifle qualification Tables 3-1 (prone at 175 m, 30 rounds) and 3-2 (prone/kneeling/standing, 1:45 limit). T91 and T112 rifles use red dots; the M249 has a peep sight and the T75K3 has 3-dot sights. Events now use points (pistol ×3, MG ×2, rifles ×1, all weapons on one board) and officer targets. New "Events" in the main menu: use the T91 rifle, the T112 rifle, the M249 SAW (full auto) or the T75K3 pistol in Multi-target Speed and Long-range Challenge'),
@@ -3792,11 +3845,6 @@ const CHANGELOG = [
     TR('新增「重看上一發」按鈕，電腦也可以按 B', 'New button to watch the last shot again (B on a keyboard)'),
     TR('「設定」的「子彈飛行」可以選每次開槍、只播命中、只播最後一發或關閉', 'Bullet replay in Settings: every shot, hits only, last shot only or off'),
     TR('iPhone 打開遊戲時，會教你怎麼加到主畫面，像 App 一樣全螢幕玩', 'On iPhone, the game now shows how to add it to your Home Screen and play full screen')]},
-  {date: '2026-12-20', title: TR('命中重播', 'Hit Replay'), items: [
-    TR('打中鋼板後，鏡頭會跟著子彈飛到靶，最後一段放慢', 'After you hit a plate, the camera follows the bullet to the target and slows down at the end'),
-    TR('點一下就能跳過；「設定」可以改成只播最後一發或關閉', 'Tap to skip. In Settings you can show it for the last shot only or turn it off'),
-    TR('新手教學第 6 課會教怎麼用', 'Lesson 6 of the tutorial shows how it works'),
-    TR('射擊畫面右上角新增「選單」按鈕，不想打這關隨時可以離開', 'New Menu button at the top right while shooting, so you can leave a level anytime')]}
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -3954,7 +4002,7 @@ function showMenu(){
   drawRifle($('#eqCv'), effGun(r.id));
   $('#mLevels').onclick = showLevels;
   const mt = $('#mTut'); if(mt) mt.onclick = () => { const i = TUTORIALS.findIndex((_, k) => !(save.tut || {})[k]); closeOverlay(); startTutorial(Math.max(0, i)); };
-  $('#mFree').onclick = () => { closeOverlay(); startFree(); };
+  $('#mFree').onclick = () => showFreeMaps();
   $('#mEv').onclick = () => showEvents();
   $('#mArmory').onclick = showHideout;
   $('#mWork').onclick = () => showWorkshop(false);
@@ -5129,7 +5177,12 @@ function bindEnd(el){
 }
 function restartCurrent(){ if(S && S.ev) startEvent(S.ev.mode, S.ev.gun); else if(mvIdx >= 0) startMover(mvIdx); else if(spIdx >= 0) startSpecial(spIdx); else if(tutIdx >= 0) startTutorial(tutIdx); else if(levelIdx >= 0) startLevel(levelIdx); else startFree(); }
 function startLevel(i){ buildScenario(LEVELS[i], i); setTab('mission'); }
-function startFree(){ buildScenario(free, -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
+function freeSrc(){
+  const m = free.map || '', ind = m === 'indoor';
+  return ind ? {...free, indoor: true, theme: undefined, dist: Math.max(10, Math.min(300, free.indoorDist || 100)), plateR: Math.min(free.plateR, Math.max(.05, Math.round(Math.max(10, Math.min(300, free.indoorDist || 100)) * .002 * 100) / 100)), winds: [[0, 0], [0, 0], [0, 0]], gust: false, showWind: false, temp: 20, alt: free.alt}
+    : {...free, theme: m && THEMES[m] ? m : undefined};
+}
+function startFree(){ buildScenario(freeSrc(), -1); if(curTab === 'result') setTab('mission'); else renderTab(); }
 
 // ================================================================
 //  輸入
