@@ -125,7 +125,7 @@
   body.mobile .hoBgB{width:28px;height:40px;font-size:22px} body.mobile .hoBgN{font-size:11px}
   .hoGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:10px} .hoL{min-width:0} #hoCv{width:100%;height:min(46vh,340px);display:block;border-radius:10px;cursor:pointer}
   .hoName{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:18px} .hoName button{margin-left:auto;padding:6px 12px} .hoUse{margin-left:auto;font-size:13px;color:var(--green)}
-  .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px;max-height:104px;overflow-y:auto;scrollbar-width:thin} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
+  .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px;max-height:104px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a4652 transparent} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
   .hoTh{position:relative;background:#1e252c} .hoTh img{width:100%;height:200%;display:block;object-fit:cover;object-position:50% 0} .hoTh img.lock{filter:brightness(0);opacity:.55} .hoTh b{position:absolute;inset:0;display:grid;place-items:center;color:#56606b;font-size:20px} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
   .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} #hoDraw{width:100%}
   .hoInfo{margin:10px 0 6px;padding-left:20px;font-size:13px;line-height:1.7} .hoOdds{font-size:12px;margin-bottom:12px}
@@ -3337,7 +3337,7 @@ const CHANGELOG = [
     TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
     TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 30 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 30 anime-style snipers to collect'),
     TR('每 10 顆星 1 抽，每天再送 1 抽；角色只是外觀，不影響射擊', 'One draw per 10 stars plus a free draw every day. Characters are cosmetic only'),
-    TR('藏身處有 10 個背景可以免費換，按畫面兩邊的箭頭', 'Pick from 10 free Hideout scenes with the arrows on each side'),
+    TR('藏身處有 20 個背景，星星越多解鎖越多，按畫面兩邊的箭頭切換', '20 Hideout scenes unlock as you earn stars. Switch with the arrows on each side'),
     TR('再多 20 位動漫風角色可以抽，巫女、偶像、精靈、天使都有', '20 more anime characters to draw, from shrine maiden and idol to elf and angel'),
     TR('排行榜點玩家的名字，可以參觀他的藏身處', "Tap a name on the leaderboard to visit that player's Hideout")]},
   {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
@@ -3864,18 +3864,26 @@ function drawChar(c, ch, x, y, h, t = 0){
   c.drawImage(im, x - w / 2, y - h * k, w, h * k);
 }
 // 藏身處背景：10 張，都免費，在 hideout/ 資料夾
+// need：總星數到多少才解鎖（任務最多 126 顆）
 const HIDE_BG = [
-  {id: 'safe', name: TR('安全屋', 'Safehouse')}, {id: 'cabin', name: TR('山中木屋', 'Mountain Cabin')}, {id: 'desert', name: TR('沙漠前哨', 'Desert Outpost')},
-  {id: 'arctic', name: TR('極地基地', 'Arctic Base')}, {id: 'jungle', name: TR('叢林營地', 'Jungle Camp')}, {id: 'roof', name: TR('夜晚屋頂', 'Night Rooftop')},
-  {id: 'bunker', name: TR('地下指揮所', 'Command Bunker')}, {id: 'range', name: TR('長距離靶場', 'Long Range')}, {id: 'coast', name: TR('海岸碉堡', 'Coastal Bunker')},
-  {id: 'vault', name: TR('軍械庫', 'Armory Vault')},
+  {id: 'safe', need: 0, name: TR('安全屋', 'Safehouse')}, {id: 'cabin', need: 0, name: TR('山中木屋', 'Mountain Cabin')},
+  {id: 'desert', need: 5, name: TR('沙漠前哨', 'Desert Outpost')}, {id: 'arctic', need: 10, name: TR('極地基地', 'Arctic Base')},
+  {id: 'jungle', need: 15, name: TR('叢林營地', 'Jungle Camp')}, {id: 'roof', need: 20, name: TR('夜晚屋頂', 'Night Rooftop')},
+  {id: 'bunker', need: 25, name: TR('地下指揮所', 'Command Bunker')}, {id: 'range', need: 30, name: TR('長距離靶場', 'Long Range')},
+  {id: 'coast', need: 35, name: TR('海岸碉堡', 'Coastal Bunker')}, {id: 'vault', need: 40, name: TR('軍械庫', 'Armory Vault')},
+  {id: 'harbor', need: 45, name: TR('雨夜港口', 'Rainy Harbor')}, {id: 'terrace', need: 50, name: TR('古城露台', 'Old Town Terrace')},
+  {id: 'canyon', need: 55, name: TR('紅岩峽谷', 'Red Canyon')}, {id: 'ridge', need: 60, name: TR('雪山稜線', 'Snowy Ridge')},
+  {id: 'bamboo', need: 70, name: TR('竹林小徑', 'Bamboo Path')}, {id: 'ruins', need: 80, name: TR('廢墟城市', 'Ruined City')},
+  {id: 'carrier', need: 90, name: TR('航空母艦', 'Carrier Deck')}, {id: 'shrine', need: 100, name: TR('櫻花神社', 'Cherry Blossom Shrine')},
+  {id: 'space', need: 110, name: TR('太空站', 'Space Station')}, {id: 'penthouse', need: 120, name: TR('頂樓豪宅', 'Penthouse')},
 ];
+const bgOk = b => starsTotal() >= b.need;
 const BGIMG = {};
 const bgImg = b => { let im = BGIMG[b.id]; if(!im){ im = BGIMG[b.id] = new Image(); im.src = 'hideout/' + b.id + '.webp'; } return im; };
-const bgIdx = () => Math.max(0, HIDE_BG.findIndex(b => b.id === chState().bg));
+const bgIdx = () => { const i = HIDE_BG.findIndex(b => b.id === chState().bg); return i > 0 && bgOk(HIDE_BG[i]) ? i : 0; };      // 還沒解鎖的就用第一個
 // 畫背景：圖片填滿畫面（裁掉多的部分），還沒載入就先畫簡單的房間
-function drawHideBg(c, w, h){
-  const im = bgImg(HIDE_BG[bgIdx()]);
+function drawHideBg(c, w, h, i = bgIdx()){
+  const im = bgImg(HIDE_BG[i]);
   if(!im.complete || !im.naturalWidth) return drawHideRoom(c, w, h);
   const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s;
   c.drawImage(im, (w - iw) / 2, (h - ih) * .7, iw, ih);
@@ -3926,14 +3934,15 @@ function chDraw(){
 }
 let HO = null;      // 藏身處畫面：{view 正在看的角色, anim 開箱動畫}
 function showHideout(){
-  CHARS.forEach(chImg); bgImg(HIDE_BG[bgIdx()]);
+  CHARS.forEach(chImg);
   const c = chState(), own = CHARS.filter(x => c.own[x.id]).length;
-  HO = HO || {}; HO.view = c.own[HO.view] ? HO.view : c.cur;
+  HO = HO || {}; HO.view = c.own[HO.view] ? HO.view : c.cur; if(HO.bgv == null) HO.bgv = bgIdx();
+  const BV = HIDE_BG[HO.bgv], bvOk = bgOk(BV), nBg = HIDE_BG.filter(bgOk).length; bgImg(BV);
   const v = charOf(HO.view), n = chTickets(), R = RARITY[v.r], need = 10 - starsTotal() % 10;
   openOverlay(`<div class="modal hideout">
     <div class="hoTop"><h2>${TR('藏身處', 'Hideout')}</h2><button id="hoArm">${TR('倉庫（換槍）', 'Armory')}</button><button id="hoWork">${TR('武器工房', 'Workshop')}</button><button id="hoBack">${TR('返回', 'Back')}</button></div>
     <div class="hoGrid">
-      <div class="hoL"><div class="hoStage"><canvas id="hoCv"></canvas><button class="hoBgB" id="hoBgP" aria-label="${TR('上一個背景', 'Previous background')}">‹</button><button class="hoBgB" id="hoBgN" aria-label="${TR('下一個背景', 'Next background')}">›</button><span class="hoBgN">${TR('背景', 'Scene')} ${bgIdx() + 1}/${HIDE_BG.length} · ${HIDE_BG[bgIdx()].name}</span></div>
+      <div class="hoL"><div class="hoStage"><canvas id="hoCv"></canvas><button class="hoBgB" id="hoBgP" aria-label="${TR('上一個背景', 'Previous background')}">‹</button><button class="hoBgB" id="hoBgN" aria-label="${TR('下一個背景', 'Next background')}">›</button><span class="hoBgN">${TR('背景', 'Scene')} ${HO.bgv + 1}/${HIDE_BG.length} · ${BV.name}${bvOk ? '' : ` · 🔒 ★${BV.need}`}　<span class="muted">${TR(`已解鎖 ${nBg}`, `${nBg} unlocked`)}</span></span></div>
         <div class="hoName"><b>${v.name}</b> <span style="color:${R.c}">${R.n}</span>${v.id === c.cur ? `<span class="hoUse">${TR('使用中', 'In use')}</span>` : `<button id="hoSet" class="primary">${TR('使用這個角色', 'Use this character')}</button>`}</div>
         <div class="hoDesc muted">${v.desc}</div>
         <div class="hoRow">${CHARS.map(x => `<button class="hoTh${x.id === HO.view ? ' on' : ''}" data-ch="${x.id}" ${c.own[x.id] ? '' : 'disabled'} style="border-color:${c.own[x.id] ? RARITY[x.r].c : '#2c3742'}"><img src="chars/${x.id}.webp" alt=""${c.own[x.id] ? '' : ' class="lock"'}>${c.own[x.id] ? '' : '<b>?</b>'}</button>`).join('')}</div>
@@ -3953,9 +3962,9 @@ function showHideout(){
   $('#hoBack').onclick = () => { HO = null; showMenu(); };
   $('#hoArm').onclick = () => showArmory(false, showHideout);
   $('#hoWork').onclick = () => showWorkshop(false, showHideout);
-  const bgStep = d => { if(HO.anim) return; c.bg = HIDE_BG[(bgIdx() + d + HIDE_BG.length) % HIDE_BG.length].id; persist(); lbSync(); showHideout(); };
+  const bgStep = d => { if(HO.anim) return; HO.bgv = (HO.bgv + d + HIDE_BG.length) % HIDE_BG.length; const b = HIDE_BG[HO.bgv]; if(bgOk(b) && c.bg !== b.id){ c.bg = b.id; persist(); lbSync(); } showHideout(); };
   $('#hoBgP').onclick = () => bgStep(-1); $('#hoBgN').onclick = () => bgStep(1);
-  bgImg(HIDE_BG[(bgIdx() + 1) % HIDE_BG.length]);      // 先載入下一張，切換比較順
+  bgImg(HIDE_BG[(HO.bgv + 1) % HIDE_BG.length]); bgImg(HIDE_BG[(HO.bgv + HIDE_BG.length - 1) % HIDE_BG.length]);      // 先載入前後兩張，切換比較順
   const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); lbSync(); showHideout(); };
   overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { if(HO.anim) return; HO.view = b.dataset.ch; showHideout(); });
   $('#hoDraw').onclick = () => {
@@ -3970,9 +3979,12 @@ function showHideout(){
     if(!cv.isConnected) return;
     const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1);
     if(cv.width !== Math.round(w * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); drawHideBg(g, w, h);
+    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); drawHideBg(g, w, h, HO.bgv);
     const A = HO.anim, ft = now / 1000, bx = w * .5, by = h * .95;
-    if(!A) drawChar(g, v, bx, by, h * .82, ft);
+    if(!A){
+      drawChar(g, v, bx, by, h * .82, ft);
+      if(!bvOk){ g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `bold ${Math.round(h * .085)}px "Microsoft JhengHei",sans-serif`; g.fillText(TR(`🔒 ★${BV.need} 解鎖`, `🔒 Unlocks at ★${BV.need}`), bx, h * .46); g.font = `${Math.round(h * .05)}px "Microsoft JhengHei",sans-serif`; g.fillStyle = '#cfd6dd'; g.fillText(TR(`你現在 ★${starsTotal()}，還差 ${BV.need - starsTotal()} 顆`, `You have ★${starsTotal()}, ${BV.need - starsTotal()} to go`), bx, h * .56); }
+    }
     else {
       const t = A.t = (now - A.t0) / 1000, col = RARITY[A.ch.r].c;
       if(t < 1.2){       // 補給箱掉下來、晃一晃、閃光
