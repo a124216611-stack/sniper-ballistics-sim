@@ -122,7 +122,7 @@
   .hoGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:10px} .hoL{min-width:0} #hoCv{width:100%;height:min(46vh,340px);display:block;border-radius:10px;cursor:pointer}
   .hoName{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:18px} .hoName button{margin-left:auto;padding:6px 12px} .hoUse{margin-left:auto;font-size:13px;color:var(--green)}
   .hoDesc{font-size:13px;margin:4px 0 8px} .hoRow{display:flex;flex-wrap:wrap;gap:6px} .hoTh{padding:0;border:2px solid;border-radius:8px;flex:none;width:46px;height:46px;overflow:hidden;background:none}
-  .hoTh img{width:100%;height:100%;display:block} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
+  .hoTh{position:relative;background:#1e252c} .hoTh img{width:100%;height:200%;display:block;object-fit:cover;object-position:50% 0} .hoTh img.lock{filter:brightness(0);opacity:.55} .hoTh b{position:absolute;inset:0;display:grid;place-items:center;color:#56606b;font-size:20px} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
   .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} #hoDraw{width:100%}
   .hoInfo{margin:10px 0 6px;padding-left:20px;font-size:13px;line-height:1.7} .hoOdds{font-size:12px;margin-bottom:12px}
   body.mobile .hideout{padding:10px 14px} body.mobile .hoGrid{gap:12px;margin-top:6px} body.mobile #hoCv{height:min(42vh,190px)} body.mobile .hoName{font-size:15px;margin-top:4px} body.mobile .hoDesc{margin:2px 0 6px;font-size:12px}
@@ -3303,7 +3303,7 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
     TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
-    TR('藏身處會顯示你的角色，一開始送「新兵」，共有 12 個角色可以收集', 'Your character stands in the Hideout. You start with the Recruit, and there are 12 to collect'),
+    TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 10 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 10 anime-style snipers to collect'),
     TR('每 10 顆星 1 抽，每天再送 1 抽；角色只是外觀，不影響射擊', 'One draw per 10 stars plus a free draw every day. Characters are cosmetic only')]},
   {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
     TR('沒打中時，鏡頭會停在靶前，標出子彈從哪裡飛過、差多少', 'On a miss, the camera stops at the target and marks where the bullet passed'),
@@ -3368,7 +3368,7 @@ function bkRead(text){
     for(const k in PARTS) if(PARTS[k].opts.some(x => x.id === m[k])) t[k] = m[k];
   }
   if(RIFLES.some(r => r.id === d.equipped)) o.equipped = d.equipped;
-  const c = d.ch; if(c && typeof c === 'object'){ const own = {rec: 1}; for(const x of CHARS) if((c.own || {})[x.id]) own[x.id] = 1; const n = v => Number.isInteger(v) && v >= 0 ? Math.min(v, 999) : 0; o.ch = {own, cur: own[c.cur] ? c.cur : 'rec', tix: n(c.tix), starGot: n(c.starGot), frag: Math.min(4, n(c.frag)), pity: Math.min(9, n(c.pity)), n: n(c.n)}; }
+  const c = d.ch; if(c && typeof c === 'object'){ const own = {[BASE_CHAR]: 1}; for(const x of CHARS) if((c.own || {})[x.id]) own[x.id] = 1; const n = v => Number.isInteger(v) && v >= 0 ? Math.min(v, 999) : 0; o.ch = {own, cur: own[c.cur] ? c.cur : BASE_CHAR, tix: n(c.tix), starGot: n(c.starGot), frag: Math.min(4, n(c.frag)), pity: Math.min(9, n(c.pity)), n: n(c.n)}; }
   const l = d.lb; if(l && typeof l.name === 'string' && !nameProblem(l.name) && /^[\w=-]{8,64}$/.test(l.secret)) o.lb = {name: l.name, secret: l.secret};
   return o;
 }
@@ -3783,115 +3783,30 @@ function drawRifle(c, r, locked){ if(c) GUN_ART.draw(c, r, locked); }
 // ================================================================
 // r 稀有度：0 普通、1 稀有、2 傳說。look 是畫角色用的外觀設定
 const RARITY = [{n: TR('普通', 'Common'), c: '#a7b0b9'}, {n: TR('稀有', 'Rare'), c: '#5aa9ff'}, {n: TR('傳說', 'Legendary'), c: '#f2b23a'}];
+// 角色圖在 chars/ 資料夾（生成的動漫風格立繪，透明背景）。base 是一開始就有的角色，不會從抽獎抽到
 const CHARS = [
-  {id: 'rec', r: 0, name: TR('新兵', 'Recruit'), desc: TR('剛分發到狙擊組的新人，什麼都想學。', 'Fresh out of training and eager to learn.'),
-   look: {skin: '#e0b48c', hair: '#2a211c', head: 'cap', headC: '#56603d', top: '#5f6b45', pants: '#525c3d', boots: '#2b2620'}},
-  {id: 'hunter', r: 0, name: TR('獵人', 'Hunter'), desc: TR('山裡長大，看風比看天氣預報還準。', 'Grew up in the hills and reads wind better than any forecast.'),
-   look: {skin: '#d9a77f', hair: '#4a3324', head: 'cap', headC: '#e06a1c', top: '#6b5136', vest: '#ef7a22', pants: '#4b4a3d', boots: '#5a3a22'}},
-  {id: 'jungle', r: 0, name: TR('叢林偵察兵', 'Jungle Scout'), desc: TR('在雨林裡可以三天不被發現。', 'Can stay hidden in the jungle for three days.'),
-   look: {skin: '#c99466', hair: '#1d1a17', head: 'boonie', headC: '#55633a', top: '#5d6b3e', camo: ['#3c4a2a', '#7a6a45', '#1f2618'], pants: '#5d6b3e', pcamo: 1, vest: '#4a5232', boots: '#2b2620'}},
-  {id: 'desert', r: 0, name: TR('沙漠射手', 'Desert Marksman'), desc: TR('熱浪裡也能看清 800 公尺外的靶。', 'Sees an 800 m plate clearly through the heat haze.'),
-   look: {skin: '#b98760', hair: '#2a211c', head: 'boonie', headC: '#b89a6a', top: '#c2a77a', camo: ['#a88a5c', '#d8c49b', '#8c7350'], pants: '#c2a77a', pcamo: 1, vest: '#9c8257', boots: '#8a6c48', shemagh: '#d9cfb8'}},
-  {id: 'urban', r: 0, name: TR('都市特勤', 'Urban Operator'), desc: TR('專門處理城市裡的人質事件。', 'Handles hostage situations in the city.'),
-   look: {skin: '#d6a27a', head: 'helmet', headC: '#1d2024', top: '#2a2d31', pants: '#2a2d31', vest: '#16181b', boots: '#111111', glove: '#1a1a1a', mask: '#18191b'}},
-  {id: 'vet', r: 0, name: TR('老兵', 'Veteran'), desc: TR('打過的子彈比你看過的還多。', 'Has fired more rounds than you have seen.'),
-   look: {skin: '#c89a74', hair: '#9a9894', head: 'boonie', headC: '#5c6145', top: '#6a6044', pants: '#555b45', vest: '#4e4a36', boots: '#3a2e22', beard: '#b5b2ab'}},
-  {id: 'snow', r: 1, name: TR('雪地白狼', 'Snow Wolf'), desc: TR('零下二十度，手還是很穩。', 'Steady hands at twenty below.'),
-   look: {skin: '#ecc4a0', hair: '#6b4a2f', head: 'beanie', headC: '#f1f3f5', top: '#e9eef2', camo: ['#c9d2da', '#aab6c2'], pants: '#e9eef2', pcamo: 1, vest: '#d7dde2', boots: '#9aa3ab', goggles: 1, glove: '#d8dde2', gun: '#e3e6e8'}},
-  {id: 'roc', r: 1, name: TR('國軍狙擊手', 'ROC Army Sniper'), desc: TR('數位迷彩、T93 不離身。', 'Digital camo and a T93 that never leaves his side.'),
-   look: {skin: '#d9a77f', hair: '#1d1a17', head: 'helmet', headC: '#4f5a3a', top: '#57633f', camo: ['#3d4a2e', '#7a8556', '#2a2f22', '#8f8f66'], pix: 1, pants: '#57633f', pcamo: 1, vest: '#46502f', boots: '#1c1a18'}},
-  {id: 'night', r: 1, name: TR('夜鷹', 'Night Hawk'), desc: TR('夜視鏡一戴，黑夜就是白天。', 'With night vision on, night is day.'),
-   look: {skin: '#c9946c', head: 'helmet', headC: '#20262e', nvg: 1, top: '#262d38', camo: ['#1c222b', '#36404e'], pants: '#262d38', pcamo: 1, vest: '#181d24', boots: '#111111', glove: '#1b1f25', paint: 1}},
-  {id: 'valk', r: 1, name: TR('女武神', 'Valkyrie'), desc: TR('射擊大賽三連霸，最怕人家說她運氣好。', 'Three-time champion who hates being called lucky.'),
-   look: {skin: '#f0c7a4', hair: '#5a3826', long: 1, head: 'beret', headC: '#2f4a6b', top: '#5a6347', camo: ['#7c7a55', '#3e4530', '#9c8a62'], pants: '#5a6347', pcamo: 1, vest: '#3c4230', boots: '#2b2620', lips: 1}},
-  {id: 'ghillie', r: 2, name: TR('吉利服幽靈', 'Ghillie Ghost'), desc: TR('你站在他旁邊也看不到他。', 'You could stand next to him and never see him.'),
-   look: {skin: '#7d6a4a', head: 'none', top: '#4b5a32', pants: '#4b5a32', boots: '#2b2620', ghillie: 1, paint: 1, gun: '#3d4630'}},
-  {id: 'gold', r: 2, name: TR('黃金狙神', 'Golden Legend'), desc: TR('傳說他打 3,000 公尺從來不用第二發。', 'Legend says he never needs a second shot at 3,000 m.'),
-   look: {skin: '#dcae88', hair: '#111111', head: 'beret', headC: '#a61e22', top: '#16181b', pants: '#16181b', vest: '#0d0e10', trim: '#d9b24a', boots: '#0d0e10', shades: 1, gun: '#c9a23a', glove: '#111111'}},
+  {id: 'm_roc', r: 0, base: 1, name: TR('國軍狙擊手', 'ROC Army Sniper'), desc: TR('陸軍數位迷彩，跟著你從第一關打起。', 'Army digital camo. With you from the very first level.')},
+  {id: 'w_rookie', r: 0, name: TR('新兵', 'Rookie'), desc: TR('剛結訓的狙擊新兵，笑起來很有自信。', 'Fresh out of sniper school and full of confidence.')},
+  {id: 'w_jungle', r: 0, name: TR('叢林偵察兵', 'Jungle Scout'), desc: TR('在雨林裡可以三天不被發現。', 'Can stay hidden in the jungle for three days.')},
+  {id: 'w_desert', r: 0, name: TR('沙漠射手', 'Desert Marksman'), desc: TR('熱浪裡也能看清 800 公尺外的靶。', 'Sees an 800 m plate clearly through the heat haze.')},
+  {id: 'w_urban', r: 0, name: TR('都市特勤', 'Urban Operator'), desc: TR('專門處理城市裡的人質事件。', 'Handles hostage situations in the city.')},
+  {id: 'w_mount', r: 0, name: TR('山地獵兵', 'Mountain Ranger'), desc: TR('背著繩索爬上稜線，只為找最好的射擊位置。', 'Climbs any ridge to find the best firing position.')},
+  {id: 'w_snow', r: 1, name: TR('雪地白狼', 'Snow Wolf'), desc: TR('零下二十度，手還是很穩。', 'Steady hands at twenty below.')},
+  {id: 'w_night', r: 1, name: TR('夜鷹', 'Night Hawk'), desc: TR('夜視鏡一戴，黑夜就是白天。', 'With night vision on, night is day.')},
+  {id: 'w_roc', r: 1, name: TR('國軍女狙擊手', 'ROC Army Markswoman'), desc: TR('數位迷彩配鋼盔，射擊成績全連第一。', 'Digital camo and a helmet. Top shot in her company.')},
+  {id: 'w_ghillie', r: 2, name: TR('吉利服幽靈', 'Ghillie Ghost'), desc: TR('你站在她旁邊也看不到她。', 'You could stand next to her and never see her.')},
+  {id: 'w_gold', r: 2, name: TR('黃金狙神', 'Golden Legend'), desc: TR('傳說她打 3,000 公尺從來不用第二發。', 'Legend says she never needs a second shot at 3,000 m.')},
 ];
+const BASE_CHAR = 'm_roc';
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
-const shade = (hex, k) => css(lit(hex.match(/\w\w/g).map(v => parseInt(v, 16)), k));
-// 畫一個角色。x, y 是兩腳中間的地面，h 是身高（像素），t 讓他輕輕呼吸
+const CHIMG = {};
+const chImg = ch => { let im = CHIMG[ch.id]; if(!im){ im = CHIMG[ch.id] = new Image(); im.src = 'chars/' + ch.id + '.webp'; } return im; };
+// 畫一個角色。x, y 是兩腳中間的地面，h 是身高（像素），t 讓他輕輕呼吸。圖還沒載入就先不畫，下一格再畫
 function drawChar(c, ch, x, y, h, t = 0){
-  const L = ch.look, s = h / 182, br = Math.sin(t * 2) * .7, r = rng(ch.id.length * 977 + ch.id.charCodeAt(0)), ol = 'rgba(0,0,0,.4)';
-  c.save(); c.translate(x, y); c.scale(s, s); c.lineJoin = c.lineCap = 'round';
-  c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(0, 0, 38, 7, 0, 0, 6.3); c.fill();
-  // 一塊布：先填底色，有迷彩就在裡面點上斑塊
-  const cloth = (path, base, camo, n = 26) => {
-    c.save(); path(); c.fillStyle = base; c.fill();
-    if(camo){
-      c.clip();
-      for(let i = 0; i < n * 3; i++){
-        c.fillStyle = camo[i % camo.length]; const px = -60 + r() * 120, py = -190 + r() * 195, w = 4 + r() * (L.pix ? 5 : 10);
-        if(L.pix) c.fillRect(Math.round(px / 3) * 3, Math.round(py / 3) * 3, Math.round(w / 3) * 3, Math.round(w * .8 / 3) * 3);
-        else { c.beginPath(); c.ellipse(px, py, w, w * .6, r() * 3, 0, 6.3); c.fill(); }
-      }
-    }
-    c.restore(); c.save(); path(); c.strokeStyle = ol; c.lineWidth = 1.3; c.stroke(); c.restore();
-  };
-  const rect = (x0, y0, w, h0, rad) => () => { c.beginPath(); c.roundRect(x0, y0, w, h0, rad); };
-  const camo = L.camo, pc = L.pcamo ? camo : null;
-  if(L.long){ c.fillStyle = L.hair; c.beginPath(); c.roundRect(-14, -176, 28, 34, 10); c.fill(); }
-  // 腿與靴子
-  cloth(rect(-22, -98, 19, 86, 6), L.pants, pc, 14); cloth(rect(3, -98, 19, 86, 6), L.pants, pc, 14);
-  c.fillStyle = L.boots; c.beginPath(); c.roundRect(-25, -16, 23, 16, [4, 4, 3, 6]); c.roundRect(2, -16, 23, 16, [4, 4, 6, 3]); c.fill();
-  // 身體
-  c.save(); c.translate(0, br * .3);
-  cloth(rect(-27, -153, 54, 60, 11), L.top, camo, 30);
-  c.fillStyle = '#26221c'; c.fillRect(-25, -100, 50, 6); c.fillStyle = '#8a7a52'; c.fillRect(-4, -100, 8, 6);
-  if(L.vest){
-    cloth(rect(-22, -148, 44, 44, 7), L.vest, null);
-    c.fillStyle = 'rgba(0,0,0,.22)'; for(const px of [-19, -6, 7]) c.fillRect(px, -116, 12, 11);
-    if(L.trim){ c.strokeStyle = L.trim; c.lineWidth = 2; c.beginPath(); c.roundRect(-22, -148, 44, 44, 7); c.stroke(); c.beginPath(); c.moveTo(0, -148); c.lineTo(0, -104); c.stroke(); }
-  }
-  if(L.shemagh){ c.fillStyle = L.shemagh; c.beginPath(); c.ellipse(0, -150, 17, 8, 0, 0, 6.3); c.fill(); }
-  // 槍：斜放在身前
-  c.save(); c.translate(0, -121); c.rotate(-.62); c.fillStyle = L.gun || '#2b2f34';
-  c.beginPath(); c.moveTo(-58, -2); c.lineTo(-28, -5); c.lineTo(-26, 5); c.lineTo(-60, 9); c.closePath(); c.fill();
-  c.fillRect(-28, -4, 60, 8); c.fillRect(30, -1.8, 36, 3.6); c.fillRect(-4, 4, 7, 11);
-  c.fillStyle = '#15181b'; c.fillRect(-10, -12, 30, 6); c.fillStyle = '#3d6f8f'; c.fillRect(19, -12, 2.5, 6);
-  c.restore();
-  // 手臂與手
-  const arm = (pts, col) => { for(const [w, cc] of [[12.5, ol], [11, col]]){ c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); } };
-  const slv = camo ? camo[0] : shade(L.top, -.12);
-  arm([[-24, -145], [-34, -122], [-15, -109]], slv); arm([[24, -145], [33, -128], [15, -131]], slv);
-  c.fillStyle = L.glove || L.skin; c.beginPath(); c.arc(-15, -109, 5, 0, 6.3); c.arc(15, -131, 5, 0, 6.3); c.fill();
-  c.restore();
-  // 頭
-  c.save(); c.translate(0, br * .5);
-  c.fillStyle = L.skin; c.fillRect(-5, -160, 10, 9);
-  c.beginPath(); c.ellipse(0, -168, 11.5, 13.5, 0, 0, 6.3); c.fill(); c.strokeStyle = ol; c.lineWidth = 1; c.stroke();
-  if(L.paint){ c.fillStyle = 'rgba(40,52,30,.55)'; c.beginPath(); c.ellipse(-4, -164, 7, 3, .4, 0, 6.3); c.ellipse(5, -170, 6, 2.5, -.3, 0, 6.3); c.fill(); }
-  if(L.mask){ c.fillStyle = L.mask; c.beginPath(); c.ellipse(0, -168, 12, 14, 0, 0, 6.3); c.fill(); c.fillStyle = L.skin; c.fillRect(-9, -172, 18, 6); }
-  if(L.beard){ c.fillStyle = L.beard; c.beginPath(); c.ellipse(0, -160, 10, 7, 0, 0, Math.PI); c.fill(); c.fillRect(-10, -162, 20, 3); }
-  // 臉
-  c.fillStyle = '#1b1612'; c.beginPath(); c.arc(-4.2, -169, 1.3, 0, 6.3); c.arc(4.2, -169, 1.3, 0, 6.3); c.fill();
-  c.strokeStyle = 'rgba(40,25,15,.65)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-6.5, -172.5); c.lineTo(-2, -172); c.moveTo(2, -172); c.lineTo(6.5, -172.5); c.stroke();
-  if(!L.mask && !L.beard && !L.shemagh){ c.strokeStyle = L.lips ? '#b4565a' : 'rgba(90,50,35,.7)'; c.lineWidth = L.lips ? 1.6 : 1.1; c.beginPath(); c.moveTo(-3, -161.5); c.quadraticCurveTo(0, -160, 3, -161.5); c.stroke(); }
-  if(L.shemagh){ c.fillStyle = L.shemagh; c.beginPath(); c.roundRect(-12, -165, 24, 14, 5); c.fill(); c.strokeStyle = '#a33b2e'; c.lineWidth = .9; for(let i = -9; i < 12; i += 4){ c.beginPath(); c.moveTo(i, -165); c.lineTo(i - 3, -152); c.stroke(); } }
-  if(L.shades){ c.fillStyle = '#0b0b0c'; c.beginPath(); c.roundRect(-10, -172, 9, 5, 2); c.roundRect(1, -172, 9, 5, 2); c.fill(); c.fillRect(-1, -171, 2, 1.5); }
-  // 頭髮與帽子
-  const hc = L.headC;
-  if(L.hair && L.head !== 'helmet' && L.head !== 'none'){ c.fillStyle = L.hair; c.beginPath(); c.ellipse(0, -176, 11.8, 7, 0, Math.PI, 6.3); c.fill(); if(L.long){ c.fillRect(-12, -177, 4, 22); c.fillRect(8, -177, 4, 22); } }
-  if(L.head === 'cap'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -178, 12.5, 9, 0, Math.PI, 6.3); c.fill(); c.beginPath(); c.ellipse(0, -177.5, 13, 3.2, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(-13, -178, 26, 1.5); }
-  if(L.head === 'boonie'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -177, 21, 4.5, 0, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(0, -179, 12.5, 9.5, 0, Math.PI, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-12.5, -181, 25, 2); }
-  if(L.head === 'beanie'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -178, 12.6, 11, 0, Math.PI, 6.3); c.fill(); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(-12.6, -180, 25.2, 4); }
-  if(L.head === 'beret'){ c.fillStyle = hc; c.beginPath(); c.ellipse(2, -180, 14, 6.5, -.18, 0, 6.3); c.fill(); c.fillStyle = '#d9b24a'; c.beginPath(); c.arc(-6, -179, 1.8, 0, 6.3); c.fill(); }
-  if(L.head === 'helmet'){ c.fillStyle = hc; c.beginPath(); c.ellipse(0, -175, 14.5, 13, 0, Math.PI, 6.3); c.fill(); c.fillRect(-14.5, -176, 29, 4); c.strokeStyle = ol; c.lineWidth = 1; c.stroke(); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-10, -178, 6, 3); c.fillRect(4, -178, 6, 3); }
-  if(L.nvg){ c.fillStyle = '#121416'; c.fillRect(-6, -190, 12, 7); c.fillStyle = '#3cff7a'; c.beginPath(); c.arc(-3, -186.5, 1.6, 0, 6.3); c.arc(3, -186.5, 1.6, 0, 6.3); c.fill(); }
-  if(L.goggles){ c.fillStyle = '#3a3f45'; c.fillRect(-12.5, -182, 25, 3); c.fillStyle = '#e9a43a'; c.beginPath(); c.roundRect(-10, -184, 9, 6, 2); c.roundRect(1, -184, 9, 6, 2); c.fill(); }
-  c.restore();
-  // 吉利服：整個人覆上一條一條的草
-  if(L.ghillie){
-    const cols = ['#4b5a32', '#5f6b3a', '#6e6440', '#3b4628', '#7d7449'];
-    c.lineWidth = 2.2;
-    for(let i = 0; i < 520; i++){
-      const u = r(), px = u < .18 ? (r() - .5) * 30 : (r() - .5) * (u < .7 ? 62 : 46), py = u < .18 ? -192 + r() * 26 : u < .7 ? -158 + r() * 66 : -98 + r() * 80;
-      if(u < .18 && Math.abs(px) < 8 && py > -175 && py < -160) continue;           // 留出眼睛
-      c.strokeStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + (r() - .5) * 8, py + 6, px + (r() - .5) * 6, py + 9 + r() * 9); c.stroke();
-    }
-  }
-  c.restore();
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x, y - h * .01, h * .2, h * .035, 0, 0, 6.3); c.fill();
+  const im = chImg(ch); if(!im.complete || !im.naturalWidth) return;
+  const k = 1 + Math.sin(t * 2) * .004, w = h * im.naturalWidth / im.naturalHeight;
+  c.drawImage(im, x - w / 2, y - h * k, w, h * k);
 }
 // 藏身處的房間（背景）
 function drawHideRoom(c, w, h){
@@ -3918,7 +3833,8 @@ function drawHideRoom(c, w, h){
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function chState(){
   const c = save.ch = save.ch || {};
-  c.own = c.own || {rec: 1}; c.own.rec = 1; c.cur = c.own[c.cur] ? c.cur : 'rec';
+  c.own = c.own || {}; for(const k in c.own) if(!CHARS.some(x => x.id === k)){ delete c.own[k]; if(k !== 'rec') c.tix = (c.tix || 0) + 1; }      // 舊版畫的角色拿掉，抽到的換回 1 抽
+  c.own[BASE_CHAR] = 1; c.cur = c.own[c.cur] ? c.cur : BASE_CHAR;
   for(const k of ['tix', 'starGot', 'frag', 'pity', 'n']) c[k] = c[k] || 0;
   const e = Math.floor(starsTotal() / 10); if(e > c.starGot){ c.tix += e - c.starGot; c.starGot = e; }
   if(c.day !== today()){ c.day = today(); c.daily = 1; }
@@ -3930,24 +3846,15 @@ function chDraw(){
   if(c.daily) c.daily = 0; else c.tix--;
   const roll = Math.random(), r = c.pity >= 9 ? (roll < .17 ? 2 : 1) : roll < .05 ? 2 : roll < .3 ? 1 : 0;
   c.pity = r ? 0 : c.pity + 1; c.n++;
-  const pool = CHARS.filter(x => x.r === r), ch = pool[Math.floor(Math.random() * pool.length)], fresh = !c.own[ch.id];
+  const pool = CHARS.filter(x => x.r === r && !x.base), ch = pool[Math.floor(Math.random() * pool.length)], fresh = !c.own[ch.id];
   let bonus = false;
   if(fresh) c.own[ch.id] = 1; else { c.frag++; if(c.frag >= 5){ c.frag -= 5; c.tix++; bonus = true; } }
   persist();
   return {ch, fresh, bonus};
 }
-// 縮圖：只畫上半身
-const thumbCache = {};
-function charThumb(ch, own){
-  const k = ch.id + own; if(thumbCache[k]) return thumbCache[k];
-  const px = 56, e = document.createElement('canvas'); e.width = e.height = px * 2; const c = e.getContext('2d');
-  c.fillStyle = own ? '#1e252c' : '#14181c'; c.fillRect(0, 0, px * 2, px * 2);
-  drawChar(c, ch, px, px * 2 + px * 1.45, px * 3.4);
-  if(!own){ c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#05070a'; c.fillRect(0, 0, px * 2, px * 2); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#56606b'; c.font = `bold ${px}px sans-serif`; c.textAlign = 'center'; c.fillText('?', px, px * 1.35); }
-  return thumbCache[k] = e.toDataURL();
-}
 let HO = null;      // 藏身處畫面：{view 正在看的角色, anim 開箱動畫}
 function showHideout(){
+  CHARS.forEach(chImg);
   const c = chState(), own = CHARS.filter(x => c.own[x.id]).length;
   HO = HO || {}; HO.view = c.own[HO.view] ? HO.view : c.cur;
   const v = charOf(HO.view), n = chTickets(), R = RARITY[v.r], need = 10 - starsTotal() % 10;
@@ -3957,7 +3864,7 @@ function showHideout(){
       <div class="hoL"><canvas id="hoCv"></canvas>
         <div class="hoName"><b>${v.name}</b> <span style="color:${R.c}">${R.n}</span>${v.id === c.cur ? `<span class="hoUse">${TR('使用中', 'In use')}</span>` : `<button id="hoSet" class="primary">${TR('使用這個角色', 'Use this character')}</button>`}</div>
         <div class="hoDesc muted">${v.desc}</div>
-        <div class="hoRow">${CHARS.map(x => `<button class="hoTh${x.id === HO.view ? ' on' : ''}" data-ch="${x.id}" ${c.own[x.id] ? '' : 'disabled'} style="border-color:${c.own[x.id] ? RARITY[x.r].c : '#2c3742'}"><img src="${charThumb(x, !!c.own[x.id])}" alt=""></button>`).join('')}</div>
+        <div class="hoRow">${CHARS.map(x => `<button class="hoTh${x.id === HO.view ? ' on' : ''}" data-ch="${x.id}" ${c.own[x.id] ? '' : 'disabled'} style="border-color:${c.own[x.id] ? RARITY[x.r].c : '#2c3742'}"><img src="chars/${x.id}.webp" alt=""${c.own[x.id] ? '' : ' class="lock"'}>${c.own[x.id] ? '' : '<b>?</b>'}</button>`).join('')}</div>
       </div>
       <div class="hoR">
         <h4>${TR('抽角色', 'Recruit')}</h4>
