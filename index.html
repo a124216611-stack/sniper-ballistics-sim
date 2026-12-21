@@ -50,7 +50,7 @@
   #windTxt b{color:var(--text);font-size:13px}
   #dialCard{display:grid;grid-template-columns:auto auto auto auto;gap:4px 8px;align-items:center;font-size:13px}
   #dialCard .lbl{color:var(--dim)}
-  #dialCard .val{min-width:118px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+  #dialCard .val{min-width:150px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
   #dialCard button{padding:2px 9px}
   #statusCard{margin-left:auto;min-width:230px;text-align:right}
   #stLine{font-size:12px;color:var(--dim);letter-spacing:.06em}
@@ -92,9 +92,10 @@
   .row{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}
   .row label{min-width:78px;color:var(--dim)}
   table.dope{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-  table.dope th,table.dope td{padding:3px 3px;text-align:right;border-bottom:1px solid #1c232b;white-space:nowrap}
+  table.dope th,table.dope td{padding:3px 2px;text-align:right;border-bottom:1px solid #1c232b;white-space:nowrap}
   table.dope th{color:var(--dim);font-weight:400;position:sticky;top:-14px;background:var(--panel)}
   table.dope tr.tg td{background:#2a2312;color:var(--amber)}
+  table.dope td small{display:block;font-size:9.5px;letter-spacing:-.02em;color:var(--dim);line-height:1.1} table.dope tr.tg td small{color:#c9a25a}
   .comp{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1c232b}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
   .big{font-size:20px;font-weight:800}
@@ -471,7 +472,7 @@ const RIFLES = [
    desc:TR('Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。', "Accuracy International's magnum version. The heavy, high-BC .338 Lapua bullet is a long-range icon.")},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
    desc:TR('為 2,000 m 以上的超長距離而設計，子彈飛到 2,000 m 外仍然超音速。', 'Designed for extreme range beyond 2,000 m. Its bullet is still supersonic past 2,000 m.')},
-  {id:'t112',  name:'T112', cal:TR('12.7×99mm（.50 BMG）', '12.7×99mm (.50 BMG)'),          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:.9, barrel:.74, weight:12, tw:TR('國造', 'Taiwan'),
+  {id:'t112',  name:'T112', cal:TR('12.7×99mm（.50 BMG）', '12.7×99mm (.50 BMG)'),          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:1.5, barrel:.74, weight:12, tw:TR('國造', 'Taiwan'),
    desc:TR('205 廠自行研發的 12.7mm 栓動式重型狙擊槍，10 發彈匣、有效射程約 2,000 m。栓動比半自動的 M82A1／M107A1 更精準。', "A 12.7mm bolt-action heavy sniper rifle developed by Taiwan's 205th Arsenal, with a 10-round magazine and about 2,000 m effective range. Being bolt-action, it is more accurate than the semi-auto M82A1 / M107A1.")},
   {id:'m107',  name:'Barrett M107A1', cal:TR('12.7mm（.50 BMG）', '12.7mm (.50 BMG)'), bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.5, sway:.78,  magMin:5, magMax:30, turret:45, unlock:40, disp:1.3, barrel:.74, weight:12.9, tw:TR('國軍使用', 'Taiwan military'),
    desc:TR('國軍特定單位使用的 12.7mm 重型狙擊槍，2020 年國軍狙擊競賽也有登場。比 M82A1 輕，設計上可以直接加裝消音器。', "A 12.7mm heavy rifle used by certain units of Taiwan's military; it also appeared in their 2020 sniper competition. Lighter than the M82A1 and designed to take a suppressor.")},
@@ -2768,7 +2769,7 @@ function drawWindCard(){
 function dialText(clicks, posWord, negWord){
   if(clicks === 0) return '0';
   const word = clicks > 0 ? posWord : negWord;
-  return `${word} ${Math.abs(clicks)}${TR(` 格 · `, ` clk · `)}${(Math.abs(clicks) * clickRad() / unitRad()).toFixed(prefs.unit === 'MIL' ? 1 : 2)}`;
+  return `${word} ${Math.abs(clicks)}${TR(` 格 · `, ` clk · `)}${(Math.abs(clicks) * clickRad() / unitRad()).toFixed(prefs.unit === 'MIL' ? 1 : 2)} ${prefs.unit}`;
 }
 function refreshHUD(){
   if(!S) return;
@@ -2894,7 +2895,7 @@ function resultHTML(){
     if(s.lead) h += leadHTML(s);
     else if(!s.hit){
       const ne = fmtClicks(ce), nw = fmtClicks(cw);
-      h += `<h4>${TR(`下一發怎麼修正`, `Correction for the next shot`)}</h4><p>${TR(`高低 <b>`, `Elevation <b>`)}${ne === 0 ? TR('不用動', 'no change') : (ne > 0 ? TR('上調 ', 'up ') : TR('下調 ', 'down ')) + Math.abs(ne) + TR(' 格', ' clicks')}${TR(`</b>、風偏 <b>`, `</b>, windage <b>`)}${nw === 0 ? TR('不用動', 'no change') : (nw > 0 ? TR('右調 ', 'right ') : TR('左調 ', 'left ')) + Math.abs(nw) + TR(' 格', ' clicks')}</b><br>
+      h += `<h4>${TR(`下一發怎麼修正`, `Correction for the next shot`)}</h4><p>${TR(`高低 <b>`, `Elevation <b>`)}${ne === 0 ? TR('不用動', 'no change') : (ne > 0 ? TR('上調 ', 'up ') : TR('下調 ', 'down ')) + Math.abs(ne) + TR(' 格', ' clicks') + `（${clkAng(ne)}）`}${TR(`</b>、風偏 <b>`, `</b>, windage <b>`)}${nw === 0 ? TR('不用動', 'no change') : (nw > 0 ? TR('右調 ', 'right ') : TR('左調 ', 'left ')) + Math.abs(nw) + TR(' 格', ' clicks') + `（${clkAng(nw)}）`}</b><br>
         <span class="muted">${TR(`（${prefs.unit === 'MIL' ? '每格 0.1 MIL' : '每格 1/4 MOA'}；風會變，所以只是參考。調完記得把十字放回目標上。）`, `(${prefs.unit === 'MIL' ? '0.1 MIL per click' : '1/4 MOA per click'}. The wind changes, so treat this as a guide. Put the crosshair back on the target after dialing.)`)}</span></p>`;
     }
   } else if(s.short){
@@ -3020,7 +3021,7 @@ function tableHTML(){
   const cr = clickRad();
   const cl = (rad) => { const n = Math.round(rad / cr); return n; };
   let h = `<h3>${TR(`彈道表</h3>`, `Dope Table</h3>`)}<p class="muted" style="font-size:12px">${cart.name}${cart.modded ? TR('（已改裝）', ' (modified)') : ""}${TR(`，${cart.zero} m 歸零，${S.temp}°C、海拔 ${S.alt} m。`, `, ${cart.zero} m zero, ${S.temp}°C, altitude ${S.alt} m. `)}<br>
-    ${TR(`單位：格（${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}）。「上」是高低要往上調；「右」是風偏要往右調。`, `Unit: clicks (${prefs.unit === 'MIL' ? '1 click = 0.1 MIL' : '1 click = 1/4 MOA'}). U / D = dial elevation up / down; R / L = dial windage right / left. `)}<br>
+    ${TR(`<b>大字是轉輪格數</b>（按 W/S、A/D 一下 = 1 格，${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}），<b>下面小字是換算的角度</b>。例如「上 16 格 / ${prefs.unit === 'MIL' ? '1.6 MIL' : '4 MOA'}」就是高低往上調 16 格。`, `<b>Big number = turret clicks</b> (one W/S or A/D press = 1 click, ${prefs.unit === 'MIL' ? '1 click = 0.1 MIL' : '1 click = 1/4 MOA'}); <b>small number = the angle</b>. U / D = dial elevation up / down; R / L = dial windage right / left. `)}<br>
     ${TR(`風：每 1 m/s 從<b>右邊</b>吹來的全值側風（左邊來的風就往反方向調）。`, `Wind: per 1 m/s of full crosswind from the <b>right</b> (dial the other way for wind from the left). `)}</p>
     <table class="dope"><tr><th>${TR(`距離</th>`, `m</th>`)}<th>${TR(`下墜</th>`, `Drop</th>`)}<th>${TR(`高低</th>`, `Elev</th>`)}<th>${TR(`風1m/s`, `Wind 1m/s`)}</th><th>${TR(`旋轉</th>`, `Spin</th>`)}${cor ? '<th>' + TR('地球↔', 'Earth↔') + '</th><th>' + TR('地球↕', 'Earth↕') + '</th>' : ''}<th>${TR(`秒</th>`, `s</th>`)}</tr>`;
   for(const d of ds){
@@ -3030,12 +3031,15 @@ function tableHTML(){
     const wz = Math.round(-(wv.z - b.z) / d / cr * 10) / 10;   // 一位小數：乘上風速才不會差太多
     const sp = S.fxSpin ? cl(-spinDrift(b.t, cart.sg) / d) : 0;
     let corTd = '';
-    if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgn(cl(-(c.z - b.z) / d), TR('右', 'R'), TR('左', 'L'))}</td><td>${sgn(cl(-(c.y - b.y) / d), TR('上', 'U'), TR('下', 'D'))}</td>`; }
-    h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgn(e, TR('上', 'U'), TR('下', 'D'))}</td><td>${sgn(wz, TR('右', 'R'), TR('左', 'L'))}</td><td>${sgn(sp, TR('右', 'R'), TR('左', 'L'))}</td>${corTd}<td title="${TR(`速度 `, `Speed `)}${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
+    if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgnU(cl(-(c.z - b.z) / d), TR('右', 'R'), TR('左', 'L'))}</td><td>${sgnU(cl(-(c.y - b.y) / d), TR('上', 'U'), TR('下', 'D'))}</td>`; }
+    h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgnU(e, TR('上', 'U'), TR('下', 'D'))}</td><td>${sgnU(wz, TR('右', 'R'), TR('左', 'L'))}</td><td>${sgnU(sp, TR('右', 'R'), TR('左', 'L'))}</td>${corTd}<td title="${TR(`速度 `, `Speed `)}${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
   }
   h += `</table><p class="muted" style="font-size:12px">${TR(`在目標距離（橘色那行）：把「高低」＋「旋轉」＋「地球」加起來再加上風，就是要調的總格數。`, `On the target row (orange): dial Elev + Earth↕ for elevation, and wind + Spin + Earth↔ for windage. `)}</p>`;
   return h;
 }
+function clkAng(n){ return +(Math.abs(n) * clickRad() / unitRad()).toFixed(2) + ' ' + prefs.unit; }
+// 彈道表的格子：方向＋格數，下面小字是角度（例如「上 16 格 / 1.6 MIL」）
+function sgnU(n, pos, neg){ return n === 0 ? '0' : `${n > 0 ? pos : neg} ${Math.abs(n)}${TR(' 格', '')}<small>${clkAng(n)}</small>`; }
 function sgn(n, pos, neg){ return n === 0 ? '0' : (n > 0 ? pos : neg) + ' ' + Math.abs(n); }
 
 // 設定
@@ -3505,6 +3509,8 @@ const CHANGELOG = [
     TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
     TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw'),
     TR('介面換新：新字體、立體按鈕、深色捲軸，所有畫面的背景和標題都重新整理', 'Interface refresh: new fonts, beveled buttons, dark scrollbars, and a cleaner look on every screen'),
+    TR('T112 的基本散布調整為 1.5 MOA', 'T112 base dispersion changed to 1.5 MOA'),
+    TR('彈道表、轉輪和「下一發怎麼修正」都標上單位：格數後面加上換算的 MIL / MOA', 'Dope table, turrets and next-shot corrections now show the angle in MIL / MOA next to the clicks'),
     TR('新增 11 個泳裝角色，其中「黃金沙灘」和「海之女王」是傳說', 'Eleven new swimsuit characters, with "Golden Resort" and "Queen of the Sea" as Legendary')]},
   {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
     TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
