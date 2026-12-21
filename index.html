@@ -500,7 +500,7 @@ const EV_GUNS = [
    desc:TR('205 廠新一代 5.56mm 步槍，要取代 T91：多邊形膛線、全長導軌與 M-LOK 護木，配內紅點（最多 3 倍），比 T91 更準。', "The 205th Arsenal's new 5.56mm rifle replacing the T91: polygonal rifling, full-length rail and M-LOK handguard, a red dot (up to 3×), and more accurate than the T91.")},
   {id:'m249', ev:1, name:TR('M249 機槍', 'M249 SAW'), cal:'5.56×45mm NATO', bullet:'62gr', v0:915, bc:.151, mass:.00402, sg:1.5, sh:.07, kick:5.5, sway:.85, swayEv:3, magMin:1, magMax:1, iron:1, turret:12, unlock:0, disp:4, barrel:.465, weight:7.5, zero0:100, auto:1, rpm:750,
    desc:TR('5.56mm 輕機槍，彈鏈供彈、架腳架射擊，用鐵瞄（不能放大）。全自動：按住扳機就一直打，槍口會越打越往上飄，要自己往下壓。', 'A 5.56mm belt-fed light machine gun fired from its bipod with iron sights (no zoom). Fully automatic: hold the trigger and it keeps firing while the muzzle climbs.')},
-  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:13, sway:1.3, swayEv:5, magMin:1, magMax:1, iron:'notch', turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
+  {id:'t75k3', ev:1, name:'T75K3', cal:'9×19mm', bullet:'124gr', v0:350, bc:.068, mass:.00804, sg:1.3, sh:.03, kick:13, recVis:5, sway:1.3, swayEv:5, magMin:1, magMax:1, iron:'notch', turret:6, unlock:0, disp:3.5, barrel:.112, weight:.95, zero0:25, tw:TR('國造', 'Taiwan'),
    desc:TR('國軍制式 9mm 手槍，25 m 歸零。', "Taiwan's standard 9mm service pistol, zeroed at 25 m.")},
 ];
 for(const r of EV_GUNS) CARTS[r.id] = Object.assign({}, r, {name: `${r.name} · ${r.cal}`});
@@ -2049,7 +2049,7 @@ function fire(){
   shotsUsed++;
   state = 'flight';
   trajHidden = false; trajDrawnDone = null;
-  recoilT = 0; recoilAmt = cart.kick;
+  recoilT = 0; recoilAmt = cart.kick * (cart.recVis || 1);      // recVis：畫面跳動放大（手槍甩得比較高）
   if(S.ev && !S.gun.auto){ aim.p += cart.kick * MIL * (.12 + Math.random() * .06); aim.y += (Math.random() - .5) * cart.kick * MIL * .08; }      // 活動：開槍後準心不會完全回原位，要自己壓回來
   holding = false;
   refreshHUD();
