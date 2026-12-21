@@ -3511,6 +3511,7 @@ const CHANGELOG = [
     TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
     TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw'),
     TR('介面換新：新字體、立體按鈕、深色捲軸，所有畫面的背景和標題都重新整理', 'Interface refresh: new fonts, beveled buttons, dark scrollbars, and a cleaner look on every screen'),
+    TR('所有槍改用寫實的槍圖（改裝過的槍仍顯示改裝零件）', 'All rifles now use realistic pictures (modified rifles still show their parts)'),
     TR('倉庫新增 AI AXMC（.308，國軍採購）：精度 0.45 MOA、全部槍裡最穩，25 顆星解鎖', 'New in the Armory: AI AXMC (.308, used by Taiwan): 0.45 MOA and the steadiest rifle of all, unlocks at 25 stars'),
     TR('T112 的基本散布調整為 1.5 MOA', 'T112 base dispersion changed to 1.5 MOA'),
     TR('彈道表、轉輪和「下一發怎麼修正」都標上單位：格數後面加上換算的 MIL / MOA', 'Dope table, turrets and next-shot corrections now show the angle in MIL / MOA next to the clicks'),
@@ -4028,7 +4029,28 @@ const GUN_ART = (() => {
     },
   };
 })();
-function drawRifle(c, r, locked){ if(c) GUN_ART.draw(c, r, locked); }
+// 槍的圖：沒改裝的槍用生成的寫實圖（guns/<id>.webp）；改裝過的用程式畫，才看得到改裝零件
+const GUN_IMG = {};
+function gunImg(id){ if(!(id in GUN_IMG)){ const i = new Image(); i.src = 'guns/' + id + '.webp'; GUN_IMG[id] = i; } return GUN_IMG[id]; }
+function drawGunPhoto(c, im, locked){
+  const w = c.width, h = c.height, out = c.getContext('2d');
+  out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, w, h);
+  out.save(); out.translate(w / 2, h * .5); out.scale(1, h / w); const q = out.createRadialGradient(0, 0, 0, 0, 0, w * .5);
+  q.addColorStop(0, locked ? 'rgba(110,124,138,.16)' : 'rgba(150,166,182,.42)'); q.addColorStop(.6, locked ? 'rgba(110,124,138,.05)' : 'rgba(150,166,182,.12)'); q.addColorStop(1, 'rgba(150,166,182,0)');
+  out.fillStyle = q; out.fillRect(-w / 2, -w / 2, w, w); out.restore();
+  const k = Math.min(w * .96 / im.naturalWidth, h * .9 / im.naturalHeight), iw = im.naturalWidth * k, ih = im.naturalHeight * k;
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d');
+  g.drawImage(im, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  if(locked){ g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,20,25,.62)'; g.fillRect(0, 0, w, h); }
+  out.save(); out.shadowColor = 'rgba(0,0,0,.55)'; out.shadowBlur = h * .04; out.shadowOffsetY = h * .02; out.drawImage(t, 0, 0); out.restore();
+}
+function drawRifle(c, r, locked){
+  if(!c) return;
+  const im = r.modded ? null : gunImg(r.id);
+  if(im && im.complete && im.naturalWidth) return drawGunPhoto(c, im, locked);
+  GUN_ART.draw(c, r, locked);
+  if(im && !im.complete) im.addEventListener('load', () => { if(c.isConnected) drawRifle(c, r, locked); }, {once: true});
+}
 
 // 倉庫
 // ================================================================
