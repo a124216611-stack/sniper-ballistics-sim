@@ -470,6 +470,8 @@ const RIFLES = [
    desc:TR('美國 LWRC 生產的 7.62mm 半自動精準步槍（Rapid Engagement Precision Rifle），黑色 AR-10 式槍身，國軍有向美國採購。半自動可以很快打第二發，但精度比栓動槍稍差。', "A 7.62mm semi-automatic precision rifle (Rapid Engagement Precision Rifle) made by LWRC in the US, with a black AR-10 style body; Taiwan's military bought it from the US. Being semi-auto it fires follow-up shots quickly, but it is a little less accurate than a bolt-action.")},
   {id:'awm',   name:'AWM', cal:'.338 Lapua Magnum',            bullet:'300gr', v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5, sway:.82,  magMin:5, magMax:30, turret:40, unlock:15, disp:0.6,  barrel:.69, weight:8.0,
    desc:TR('Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。', "Accuracy International's magnum version. The heavy, high-BC .338 Lapua bullet is a long-range icon.")},
+  {id:'axmc',  name:'AI AXMC', cal:'7.62×51mm NATO（.308）',   bullet:'175gr', v0:800, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.2, sway:.74,  magMin:5, magMax:25, turret:40, unlock:25, disp:.45, barrel:.66, weight:6.9, tw:TR('國軍採購', 'Taiwan military'),
+   desc:TR('英國 Accuracy International 的多口徑狙擊槍（AX Multi Caliber），國軍也有採購。這把用 .308：彈道不如重型槍平直，但精度最高（0.45 MOA）、最穩、後座力又小，近中距離比 T112 更好打。', "Accuracy International's multi-calibre sniper rifle (AX Multi Caliber), also bought by Taiwan's military. In .308 its trajectory is not as flat as the heavy rifles, but it is the most accurate (0.45 MOA), the steadiest and soft-recoiling, so at short and medium range it shoots better than the T112.")},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
    desc:TR('為 2,000 m 以上的超長距離而設計，子彈飛到 2,000 m 外仍然超音速。', 'Designed for extreme range beyond 2,000 m. Its bullet is still supersonic past 2,000 m.')},
   {id:'t112',  name:'T112', cal:TR('12.7×99mm（.50 BMG）', '12.7×99mm (.50 BMG)'),          bullet:'750gr', v0:860, bc:.52,  mass:.0486,  sg:1.75, sh:.07,  kick:7.8, sway:.77,  magMin:5, magMax:30, turret:45, unlock:35, disp:1.5, barrel:.74, weight:12, tw:TR('國造', 'Taiwan'),
@@ -3509,6 +3511,7 @@ const CHANGELOG = [
     TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
     TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw'),
     TR('介面換新：新字體、立體按鈕、深色捲軸，所有畫面的背景和標題都重新整理', 'Interface refresh: new fonts, beveled buttons, dark scrollbars, and a cleaner look on every screen'),
+    TR('倉庫新增 AI AXMC（.308，國軍採購）：精度 0.45 MOA、全部槍裡最穩，25 顆星解鎖', 'New in the Armory: AI AXMC (.308, used by Taiwan): 0.45 MOA and the steadiest rifle of all, unlocks at 25 stars'),
     TR('T112 的基本散布調整為 1.5 MOA', 'T112 base dispersion changed to 1.5 MOA'),
     TR('彈道表、轉輪和「下一發怎麼修正」都標上單位：格數後面加上換算的 MIL / MOA', 'Dope table, turrets and next-shot corrections now show the angle in MIL / MOA next to the clicks'),
     TR('新增 11 個泳裝角色，其中「黃金沙灘」和「海之女王」是傳說', 'Eleven new swimsuit characters, with "Golden Resort" and "Queen of the Sea" as Legendary')]},
@@ -3944,6 +3947,23 @@ const GUN_ART = (() => {
       body('M596 -28H1000L1016 -8V22L1000 36H700L596 44Z', BLK, -28, 42); slant(650, 996, -20, 17, 8, 12, 12); slots(700, 996, 14, 9, 7); rail(340, 1000, -38);
       return {e, sx: 455, ry: -38, bip: [965, 36], c: STEEL, foot: 176, bt: 160};
     },
+    // AI AXMC：骨架式摺疊槍托、鋁合金底盤、全長護木（M-LOK）
+    axmc(r){
+      const D = '#4b4a3f', e = barrel(r, 600, 1150, 15, 12.5, {flute: 1, from: 250, mz: 'ports', n: 3, k: 1.8});
+      // 骨架摺疊槍托：托底板、可調托腮、中間鏤空、底下單腳架
+      pad(0, -10, 126, 18);
+      body('M18 -6Q18 -14 28 -14H60V18H206V44H176L120 106L106 116H18ZM40 30V96H92L140 44V30Z', D, -14, 116);
+      for(const x of [84, 104]) cyl(x, x + 7, -18, 6, STEEL); body('M28 -40Q30 -52 44 -52H176Q188 -50 188 -40V-26H28Z', D, -52, -26);
+      cyl(66, 80, 124, 6, STEEL); box(56, 132, 34, 8, '#202428', 3);
+      box(200, 4, 30, 48, BLK, 4); screw(215, 28, 5);      // 摺疊鉸鍊
+      // 底盤（握把、扳機護弓、彈匣井）
+      body('M226 2H330L344 12H610V40L560 52H450L440 58H300Q262 58 250 44L226 40Z', D, 0, 60); action(320, 600, 18.5, BLK, {big: 1}); grip(276, 56, '#2a2e32', 98); trigger(358, 58, D); mag(436, 52, 88, 52, BLK, 3);
+      for(const [x, y] of [[262, 24], [585, 24], [520, 24]]) screw(x, y, 3.6);
+      // 全長護木（M-LOK 孔）＋上方導軌
+      body('M596 -30H930L940 -20V22L930 32H596Z', D, -30, 32); slots(620, 924, -14, 9, 9, 10); slots(620, 924, 10, 9, 9, 10);
+      rail(330, 936, -38);
+      return {e, sx: 450, ry: -38, bip: [890, 32], bt: 140};
+    },
     // LWRC REPR：AR-10 式半自動，緩衝管＋可調槍托、上下機匣、長護木
     repr(r){
       const e = barrel(r, 560, 1075, 12.5, 10.5, {mz: 'ports', n: 2, k: 1.9});
@@ -4375,6 +4395,7 @@ function showArmory(inGame, backFn){
       <div class="muted">${r.cal} · ${r.bullet} · ${r.weight} kg</div>
       ${bar(TR('初速', 'Velocity'), r.v0 - 600, maxV - 600)}
       ${bar(TR('抗風（彈道係數）', 'Wind resistance'), r.bc, maxBC)}
+      ${bar(TR(`精度（${r.disp} MOA）`, `Accuracy (${r.disp} MOA)`), 1.7 - r.disp, 1.25)}
       ${bar(TR('穩定（晃動小）', 'Stability'), 1.1 - r.sway, .35)}
       ${bar(TR('後座力', 'Recoil'), r.kick, maxKick)}
       <div class="gi">${TR(`倍率 ${r.magMin}–${r.magMax}× · 高低轉輪 ${r.turret} MIL`, `Zoom ${r.magMin}–${r.magMax}× · Elevation ${r.turret} MIL`)}<br>
