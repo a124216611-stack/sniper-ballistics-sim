@@ -3365,7 +3365,7 @@ function showIdPrompt(backFn){
       style="width:100%;font-size:18px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b0f13;color:var(--txt)">
     <p id="idErr" class="miss" style="min-height:20px;margin:6px 0"></p>
     <div class="btns"><button class="primary" id="idOk">${TR(`確定`, `OK`)}</button>
-      <button id="idSkip">${first ? TR('略過（不上排行榜）', 'Skip (no leaderboard)') : TR('取消', 'Cancel')}</button></div></div>`);
+      ${first ? '' : `<button id="idSkip">${TR('取消', 'Cancel')}</button>`}</div></div>`);
   const inp = $('#idIn'), err = $('#idErr'), ok = $('#idOk');
   setTimeout(() => inp.focus(), 50);
   const go = async () => {
@@ -3378,7 +3378,7 @@ function showIdPrompt(backFn){
   };
   ok.onclick = go;
   inp.onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') go(); };
-  $('#idSkip').onclick = () => { if(first){ lb.skip = true; lbPersist(); } (backFn || showMenu)(); };
+  const sk = $('#idSkip'); if(sk) sk.onclick = () => (backFn || showMenu)();      // 第一次一定要取名，不能略過
 }
 
 // 每一關的精度排行：平均離靶心小的在前，一樣就比散布
@@ -3467,7 +3467,7 @@ function showVisit(r, back){
   requestAnimationFrame(loop);
 }
 // 第一次進遊戲：請玩家輸入 ID
-function lbFirstRun(){ if(!lb.name && !lb.skip) showIdPrompt(); else lbSync(); }
+function lbFirstRun(){ if(!lb.name) showIdPrompt(); else lbSync(); }
 
 // ================================================================
 // 學科模擬測驗（題庫在 questions.js）
@@ -3543,6 +3543,7 @@ const CHANGELOG = [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
     TR('新增聖誕限定角色「聖誕狙擊手」，抽到傳說時有一半機會是她', 'New limited character "Christmas Sniper": half of all Legendary draws during the event'),
     TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
+    TR('第一次進遊戲一定要設定 ID，不能略過', 'Setting an ID is now required the first time you play'),
     TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw'),
     TR('介面換新：新字體、立體按鈕、深色捲軸，所有畫面的背景和標題都重新整理', 'Interface refresh: new fonts, beveled buttons, dark scrollbars, and a cleaner look on every screen'),
     TR('所有槍改用寫實的槍圖（改裝過的槍仍顯示改裝零件）', 'All rifles now use realistic pictures (modified rifles still show their parts)'),
