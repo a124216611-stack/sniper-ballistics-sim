@@ -136,7 +136,29 @@
   #chZoom{position:fixed;inset:0;z-index:45;background:rgba(5,6,8,.94);display:flex;align-items:center;justify-content:center;gap:28px;padding:calc(10px + var(--st)) calc(16px + var(--sr)) calc(10px + var(--sb)) calc(16px + var(--sl));box-sizing:border-box;cursor:zoom-out}
   #chZoom img{max-height:100%;max-width:min(60vw,520px);object-fit:contain;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))} #chZoom img.lock{filter:grayscale(.8) brightness(.6)} #chZoom .zi{max-width:300px} #chZoom h2{margin:0 0 4px} #chZoom p{margin:8px 0;line-height:1.5}
   body.mobile #chZoom{gap:14px} body.mobile #chZoom h2{font-size:18px} body.mobile #chZoom p{font-size:13px} .hoTh.on{box-shadow:0 0 0 2px #fff} .hoTh:disabled{opacity:.7;cursor:default}
-  .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} #hoDraw{width:100%}
+  .hoR h4{margin:0 0 8px} .hoTix{font-size:20px;margin-bottom:8px} .hoTix b{color:var(--amber);font-size:28px} .hoBtns{display:flex;gap:8px} .hoBtns button{flex:1} #hoDraw5 small{display:block;font-size:11px;opacity:.75}
+  #gacha{position:fixed;inset:0;z-index:50;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:pointer} #gacha canvas{position:absolute;inset:0;width:100%;height:100%}
+  .gaSkip{position:absolute;top:calc(10px + var(--st, 0px));right:calc(12px + var(--sr, 0px));z-index:2;padding:6px 14px;background:rgba(10,12,16,.6)}
+  .gaTip{position:absolute;left:0;right:0;bottom:calc(14px + var(--sb, 0px));text-align:center;color:#e6ebf0;font-size:15px;letter-spacing:.1em;animation:gaBlink 1.2s infinite;pointer-events:none}
+  @keyframes gaBlink{50%{opacity:.35}}
+  .gaCard{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding-bottom:28px;box-sizing:border-box} .gaCard.on{display:flex}
+  .gaImg{height:62vh;display:flex;align-items:flex-end} .gaImg img{max-height:100%;max-width:80vw;filter:brightness(0) drop-shadow(0 0 18px rgba(255,255,255,.4));transform:scale(.7)}
+  .gaCard.in .gaImg img{animation:gaImg .9s cubic-bezier(.2,1.4,.4,1) forwards} .gaCard.now .gaImg img{animation-duration:.01s}
+  @keyframes gaImg{40%{filter:brightness(0) drop-shadow(0 0 22px #fff);transform:scale(1.04)}100%{filter:brightness(1) drop-shadow(0 8px 24px rgba(0,0,0,.6));transform:scale(1)}}
+  .gaStars{font-size:30px;height:36px;letter-spacing:4px} .gaStars i{font-style:normal;display:inline-block;opacity:0;transform:scale(2.4);animation:gaStar .35s forwards}
+  .r0 .gaStars{color:#dfe6ee} .r1 .gaStars{color:#5aa9ff;text-shadow:0 0 12px #5aa9ff} .r2 .gaStars{color:#f2b23a;text-shadow:0 0 16px #f2b23a}
+  @keyframes gaStar{to{opacity:1;transform:scale(1)}}
+  .gaName{font-size:26px;font-weight:700;color:#fff;text-shadow:0 2px 10px #000;opacity:0;transform:translateY(12px);animation:gaUp .4s .9s forwards} .gaName small{display:block;text-align:center;font-size:14px}
+  .gaCard.now .gaName,.gaCard.now .gaTag{animation-delay:0s}
+  .gaTag{margin-top:4px;color:#d6dde4;font-size:14px;opacity:0;animation:gaUp .4s 1.1s forwards} .gaTag .new{color:#ff5a5a;font-size:22px;letter-spacing:2px;text-shadow:0 0 10px #ff3a3a}
+  @keyframes gaUp{to{opacity:1;transform:none}}
+  .gaN{position:absolute;top:calc(14px + var(--st, 0px));left:calc(16px + var(--sl, 0px));color:#aeb7c0}
+  .gaGrid{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:default} .gaGrid.on{display:flex} .gaGrid h3{margin:0;color:#fff}
+  .gaCells{display:grid;grid-template-columns:repeat(5,min(17vw,34vh));gap:10px}
+  .gaCell{position:relative;height:calc(min(17vw,34vh) * 1.4);border:2px solid;border-radius:10px;overflow:hidden;background:#151b22;opacity:0;transform:scale(.6);animation:gaStar .3s forwards}
+  .gaCell img{width:100%;height:200%;object-fit:cover;object-position:50% 0} .gaCell.r2{box-shadow:0 0 14px #f2b23a} .gaCell.r1{box-shadow:0 0 8px #5aa9ff}
+  .gaCell b{position:absolute;top:3px;left:3px;font-size:11px;background:#d33;color:#fff;padding:1px 5px;border-radius:4px} .gaCell span{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-size:11px;background:rgba(0,0,0,.65);color:#fff;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.mobile .gaImg{height:50vh} body.mobile .gaCard{padding-bottom:46px} body.mobile .gaTip{font-size:13px;bottom:calc(6px + var(--sb, 0px))} body.mobile .gaName{font-size:20px} body.mobile .gaStars{font-size:22px;height:26px} body.mobile .gaGrid{gap:6px} body.mobile .gaGrid h3{font-size:15px}
   .hoInfo{margin:10px 0 6px;padding-left:20px;font-size:13px;line-height:1.7} .hoOdds{font-size:12px;margin-bottom:12px}
   body.mobile .hideout{padding:10px 14px} body.mobile .hoGrid{gap:12px;margin-top:6px} body.mobile #hoCv{height:min(42vh,190px)} body.mobile .hoName{font-size:15px;margin-top:4px} body.mobile .hoDesc{margin:2px 0 6px;font-size:12px}
   body.mobile .hoTh{width:34px;height:34px;border-radius:6px} body.mobile .hoRow{gap:4px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding-bottom:3px} body.mobile .hoTop button{padding:5px 10px;font-size:13px} body.mobile .hoTop h2{font-size:18px} body.mobile .hoTix{font-size:15px;margin-bottom:4px} body.mobile .hoTix b{font-size:22px} body.mobile .hoInfo{margin:6px 0 4px;font-size:12px;line-height:1.5} body.mobile .hoOdds{font-size:11px;margin-bottom:8px}
@@ -3440,7 +3462,8 @@ const CHANGELOG = [
   {date: '2026-12-21', title: TR('聖誕加倍活動', 'Christmas Double Event'), items: [
     TR('12/20～1/1 每天免費抽獎變 2 抽，傳說角色機率從 5% 加倍到 10%', 'From Dec 20 to Jan 1: two free draws a day, and Legendary odds doubled from 5% to 10%'),
     TR('新增聖誕限定角色「聖誕狙擊手」，抽到傳說時有一半機會是她', 'New limited character "Christmas Sniper": half of all Legendary draws during the event'),
-    TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event')]},
+    TR('活動期間大廳換上聖誕節背景', 'The main menu gets a Christmas look during the event'),
+    TR('抽角色改成全螢幕開箱動畫：空投補給箱、發光顏色暗示稀有度、角色亮相；新增 5 連抽', 'Drawing is now a full-screen unboxing: an air-dropped crate whose glow hints the rarity, then the reveal. New 5-draw')]},
   {date: '2026-12-21', title: TR('回音與新音效', 'Echoes and New Sounds'), items: [
     TR('開槍會有回音，跟著地圖變：峽谷和山谷一聲一聲傳很遠，城市是大樓間的短反彈，沙漠和雪地幾乎沒有', 'Shots now echo by map: long rolling echoes in canyons and valleys, short slaps between city buildings, almost none in deserts and snow'),
     TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
@@ -4073,6 +4096,128 @@ function chZoom(ch, own){
   const close = e => { if(e.type === 'keydown'){ if(e.key !== 'Escape') return; e.stopImmediatePropagation(); } el.remove(); removeEventListener('keydown', close, true); };
   el.onclick = close; addEventListener('keydown', close, true);
 }
+// ================================================================
+//  抽獎動畫（全螢幕）：補給箱空投 → 發光暗示稀有度 → 點一下開箱 → 角色亮相；連抽最後顯示總覽
+// ================================================================
+const RCOL = ['#dfe6ee', '#5aa9ff', '#f2b23a'];
+const GA_IMG = {};
+function gaImg(n){ if(!GA_IMG[n]){ const i = new Image(); i.src = 'gacha/' + n + '.webp'; GA_IMG[n] = i; } return GA_IMG[n]; }
+['sky', 'crate', 'chute', 'r0', 'r1', 'r2'].forEach(n => setTimeout(() => gaImg(n), 4000));      // 進遊戲後先在背景預先載入
+function gaCover(g, im, W, H, z = 1){ if(!im.complete || !im.naturalWidth) return false; const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z, w = im.naturalWidth * s, h = im.naturalHeight * s; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); return true; }
+function gachaChime(r){      // 亮相時的「叮叮叮」：越稀有音越多
+  const v = prefs.vol / 100; if(!AC || v <= 0 || AC.state !== 'running') return;
+  const t = AC.currentTime, notes = [[784, 988], [784, 988, 1175], [784, 988, 1175, 1568, 1976]][r];
+  notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; const s = t + i * .07;
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.09 * v, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + .9); o.connect(g); g.connect(AC.destination); o.start(s); o.stop(s + 1); });
+}
+function gachaPlay(list, done){
+  ensureAudio();
+  const top = Math.max(...list.map(x => x.ch.r)), multi = list.length > 1, el = document.createElement('div');
+  el.id = 'gacha';
+  el.innerHTML = `<canvas></canvas><button class="gaSkip">${TR('跳過', 'Skip')} ››</button><div class="gaTip"></div>
+    <div class="gaCard"><div class="gaImg"><img alt=""></div><div class="gaStars"></div><div class="gaName"></div><div class="gaTag"></div><div class="gaN"></div></div><div class="gaGrid"></div>`;
+  document.body.appendChild(el);
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), card = el.querySelector('.gaCard'), img = card.querySelector('img'), tip = el.querySelector('.gaTip');
+  list.forEach(x => { const i = new Image(); i.src = 'chars/' + x.ch.id + '.webp'; }); ['sky', 'crate', 'chute', 'r0', 'r1', 'r2'].forEach(gaImg);      // 先載入
+  let ph = 'drop', t0 = performance.now(), idx = 0, parts = [], shake = 0, landed = false, alive = true;
+  const go = p => { ph = p; t0 = performance.now(); };
+  const burst = (x, y, col, n, sp) => { for(let i = 0; i < n; i++){ const a = Math.random() * 6.28, s = sp * (.3 + Math.random()); parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - sp * .3, life: 1, col, r: 1.5 + Math.random() * 3}); } };
+  function showCard(i, instant){
+    const x = list[i], R = RARITY[x.ch.r];
+    go('card'); idx = i; card.className = 'gaCard on r' + x.ch.r + (instant ? ' now' : ''); void card.offsetWidth; card.classList.add('in');
+    img.src = 'chars/' + x.ch.id + '.webp';
+    card.querySelector('.gaStars').innerHTML = '★'.repeat(x.ch.r + 1).split('').map((s, k) => `<i style="animation-delay:${instant ? 0 : .5 + k * .16}s">${s}</i>`).join('');
+    card.querySelector('.gaName').innerHTML = `<small style="color:${R.c}">${R.n}</small>${x.ch.name}`;
+    card.querySelector('.gaTag').innerHTML = x.fresh ? '<b class="new">NEW!</b>' : x.bonus ? TR('重複 · 碎片集滿，再送 1 抽！', 'Duplicate · 5 shards, +1 draw!') : TR('重複 · 碎片 +1', 'Duplicate · +1 shard');
+    card.querySelector('.gaN').textContent = multi ? `${i + 1} / ${list.length}` : '';
+    tip.textContent = TR(multi && i < list.length - 1 ? '點一下看下一個' : '點一下繼續', multi && i < list.length - 1 ? 'Tap for the next one' : 'Tap to continue');
+    if(!instant){ gachaChime(x.ch.r); burst(cv.width / 2, cv.height * .45, RCOL[x.ch.r], 30 + x.ch.r * 30, 7); }
+  }
+  function showGrid(){
+    go('grid'); card.className = 'gaCard'; tip.textContent = ''; el.querySelector('.gaSkip').style.display = 'none';
+    const gr = el.querySelector('.gaGrid'); gr.classList.add('on');
+    gr.innerHTML = `<h3>${TR(`${list.length} 連抽結果`, `${list.length}-draw results`)}</h3><div class="gaCells">${list.map((x, k) => `<div class="gaCell r${x.ch.r}" style="animation-delay:${k * .06}s;border-color:${RCOL[x.ch.r]}"><img src="chars/${x.ch.id}.webp" alt="">${x.fresh ? '<b>NEW</b>' : ''}<span>${x.ch.name}</span></div>`).join('')}</div><button class="primary gaOk">${TR('確定', 'OK')}</button>`;
+    gr.querySelector('.gaOk').onclick = e => { e.stopPropagation(); close(); };
+  }
+  function close(){ if(!alive) return; alive = false; el.remove(); removeEventListener('keydown', key, true); done && done(); }
+  function next(){
+    if(ph === 'drop'){ t0 -= 3000; return; }       // 還在掉：直接落地
+    if(ph === 'wait'){ go('open'); sndPlay('gen_reveal.mp3', {gain: .3 + top * .12}); if(top === 2) playThump(52, .7, .6); burst(cv.width / 2, cv.height * .62, RCOL[top], 90 + top * 60, 11); shake = 10 + top * 8; tip.textContent = ''; return; }
+    if(ph === 'open') return;
+    if(ph === 'card'){ if(idx < list.length - 1) showCard(idx + 1); else if(multi) showGrid(); else close(); }
+  }
+  function skip(){ if(multi) showGrid(); else if(ph !== 'card') showCard(0, true); else close(); }
+  const key = e => { if(!alive) return; e.stopImmediatePropagation(); e.preventDefault(); if(e.key === 'Escape') skip(); else if(e.key === ' ' || e.key === 'Enter') next(); };
+  addEventListener('keydown', key, true);
+  el.onclick = e => { if(e.target.closest('.gaSkip')){ skip(); return; } if(ph !== 'grid') next(); };
+  const loop = now => {
+    if(!alive) return;
+    const d = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    if(cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)){ cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    const t = (now - t0) / 1000, col = RCOL[top], cx = W / 2, gy = H * .74, bw = Math.min(W, H) * .26;
+    // 背景：深色夜空；等待開箱時，地上的光透出稀有度的顏色
+    let q = g.createRadialGradient(cx, H * .7, 10, cx, H * .7, Math.max(W, H) * .8); q.addColorStop(0, '#1c2433'); q.addColorStop(1, '#05070b'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    if(ph !== 'card' && ph !== 'grid' && gaCover(g, gaImg('sky'), W, H, 1.04 + Math.min(t, 3) * .01)){ g.fillStyle = 'rgba(3,5,9,.35)'; g.fillRect(0, 0, W, H); }
+    g.save(); if(shake > .2){ g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .9; }
+    if(ph === 'drop' || ph === 'wait' || ph === 'open'){
+      const glow = ph === 'drop' ? Math.max(0, (t - .9) * 2) : 1;
+      // 地面的光圈
+      q = g.createRadialGradient(cx, gy, 0, cx, gy, bw * 2.2); q.addColorStop(0, col + '88'); q.addColorStop(1, col + '00'); g.globalAlpha = Math.min(1, glow) * (ph === 'wait' ? .7 + .3 * Math.sin(now / 160) : 1); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+      // 傳說：天上閃金光
+      if(top === 2 && ph !== 'open' && Math.sin(now / 90) > .93){ g.fillStyle = 'rgba(242,178,58,.18)'; g.fillRect(0, 0, W, H); }
+      // 補給箱：掛降落傘掉下來，落地彈一下
+      let y = gy, rot = 0;
+      if(ph === 'drop'){ const k = Math.min(1, t / .9); y = gy - (1 - k) * (H * .9); if(k >= 1 && !landed){ landed = true; shake = 8; sndPlay('gen_crate.mp3', {off: 1.3, gain: .55}); burst(cx, gy, '#c9d2db', 26, 4); } rot = Math.sin(t * 5) * .06 * (1 - k); if(t > 1.25){ go('wait'); tip.textContent = TR('點一下開箱', 'Tap to open'); } }
+      if(ph === 'wait'){ const amp = (top + 1) * 1.6; rot = Math.sin(now / 55) * .012 * amp * (Math.sin(now / 400) > 0 ? 1 : .2); if(t > 6) next(); }
+      g.save(); g.translate(cx, y); g.rotate(rot);
+      const chute = gaImg('chute'), crate = gaImg('crate'), art = crate.complete && crate.naturalWidth;
+      if(ph === 'drop' && t < .95 && chute.complete && chute.naturalWidth){ const cw = bw * 2.6, ch = cw * chute.naturalHeight / chute.naturalWidth; g.drawImage(chute, -cw / 2, -bw * .55 - ch, cw, ch); }
+      else if(ph === 'drop' && t < .95){      // 降落傘（圖還沒載入時）
+        g.strokeStyle = 'rgba(220,225,230,.7)'; g.lineWidth = 1.5; for(const sx of [-.48, -.16, .16, .48]){ g.beginPath(); g.moveTo(sx * bw, -bw * .72); g.lineTo(sx * bw * 2.4, -bw * 2.05); g.stroke(); }
+        g.fillStyle = '#c84a3a'; g.beginPath(); g.ellipse(0, -bw * 2.1, bw * 1.35, bw * .62, 0, Math.PI, 0); g.fill(); g.fillStyle = '#e7ddd0'; for(let i = -2; i <= 2; i += 2){ g.beginPath(); g.moveTo(i * bw * .27, -bw * 2.1); g.lineTo((i + 1) * bw * .27, -bw * 2.1); g.lineTo(0, -bw * 2.72); g.fill(); }
+      }
+      const lid = ph === 'open' ? Math.min(1, t / .35) : 0;
+      // 光柱（開箱時衝出來）
+      if(ph === 'open'){ const k = Math.min(1, t / .25); q = g.createLinearGradient(0, -H, 0, 0); q.addColorStop(0, col + '00'); q.addColorStop(1, col + 'ee'); g.fillStyle = q; g.fillRect(-bw * .45 * k * (1 + t), -H, bw * .9 * k * (1 + t), H); }
+      if(art){
+        const cw = bw * 1.5, chh = cw * crate.naturalHeight / crate.naturalWidth, pop = ph === 'open' ? Math.min(1, t / .3) : 0;
+        g.shadowColor = col; g.shadowBlur = (ph === 'wait' ? 25 + 20 * Math.sin(now / 140) : ph === 'open' ? 60 : 0) * (ph === 'drop' ? 0 : 1);
+        g.globalAlpha = 1 - pop * .9; g.drawImage(crate, -cw / 2, -chh - pop * bw * .3, cw, chh); g.globalAlpha = 1; g.shadowBlur = 0;
+        if(ph !== 'drop'){ g.globalCompositeOperation = 'lighter'; q = g.createRadialGradient(0, -chh * .55, 0, 0, -chh * .55, cw * (.5 + pop)); q.addColorStop(0, col + (ph === 'open' ? 'ff' : '55')); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(-cw * 2, -chh * 3, cw * 4, chh * 4); g.globalCompositeOperation = 'source-over'; }
+      } else {
+      // 箱身
+      g.fillStyle = '#4d5634'; g.fillRect(-bw / 2, -bw * .7, bw, bw * .7); g.fillStyle = 'rgba(0,0,0,.25)'; for(let i = 1; i < 4; i++) g.fillRect(-bw / 2, -bw * .7 + i * bw * .175, bw, 2);
+      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; g.strokeRect(-bw / 2, -bw * .7, bw, bw * .7);
+      g.fillStyle = '#d9cf9e'; g.font = `bold ${Math.round(bw * .12)}px sans-serif`; g.textAlign = 'center'; g.fillText('SUPPLY', 0, -bw * .3);
+      // 縫隙透出稀有度的光
+      const pulse = ph === 'wait' ? .6 + .4 * Math.sin(now / 140) : ph === 'drop' ? Math.min(1, Math.max(0, (t - .9) * 3)) : 1;
+      g.shadowColor = col; g.shadowBlur = 18 * pulse; g.fillStyle = col; g.globalAlpha = pulse; g.fillRect(-bw / 2, -bw * .72, bw, 3); g.fillRect(-2, -bw * .7, 4, bw * .7); g.globalAlpha = 1; g.shadowBlur = 0;
+      // 蓋子（開箱時飛走）
+      g.save(); g.translate(lid * bw * .9, -bw * .7 - lid * H * .5); g.rotate(lid * 1.8); g.fillStyle = '#3c4428'; g.fillRect(-bw * .55, -bw * .14, bw * 1.1, bw * .14); g.restore();
+      }
+      g.restore();
+      if(ph === 'open'){ g.fillStyle = '#fff'; g.globalAlpha = Math.max(0, Math.min(1, (t - .35) * 3)); g.fillRect(-20, -20, W + 40, H + 40); g.globalAlpha = 1; if(t > .7) showCard(0); }
+    } else {
+      // 角色亮相：背後旋轉的光芒
+      const R = ph === 'grid' ? top : list[idx].ch.r, c2 = RCOL[R], k = Math.min(1, t / .5);
+      if(gaCover(g, gaImg('r' + R), W, H, 1.12 - Math.min(1, t / 1.2) * .08)){ g.fillStyle = 'rgba(0,0,0,' + (R === 0 ? .35 : .15) + ')'; g.fillRect(0, 0, W, H); }
+      g.save(); g.translate(cx, H * .45); g.rotate(now / (2400 - R * 500)); g.globalAlpha = .12 + R * .06; g.globalCompositeOperation = 'lighter';
+      for(let i = 0; i < 14; i++){ g.rotate(Math.PI / 7); q = g.createLinearGradient(0, 0, Math.max(W, H) * .7, 0); q.addColorStop(0, c2); q.addColorStop(1, c2 + '00'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.max(W, H) * .7, -H * .05); g.lineTo(Math.max(W, H) * .7, H * .05); g.fill(); }
+      g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      if(ph === 'card' && t < .3){ g.fillStyle = '#fff'; g.globalAlpha = 1 - t / .3; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+      if(R === 2 && Math.random() < .3) parts.push({x: Math.random() * W, y: -10, vx: 0, vy: 2 + Math.random() * 2, life: 1.6, col: '#ffd58a', r: 1 + Math.random() * 2});
+      if(ph === 'grid'){ g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, W, H); }
+      void k;
+    }
+    g.restore();
+    // 粒子
+    for(const P of parts){ P.x += P.vx; P.y += P.vy; P.vy += .12; P.vx *= .98; P.life -= .012; g.globalAlpha = Math.max(0, Math.min(1, P.life)); g.fillStyle = P.col; g.beginPath(); g.arc(P.x, P.y, P.r, 0, 6.3); g.fill(); }
+    g.globalAlpha = 1; parts = parts.filter(P => P.life > 0 && P.y < H + 20);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
 let HO = null;      // 藏身處畫面：{view 正在看的角色, anim 開箱動畫}
 function showHideout(){
   CHARS.forEach(chImg); ensureAudio(); ['gen_crate.mp3', 'gen_reveal.mp3'].forEach(sndGet);
@@ -4092,7 +4237,7 @@ function showHideout(){
         ${isXmas() ? `<button class="xPick" id="hoX"><img src="chars/x_santa.webp" alt=""><div><small>🎄 ${TR('聖誕限定 · 傳說', 'Christmas limited · Legendary')}</small><b>${charOf('x_santa').name}</b><span>${TR('活動期間傳說機率 ×2，抽到傳說有一半是她', 'Legendary odds ×2; half of all Legendary draws are her')}</span><em>${c.own.x_santa ? TR('✓ 已擁有', '✓ Owned') : '12/20 – 1/1'}</em></div></button>` : ''}
         <h4>${TR('抽角色', 'Recruit')}</h4>
         <div class="hoTix">🎁 <b>${n}</b> ${TR('抽', n === 1 ? 'draw' : 'draws')}</div>
-        <button id="hoDraw" class="primary big" ${n ? '' : 'disabled'}>${n ? TR('抽一次', 'Draw once') : TR('沒有抽獎次數', 'No draws left')}</button>
+        <div class="hoBtns"><button id="hoDraw" class="primary big" ${n ? '' : 'disabled'}>${n ? TR('抽一次', 'Draw once') : TR('沒有抽獎次數', 'No draws left')}</button><button id="hoDraw5" class="big" ${n >= 5 ? '' : 'disabled'}>${TR('5 連抽', 'Draw ×5')}<small>${n >= 5 ? TR('一次開 5 個', 'Open 5 at once') : TR('需要 5 抽', 'Needs 5')}</small></button></div>
         <ul class="hoInfo">
           <li>${TR(`每 10 顆星 1 抽，星星不會被扣掉。再 ${need} 顆星就多 1 抽`, `One draw per 10 stars, and you keep the stars. ${need} more for the next one`)}</li>
           <li>${c.daily ? TR(`今天的免費 ${c.daily} 抽還沒用`, `${c.daily} free draw${c.daily > 1 ? 's' : ''} left today`) : TR('今天的免費抽獎用過了，明天再來', "Today's free draws are used. Come back tomorrow")}${isXmas() ? TR('（聖誕加倍：每天 2 抽）', ' (Christmas: 2 a day)') : ''}</li>
@@ -4110,13 +4255,11 @@ function showHideout(){
   const hx = $('#hoX'); if(hx) hx.onclick = () => chZoom(charOf('x_santa'), !!c.own.x_santa);
   const st = $('#hoSet'); if(st) st.onclick = () => { c.cur = HO.view; persist(); lbSync(); showHideout(); };
   overlay.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { if(HO.anim) return; HO.view = b.dataset.ch; showHideout(); });
-  $('#hoDraw').onclick = () => {
-    if(HO.anim) return;
-    const got = chDraw(); if(!got) return;
-    ensureAudio(); sndPlay('gen_crate.mp3', {at: .05, off: 1.3, gain: .55}); sndPlay('gen_reveal.mp3', {at: 1.15, gain: .3 + got.ch.r * .12});
-    HO.anim = {...got, t0: performance.now(), t: 0};
-    $('#hoDraw').disabled = true;
-  };
+  // 抽完再顯示抽到的角色（連抽顯示最稀有、新的那個）
+  const draw = k => { if($('#gacha') || chTickets() < k) return; const got = []; for(let i = 0; i < k; i++){ const x = chDraw(); if(x) got.push(x); } if(!got.length) return;
+    const best = [...got].sort((a, b) => b.ch.r - a.ch.r || b.fresh - a.fresh)[0]; gachaPlay(got, () => { HO.view = best.ch.id; showHideout(); }); };
+  $('#hoDraw').onclick = () => draw(1);
+  $('#hoDraw5').onclick = () => draw(5);
   const cv = $('#hoCv');
   cv.onclick = () => { if(HO.anim){ if(HO.anim.t < 1.2) HO.anim.t0 = performance.now() - 1200; return; } chZoom(v, !!c.own[v.id]); };      // 開箱時點一下跳過；平常點一下放大角色
   const loop = now => {
