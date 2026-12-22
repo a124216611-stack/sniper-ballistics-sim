@@ -12,7 +12,7 @@ service cloud.firestore {
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 16
         && !d.name.matches('.*[/.#$<>`\\[\\]\\\\].*')
         && d.stars is int && d.stars >= -1 && d.stars <= 200
-        && d.tut is int && d.tut >= 0 && d.tut <= 5
+        && d.tut is int && d.tut >= 0 && d.tut <= 20
         && (!('gun' in d) || (d.gun is string && d.gun.matches('[a-z0-9]{1,16}')))
         && (!('acc' in d) || (d.acc is string && d.acc.size() <= 800 && d.acc.matches('[0-9:,;]*')))
         && (!('ho' in d) || (d.ho is string && d.ho.matches('[a-z0-9_]{1,16}[.][a-z0-9_]{1,16}')))

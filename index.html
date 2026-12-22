@@ -3392,8 +3392,9 @@ try{ Object.assign(lb, JSON.parse(localStorage.getItem(LB_KEY) || '{}')); }catch
 function lbPersist(){ try{ localStorage.setItem(LB_KEY, JSON.stringify(lb)); }catch(e){} }
 const escH = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const FS = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
-const TUT_CORE = 5;      // 排行榜只算前 5 課基礎教學
-function tutDone(){ return TUTORIALS.filter((_, i) => i < TUT_CORE && (save.tut || {})[i]).length; }
+const TUT_CORE = 5;      // 前 5 課是基礎教學
+function tutDone(){ return TUTORIALS.filter((_, i) => (save.tut || {})[i]).length; }      // 排行榜算全部教學
+const tutCoreDone = () => TUTORIALS.filter((_, i) => i < TUT_CORE && (save.tut || {})[i]).length;
 function cleanName(n){ return String(n || '').trim().replace(/\s+/g, ' '); }
 function nameProblem(n){
   if(n.length < 2) return TR('ID 至少 2 個字', 'The ID needs at least 2 characters');
@@ -3704,7 +3705,7 @@ async function showLeaderboard(backFn, lv = null){
     rows.forEach((r, i) => {
       const rank = i + 1;
       const mine = !!lb.name && nameKey(r.name) === nameKey(lb.name);
-      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td><a href="#" class="lbWho" data-i="${i}">${escH(r.name)}</a>${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUT_CORE}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
+      h += `<tr class="${mine ? 'me' : ''}"><td>${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</td><td><a href="#" class="lbWho" data-i="${i}">${escH(r.name)}</a>${mine ? ' <small>' + TR('（你）', '(you)') + '</small>' : ''}</td><td>${r.stars}</td><td>${r.tut} / ${TUTORIALS.length}</td><td>${(RIFLES.find(x => x.id === r.gun) || {name: '—'}).name}</td></tr>`;
     });
     h += '</table>';
     if(!rows.length) h = '<p class="muted">' + TR('還沒有人上榜，成為第一個吧！', 'Nobody is on the board yet. Be the first!') + '</p>';
@@ -3814,6 +3815,7 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-22', title: TR('自由練習選地圖', 'Free Practice maps'), items: [
     TR('自由練習可以選地圖（16 種戶外地圖），也新增「室內靶場」：10～300 m、無風', 'Free Practice lets you pick a map (16 outdoor maps), plus a new indoor range: 10–300 m, no wind'),
+    TR('排行榜的教學欄改成算全部 7 課（原本只算前 5 課）', 'The leaderboard tutorial column now counts all 7 lessons (it used to count only the first 5)'),
     TR('藏身處的抽獎按鈕旁顯示碎片進度：抽到重複角色變 1 片碎片，集滿 5 片自動換 1 抽', 'The hideout now shows your shard progress next to the draw buttons: each duplicate is a shard, and 5 shards become a draw')]},
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
     TR('主選單新增「聊天室」：所有玩家都能發言（要先有 ID，每 5 秒一句）', 'New Chat in the main menu: every player can talk (needs an ID, one message every 5 s)'),
@@ -3979,7 +3981,7 @@ function showMenu(){
     </div>
     <div class="titleGrid">
       <div class="menuBtns">
-        ${tutAllDone() ? '' : `<button class="primary big full" id="mTut">${TR('新手教學', 'Tutorial')}<small>${tutDone() < TUT_CORE ? TR('第一次先玩這個', 'Start here') : TR('有新的課', 'New lessons')} ${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}</small></button>`}
+        ${tutAllDone() ? '' : `<button class="primary big full" id="mTut">${TR('新手教學', 'Tutorial')}<small>${tutCoreDone() < TUT_CORE ? TR('第一次先玩這個', 'Start here') : TR('有新的課', 'New lessons')} ${TUTORIALS.filter((_, i) => (save.tut || {})[i]).length} / ${TUTORIALS.length}</small></button>`}
         <button class="${tutAllDone() ? 'primary ' : ''}big" id="mLevels">${TR('開始任務', 'Missions')}</button>
         <button class="big" id="mFree">${TR('自由練習', 'Free Practice')}</button>
         <button class="big" id="mEv">${TR('活動關卡', 'Events')}<small><span class="hoDot">NEW</span></small></button>
