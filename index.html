@@ -779,14 +779,14 @@ let lastImpact = null;
 let effects = [];
 let plateSwing = -10;
 
-function groundY(x){ return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x - hill.h0), hill.top); }
+function groundY(x){ if(S && S.deck) return x < S.deck.edge ? -EYE : -EYE - S.deck.h; return x < hill.h0 ? -EYE : -EYE + Math.min(hill.slope * (x - hill.h0), hill.top); }
 
 function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   levelIdx = idx; tutIdx = tIdx; spIdx = sIdx; mvIdx = mIdx; repClear();
   S = {
-    mv: src.mv || null, theme: src.indoor ? 'city' : src.theme, indoor: !!src.indoor,
+    mv: src.mv || null, theme: src.indoor ? 'city' : src.theme, indoor: !!src.indoor, deck: src.deck || null,
     name: src.ev ? src.name : mIdx >= 0 ? TR(`移動靶 ${mIdx+1} · ${src.name}`, `Moving ${mIdx+1} · ${src.name}`) : sIdx >= 0 ? TR(`特別任務 ${sIdx+1} · ${src.name}`, `Special ${sIdx+1} · ${src.name}`) : tIdx >= 0 ? TR(`新手教學 ${tIdx+1} · ${src.name}`, `Tutorial ${tIdx+1} · ${src.name}`) : idx >= 0 ? TR(`第 ${idx+1} 關 · ${src.name}`, `Level ${idx+1} · ${src.name}`) : TR('自由練習', 'Free Practice'),
     desc: src.desc || '',
     cart: src.evGun || equipped().id, suggest: src.suggest || '', dist: src.dist, plateR: src.plateR,
@@ -806,7 +806,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   // 場景物件
   const r = rng(Math.round(S.dist * 7 + S.lat * 13 + 99));
   props = [];
-  for(let i = 0; i < (S.indoor ? 0 : 3); i++){      // 室內沒有風向袋
+  for(let i = 0; i < (S.indoor || S.deck ? 0 : 3); i++){      // 室內、海上沒有風向袋
     const x = S.dist * (i * 2 + 1) / 6;
     const side = i % 2 ? 1 : -1;
     props.push({type: 'flag', zone: i, x, z: S.sp || S.mv || S.evp ? spFlagZ(x, side) : side * Math.max(3, x * .006), h: 4});
@@ -814,7 +814,7 @@ function buildScenario(src, idx, tIdx = -1, sIdx = -1, mIdx = -1){
   props.push({type: 'target', x: S.dist, z: 0});
   props.sort((a, b) => b.x - a.x);
   buildScene(r);
-  if(S.indoor) hill.h0 = 1e9;      // 室內：地板平的
+  if(S.indoor || S.deck) hill.h0 = 1e9;      // 室內、海上：沒有山坡
   plateHits = []; lastImpact = null; effects = []; plateSwing = -10;
   shots = []; shotsUsed = 0; shot = null; state = 'ready';
   aim = {y: 0, p: 0}; dialE = 0; dialW = 0; mag = clampMag(S.mv ? .21 * S.dist / (S.mv.amp + 2) : S.dist / 90);
@@ -879,8 +879,14 @@ const SPECIALS = [
    desc: TR('大風大雨。一個劫匪站在碉堡頂上，一個守在下面的人質旁邊。風很強，先看準風速再調。', 'Heavy wind and rain. One robber is on top of the bunker and another guards the hostage below. Read the strong wind before you dial.'),
    figs: [{r: 'bad', z: -2, y: 3.1}, {r: 'bad', z: 6.2}, {r: 'hos', z: 8.6, pose: 'kneel'}], set: [{k: 'bunker', z: -1, dx: 1, s: 1.3}, {k: 'sandbags', z: -8.5, dx: 2}]},
   {name: TR('夜間總攻', 'Night Assault'), place: TR('城市夜晚', 'City at Night'), theme: 'night', dist: 650, winds: [[2, 3], [3, 2], [2, 3]], gust: true, temp: 15, alt: 50, rounds: 6, time: 200,
-   desc: TR('最後一關。三個劫匪、三個人質：兩個劫匪在亮著燈的窗口，一個在街上押著人質。有時間限制。', 'The last one. Three robbers, three hostages: two robbers in lit windows and one on the street holding a hostage. The clock is running.'),
+   desc: TR('三個劫匪、三個人質：兩個劫匪在亮著燈的窗口，一個在街上押著人質。有時間限制。', 'Three robbers, three hostages: two robbers in lit windows and one on the street holding a hostage. The clock is running.'),
    figs: [{r: 'bad', z: 1.5, y: 6.4, win: 1}, {r: 'bad', z: -4.5, y: 3.2, win: 1}, {r: 'bad', z: 4.77, pose: 'shield', ph: .5}, {r: 'hos', z: 4.5, ph: .5, held: 2}, {r: 'hos', z: -1.5, y: 6.4, win: 1}, {r: 'hos', z: 1.5, y: 3.2, win: 1}], set: [{k: 'aptN', z: 0, dx: 1}, {k: 'police', z: -12, dx: -6}, {k: 'police', z: 12, dx: -5}]},
+  {name: TR('航母跨海狙擊', 'Carrier Strike'), place: TR('海上', 'At Sea'), theme: 'sea', dist: 1150, deck: {h: 20, edge: 28}, winds: [[4, 3], [5, 3], [4, 4]], gust: true, temp: 24, alt: 20, lat: 22, rounds: 6, suggest: TR('.300 Win Mag 或 .338 以上', '.300 Win Mag, .338 or bigger'),
+   desc: TR('海盜劫持了一艘貨輪，船員被押在甲板上。你趴在航空母艦的飛行甲板上，從 1,150 m 外跨海狙擊。航母甲板比貨輪甲板高十幾公尺，目標在你下方；海上沒有風向袋，只能看風速。', 'Pirates have taken a cargo ship and the crew are held on deck. You lie on the flight deck of an aircraft carrier, 1,150 m away across open water. The carrier deck is well above the cargo deck, so the targets are below you, and there are no windsocks at sea: read the wind numbers.'),
+   figs: [{r: 'bad', z: -6.5, y: -12.5}, {r: 'bad', z: 2.5, y: -12.5, ax: 2.4, per: 16}, {r: 'bad', z: 8.2, y: -12.5}, {r: 'hos', z: -3.6, y: -12.5, pose: 'kneel'}, {r: 'hos', z: 10.6, y: -12.5, pose: 'kneel'}], set: [{k: 'ship', z: 2, dx: 4}]},
+  {name: TR('沙漠極限狙殺', 'Desert Extreme Range'), place: TR('沙漠', 'Desert'), theme: 'desert', dist: 1900, winds: [[3, 9], [5, 9], [4, 8]], gust: true, temp: 38, alt: 300, rounds: 6, suggest: TR('.338 Lapua、.375 CheyTac 或 .50', '.338 Lapua, .375 CheyTac or .50'),
+   desc: TR('恐怖份子頭目藏在沙漠深處的營地，只有 1,900 m 外的沙丘看得到他。子彈要飛 2 秒以上，熱浪讓遠處晃動，巡邏的人要算好提前量。', 'A terrorist leader hides in a camp deep in the desert, visible only from a dune 1,900 m away. The bullet flies for over 2 seconds, heat shimmer blurs the distance, and you must lead the patrolling guard.'),
+   figs: [{r: 'bad', z: -3.2}, {r: 'bad', z: 4, ax: 2.6, per: 20}, {r: 'bad', z: 9.4}, {r: 'hos', z: .6, pose: 'kneel'}], set: [{k: 'tent', z: -5.6, dx: 5, s: 1.3}, {k: 'truck', z: 10.5, dx: 4, s: 1.2}, {k: 'barrels', z: 2.6, dx: 3}]},
 ];
 let spIdx = -1, spT = 0, spLeft = 0;       // spT：人物動作的時鐘（子彈慢動作時也跟著慢）
 const spDone = () => SPECIALS.filter((_, i) => (save.sp || {})[i]).length;
@@ -1221,6 +1227,7 @@ const THEMES = {
   storm:   {g: [[54, 64, 42], [96, 102, 66]], h: [[54, 64, 46], [98, 102, 72]], p: [[84, 74, 58], .34], mt: [[70, 80, 88], [98, 108, 116]], sky: [[58, 66, 78], [134, 142, 146]], fd: 4200, top: 14, cloud: 1, trees: ['oak', 'dead', 'pine'], low: ['bush', 'grass', 'rock'], things: ['bunker', 'sandbags', 'crates', 'pole'], wx: 'rain'},
   city:    {g: [[86, 88, 90], [118, 119, 119]], h: [[84, 96, 74], [122, 128, 102]], p: [[74, 76, 79], .3], mt: [[128, 140, 152], [160, 172, 182]], sky: [[106, 146, 186], [212, 220, 224]], fd: 4200, top: 11, cloud: .5, trees: ['oak', 'oak2'], low: ['bush'], things: [], city: ['apt', 'brick', 'office', 'apt']},
   night:   {g: [[30, 34, 42], [50, 55, 64]], h: [[26, 32, 38], [42, 48, 54]], p: [[24, 27, 33], .3], mt: [[34, 42, 60], [46, 56, 78]], sky: [[10, 14, 28], [44, 54, 80]], fd: 5200, top: 11, cloud: .35, trees: ['oak', 'oak2'], low: ['bush'], things: [], city: ['aptN', 'officeN', 'aptN'], dark: .55},
+  sea:     {g: [[30, 60, 84], [62, 104, 128]], h: [[30, 60, 84], [62, 104, 128]], p: [[30, 60, 84], 0], mt: [[84, 104, 112], [132, 152, 164]], sky: [[92, 140, 190], [210, 222, 230]], fd: 9000, top: 1, cloud: .5, trees: [], low: [], things: [], sea: 1},
   dusk:    {g: [[128, 134, 160], [212, 198, 204]], h: [[130, 132, 162], [226, 200, 196]], p: [[92, 84, 92], .25], mt: [[116, 100, 130], [176, 140, 150]], sky: [[78, 92, 142], [246, 188, 140]], fd: 7500, top: 14, cloud: .6, trees: ['pineS', 'dead', 'pineS2'], low: ['rockS', 'rockS', 'bushS'], things: ['cabinS', 'bunker', 'cairn', 'pole'], wx: 'snow', snow: .85},
 };
 const LEVEL_THEME = ['meadow', 'meadow', 'meadow', 'autumn', 'meadow', 'summer', 'valley', 'valley', 'pampas', 'valley', 'autumn', 'autumn', 'snow', 'plateau', 'desert', 'canyon', 'fog', 'snow', 'tundra', 'tundra', 'tropic', 'summer', 'pampas', 'tropic', 'tundra', 'snow', 'storm', 'snow', 'valley', 'dusk'];
@@ -1351,6 +1358,12 @@ const SPR = (() => {
     container: [6.1, 2.6, (w, h) => { const k = [164, 74, 52]; rect(-w / 2, -h, w, h, css(k)); for(let i = 0; i < 24; i++) rect(-w / 2 + w * i / 24, -h * .94, w * .018, h * .88, css(lit(k, -.28))); rect(-w / 2, -h, w, h * .06, css(lit(k, .25))); }],
     car: [4.5, 1.5, auto([72, 96, 128], 0)], police: [4.7, 1.7, auto([232, 234, 238], 1)],
     lamp: [1.6, 7, (w, h) => { rect(-h * .009, -h * .97, h * .018, h * .97, '#59616a'); line(0, -h * .965, w * .4, -h * .985, h * .012, '#59616a'); rect(w * .22, -h * .985, w * .26, h * .016, '#ffe9b0'); }],
+    ship: [64, 21, (w, h) => { const m = w / 64, k = [70, 78, 88];
+      poly([[-31 * m, 0], [-32 * m, -8 * m], [26 * m, -8 * m], [32 * m, -9 * m], [28 * m, 0]], css(k)); rect(-31 * m, -1.4 * m, 59 * m, 1.4 * m, '#7a2a24'); rect(-32 * m, -8.3 * m, 58 * m, .5 * m, css(lit(k, .3)));
+      for(let x = -30; x < 26; x += 4) rect(x * m, -7.4 * m, .12 * m, 6 * m, css(lit(k, -.18)));
+      const cs = [[164, 74, 52], [52, 96, 140], [196, 160, 64], [84, 120, 84]]; for(let i = 0; i < 9; i++){ const x = -12 + i * 4.2, n = 1 + (i * 7 % 3 > 0 ? 1 : 0), c = cs[i % 4]; for(let j = 0; j < n; j++){ rect(x * m, (-10.6 - j * 2.6) * m, 4 * m, 2.5 * m, css(lit(c, j * .08))); for(let s = .3; s < 4; s += .4) rect((x + s) * m, (-10.5 - j * 2.6) * m, .08 * m, 2.3 * m, css(lit(c, -.3))); } }
+      const b = [214, 210, 200]; rect(-29 * m, -19 * m, 12 * m, 11 * m, css(b)); rect(-30 * m, -19.6 * m, 14 * m, .8 * m, css(lit(b, -.1))); for(let y = -17.6; y < -9; y += 2.6) for(let x = -28; x < -18; x += 1.6) rect(x * m, y * m, 1 * m, .9 * m, '#2c3a44');
+      rect(-26 * m, -21 * m, 2.6 * m, 2.4 * m, '#3a3c40'); rect(-26 * m, -21 * m, 2.6 * m, .6 * m, '#a83a2c'); line(22 * m, -8 * m, 22 * m, -16 * m, .35 * m, '#5a6068'); line(22 * m, -15 * m, 13 * m, -10.5 * m, .2 * m, '#5a6068'); }, 3],
     tent: [4, 2.2, (w, h) => { poly([[-w * .48, 0], [-w * .16, -h * .95], [w * .3, -h * .95], [w * .48, 0]], '#6f7650'); poly([[-w * .48, 0], [-w * .16, -h * .95], [w * .08, 0]], '#8b9266'); poly([[-w * .26, 0], [-w * .16, -h * .72], [-w * .05, 0]], '#22261b'); }],
     tower: [3.4, 6.8, (w, h) => { const m = h / 6.8; for(const x of [-1.3, 1.3]) line(x * m, 0, x * .85 * m, -6.6 * m, .16 * m, '#6f5a42'); line(-1.3 * m, 0, 1.15 * m, -4 * m, .09 * m, '#5d4b37'); line(1.3 * m, 0, -1.15 * m, -4 * m, .09 * m, '#5d4b37'); rect(-1.65 * m, -4.3 * m, 3.3 * m, .22 * m, '#8a7052'); poly([[-1.7 * m, -6.5 * m], [0, -6.8 * m], [1.7 * m, -6.5 * m], [1.7 * m, -6.35 * m], [-1.7 * m, -6.35 * m]], '#5b4a38'); }, 1.4],
     pole: [2.4, 8, (w, h) => { rect(-h * .011, -h, h * .022, h, '#5d5146'); rect(-h * .011, -h, h * .008, h, '#8a7a69'); rect(-w * .46, -h * .93, w * .92, h * .016, '#5a4e43'); for(const x of [-.4, 0, .4]) rect(x * w - 2, -h * .955, 4, h * .025, '#b9c2c6'); }],
@@ -1407,6 +1420,7 @@ function buildScene(r){
   const put = (k, x, z, s = 1) => { const d = SPR.size(k); if(!clear(x, z, d[0] * s, d[1] * s)) return false; items.push({k, x, z, w: d[0] * s, h: d[1] * s, flip: r() < .5}); return true; };
   const pick = a => a[Math.floor(r() * a.length)];
   if(S.sp) for(const q of S.sp.set){ const d = SPR.size(q.k), s = q.s || 1; items.push({k: q.k, x: D0 + q.dx, z: q.z, w: d[0] * s, h: d[1] * s}); }
+  if(th.sea){ items.sort((a, b) => b.x - a.x); tiles.main = tiles.wide = tiles.job = null; return; }
   if(th.city){       // 街上的大樓一棟接一棟，前面有路燈
     for(let row = 0; row < 2; row++) for(let z = -75 + row * 7; z < 75;){ const k = pick(th.city), d = SPR.size(k), s = .75 + r() * .45; items.push({k, x: D0 + 22 + row * 14 + r() * 3, z: z + d[0] * s / 2, w: d[0] * s, h: d[1] * s}); z += d[0] * s + r() * 2.5; }
     for(let i = -5; i <= 5; i++) put('lamp', D0 + 12, i * 13 + 5);
@@ -1459,6 +1473,7 @@ function newTile(cy, cp, half, n, px, ppr){
     const ph = cy - half + (i + .5) * 2 * half / n, u = ph / A;
     t.rid[i] = ridgeAt(ph);
     t.m0[i] = A * (.42 + .75 * ns(u * .55 + sd, 1.5) + .24 * ns(u * 1.9 + sd, 5.5) + .07 * ns(u * 7, 9.5));
+    if(scn.th.sea){ t.m0[i] = -1; t.m1[i] = A * (.08 + .45 * ns(u * .3 + sd, 2.5) + .1 * ns(u * 2, 7.5)); continue; }
     if(scn.th.city){ const b = Math.floor(u * 6.5), k = Math.floor(u * 4.2) + 99; t.m0[i] = A * (.35 + .75 * NS[(b * 37 + sd & 511)]); t.m1[i] = A * (.6 + .8 * NS[(k * 53 + sd & 511) + 1024]); continue; }
     t.m1[i] = A * (.72 + .95 * ns(u * .42 + sd + 80, 2.5) + .3 * ns(u * 1.6 + sd, 11.5) + .08 * ns(u * 6, 13.5));
   }
@@ -1473,7 +1488,24 @@ function tileRow(t, j){
   const roadC = lit(th.p[0], th.wx === 'snow' ? -.05 : .1), rutC = lit(th.p[0], -.4), rimC = lit(th.h[1], .22), cloudC = th.wx === 'rain' ? [72, 78, 88] : lit(th.sky[1], .45), snowC = [236, 241, 248], pc = [0, 0, 0];
   for(let i = 0; i < n; i++){
     const ph = t.cy - t.half + (i + .5) * rpp;
-    if(flat){
+    if(flat && th.sea){
+      const dk = S.deck, lat = ph * X1;
+      if(dk && X1 < dk.edge){      // 航母飛行甲板
+        const a = ns(lat / 3 + sd, X1 / 4), v = .5 + (a - .5) * .5 + (ns(lat / .8, X1 / 1.5) - .5) * .25;
+        for(let q = 0; q < 3; q++) o[q] = 78 + v * 30 - q * 2;
+        if(Math.abs(lat + 5) < .12) mixTo(o, [214, 184, 60], .85);
+        if(Math.abs(lat - 7) < .15 && (X1 % 6) < 3.5) mixTo(o, [226, 228, 230], .8);
+        if(X1 > dk.edge - .5) mixTo(o, [44, 46, 50], .8);
+      } else {
+        const Xw = (EYE + (dk ? dk.h : 0)) / -e, la = ph * Xw, w = Math.max(0, 1 - Xw * rpp / .6);
+        let v = .5 + (ns(la / 22 + sd, Xw / 5) - .5) * .7 + (ns(la / 70, Xw / 18 + sd) - .5) * .5;
+        if(w) v += (ns(la / 2.5, Xw / .7) - .5) * .8 * w;
+        v = v < 0 ? 0 : v > 1 ? 1 : v;
+        for(let q = 0; q < 3; q++) o[q] = th.g[0][q] + (th.g[1][q] - th.g[0][q]) * v;
+        if(v > .86 && w) mixTo(o, [236, 242, 246], (v - .86) * 5 * w);      // 浪花
+        mixTo(o, fogCol(th), Math.min(.92, 1 - Math.exp(-Xw / th.fd * 1.6)));
+      }
+    } else if(flat){
       const lat = ph * X1, w = Math.max(0, 1 - X1 * rpp / .35), a = ns(lat / 5 + sd, X1 / 16), b = ns(lat / 26, X1 / 60 + sd);
       let v = .5 + (a - .5) * .6 + (b - .5) * .6;
       if(w) v += (ns(lat / .45, X1 / Math.max(1.6, dX * .7)) - .5) * .75 * w;
@@ -1767,7 +1799,7 @@ function drawScene(view, g){
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.sx, q.sy, rr, 0, Math.PI * 2); ctx.fill();
     }
   }
-  if(!S.indoor) drawWeather(g);
+  if(!S.indoor && !S.deck) drawWeather(g);
   // 上一發落點
   if(prefs.showLast && lastImpact && state !== 'flight'){
     const q = proj(g, view, lastImpact.x, lastImpact.y, lastImpact.z);
@@ -3817,6 +3849,8 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-23', title: TR('航母與沙漠任務', 'Carrier & desert missions'), items: [
+    TR('特別任務新增兩關：「航母跨海狙擊」（1,150 m，在航空母艦上打海盜貨輪）、「沙漠極限狙殺」（1,900 m）', 'Two new special missions: Carrier Strike (1,150 m, from an aircraft carrier onto a pirated cargo ship) and Desert Extreme Range (1,900 m)'),]},
   {date: '2026-12-22', title: TR('自由練習選地圖', 'Free Practice maps'), items: [
     TR('自由練習可以選地圖（16 種戶外地圖），也新增「室內靶場」：10～300 m、無風', 'Free Practice lets you pick a map (16 outdoor maps), plus a new indoor range: 10–300 m, no wind'),
     TR('倉庫新增兩把台灣警用狙擊槍：SIG SSG 2000（7 顆星）、HK PSG1 半自動（20 顆星）', 'Two Taiwan police sniper rifles join the armory: SIG SSG 2000 (7 stars) and the semi-auto HK PSG1 (20 stars)'),
@@ -3850,11 +3884,6 @@ const CHANGELOG = [
     TR('藏身處有 20 個背景，星星越多解鎖越多，按畫面兩邊的箭頭切換', '20 Hideout scenes unlock as you earn stars. Switch with the arrows on each side'),
     TR('再多 20 位動漫風角色可以抽，巫女、偶像、精靈、天使都有', '20 more anime characters to draw, from shrine maiden and idol to elf and angel'),
     TR('排行榜點玩家的名字，可以參觀他的藏身處', "Tap a name on the leaderboard to visit that player's Hideout")]},
-  {date: '2026-12-20', title: TR('沒打中也能看子彈飛行', 'Watch Your Misses Too'), items: [
-    TR('沒打中時，鏡頭會停在靶前，標出子彈從哪裡飛過、差多少', 'On a miss, the camera stops at the target and marks where the bullet passed'),
-    TR('新增「重看上一發」按鈕，電腦也可以按 B', 'New button to watch the last shot again (B on a keyboard)'),
-    TR('「設定」的「子彈飛行」可以選每次開槍、只播命中、只播最後一發或關閉', 'Bullet replay in Settings: every shot, hits only, last shot only or off'),
-    TR('iPhone 打開遊戲時，會教你怎麼加到主畫面，像 App 一樣全螢幕玩', 'On iPhone, the game now shows how to add it to your Home Screen and play full screen')]},
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
