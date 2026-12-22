@@ -2135,7 +2135,7 @@ function fire(){
   if(impact);
   else if(hit) impact = {x: S.dist, y: atT.y, z: atT.z, t: atT.t};
   else { const e = act.end; impact = {x: e.x, y: e.y, z: e.z + sd(e.t), t: e.t}; if(!act.at) short = true; }
-  const comps = (act.at && base.at) ? {
+  const comps = (act.at && base.at && wOnly.at && cOnly.at) ? {
     base: {y: base.at.y, z: base.at.z},
     wind: {y: wOnly.at.y - base.at.y, z: wOnly.at.z - base.at.z},
     cor: {y: cOnly.at.y - base.at.y, z: cOnly.at.z - base.at.z},
