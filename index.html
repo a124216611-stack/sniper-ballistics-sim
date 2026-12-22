@@ -475,6 +475,8 @@ const RIFLES = [
    desc:TR('Accuracy International「北極作戰」系列的警用版（Arctic Warfare Police）。真槍是 .308 口徑；鋁製底盤讓它比 M700 更穩。', "The police version of Accuracy International's Arctic Warfare family (Arctic Warfare Police). The real rifle is a .308; its aluminium chassis makes it steadier than the M700.")},
   {id:'t93k1', name:'T93K1', cal:'7.62×51mm NATO',             bullet:'175gr', v0:792, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.5, sway:.93,  magMin:4, magMax:20, turret:30, unlock:5, disp:.8, barrel:.62, weight:6.6, tw:TR('國造', 'Taiwan'),
    desc:TR('T93 的改良型，彈匣容量從 5 發提高到 10 發。', 'An improved T93, with magazine capacity raised from 5 to 10 rounds.')},
+  {id:'ssg2000', name:'SIG SSG 2000', cal:'7.62×51mm NATO',      bullet:'175gr', v0:795, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.1, sway:.9,   magMin:4, magMax:20, turret:30, unlock:7, disp:.65, barrel:.61, weight:6.6, tw:TR('警用', 'Taiwan police'),
+   desc:TR('瑞士 SIG Sauer 的栓動警用狙擊槍，胡桃木拇指孔槍托、槍口有制退消焰器。刑事局除暴特勤隊（前身霹靂小組）的狙擊組使用。精度不錯、後座力小，但比較老派。', 'A Swiss SIG Sauer bolt-action police sniper rifle with a walnut thumbhole stock and a muzzle brake / flash hider. Used by the sniper team of Taiwan\'s Criminal Investigation Bureau special unit. Accurate with soft recoil, if a bit old-school.')},
   {id:'m2010', name:'M2010 ESR', cal:'.300 Win Mag',           bullet:'215gr', v0:870, bc:.354, mass:.01393, sg:1.8,  sh:.055, kick:4.5, sway:.88,  magMin:5, magMax:25, turret:35, unlock:8, disp:0.7,  barrel:.61, weight:7.5,
    desc:TR('美軍 M24 的升級版，改用 .300 Win Mag 麥格農口徑，射程從 800 m 提升到約 1,200 m 以上。', 'The upgraded US Army M24, rechambered in .300 Win Mag. Effective range went from 800 m to over about 1,200 m.')},
   {id:'t108',  name:'T108', cal:'7.62×51mm NATO',              bullet:'175gr', v0:788, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.7, sway:.95,  magMin:4, magMax:20, turret:30, unlock:10, disp:.75, barrel:.6, weight:5.8, tw:TR('國造', 'Taiwan'),
@@ -483,6 +485,8 @@ const RIFLES = [
    desc:TR('美國 LWRC 生產的 7.62mm 半自動精準步槍（Rapid Engagement Precision Rifle），黑色 AR-10 式槍身，國軍有向美國採購。半自動可以很快打第二發，但精度比栓動槍稍差。', "A 7.62mm semi-automatic precision rifle (Rapid Engagement Precision Rifle) made by LWRC in the US, with a black AR-10 style body; Taiwan's military bought it from the US. Being semi-auto it fires follow-up shots quickly, but it is a little less accurate than a bolt-action.")},
   {id:'awm',   name:'AWM', cal:'.338 Lapua Magnum',            bullet:'300gr', v0:825, bc:.383, mass:.01944, sg:1.9,  sh:.06,  kick:5.5, sway:.82,  magMin:5, magMax:30, turret:40, unlock:15, disp:0.6,  barrel:.69, weight:8.0,
    desc:TR('Accuracy International 的麥格農版本。.338 Lapua 子彈重、彈道係數高，是長距離狙擊的代表。', "Accuracy International's magnum version. The heavy, high-BC .338 Lapua bullet is a long-range icon.")},
+  {id:'psg1',  name:'HK PSG1', cal:'7.62×51mm NATO',            bullet:'175gr', v0:805, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.0, sway:.8,   magMin:4, magMax:16, turret:25, unlock:20, disp:.55, barrel:.65, weight:8.1, tw:TR('警用', 'Taiwan police'),
+   desc:TR('德國 HK 的半自動警用狙擊槍，以極高的精度出名，是半自動狙擊槍的經典。槍很重（8 公斤以上）所以很穩，半自動可以連續快速射擊。保一總隊維安特勤隊使用。', 'Heckler & Koch\'s semi-automatic police sniper rifle, famous for exceptional accuracy and a classic of semi-auto sniping. At over 8 kg it is very steady, and being semi-auto it can fire quick follow-up shots. Used by Taiwan\'s police special operations unit.')},
   {id:'axmc',  name:'AI AXMC', cal:'7.62×51mm NATO（.308）',   bullet:'175gr', v0:800, bc:.243, mass:.01134, sg:1.6,  sh:.05,  kick:3.2, sway:.74,  magMin:5, magMax:25, turret:40, unlock:25, disp:.45, barrel:.66, weight:6.9, tw:TR('國軍採購', 'Taiwan military'),
    desc:TR('英國 Accuracy International 的多口徑狙擊槍（AX Multi Caliber），國軍也有採購。這把用 .308：彈道不如重型槍平直，但精度最高（0.45 MOA）、最穩、後座力又小，近中距離比 T112 更好打。', "Accuracy International's multi-calibre sniper rifle (AX Multi Caliber), also bought by Taiwan's military. In .308 its trajectory is not as flat as the heavy rifles, but it is the most accurate (0.45 MOA), the steadiest and soft-recoiling, so at short and medium range it shoots better than the T112.")},
   {id:'m200',  name:'CheyTac M200 Intervention', cal:'.375 CheyTac', bullet:'350gr', v0:900, bc:.47, mass:.02268, sg:2.2, sh:.065, kick:6.5, sway:.78, magMin:7, magMax:35, turret:50, unlock:30, disp:0.55, barrel:.74, weight:14,
@@ -2536,7 +2540,7 @@ function playThump(f, a, len, echo){
   g.gain.setValueAtTime(a * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   o.connect(g); g.connect(AC.destination); if(echo) echoOut(g, echo); o.start(t); o.stop(t + len + .05);
 }
-const SEMI = ['m107', 'm82', 'repr', 't91', 't112r', 'm249', 't75k3'];      // 半自動，不用拉槍機
+const SEMI = ['m107', 'm82', 'repr', 'psg1', 't91', 't112r', 'm249', 't75k3'];      // 半自動，不用拉槍機
 function playShot(){
   const v = prefs.vol / 100; if(v <= 0 || !S) return;
   const kind = sfxKind(S.gun), list = SFX[kind], heavy = kind === 'heavy' ? 1 : kind === 'magnum' ? .5 : 0, ec = {heavy, dist: S.dist};
@@ -3815,6 +3819,7 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-22', title: TR('自由練習選地圖', 'Free Practice maps'), items: [
     TR('自由練習可以選地圖（16 種戶外地圖），也新增「室內靶場」：10～300 m、無風', 'Free Practice lets you pick a map (16 outdoor maps), plus a new indoor range: 10–300 m, no wind'),
+    TR('倉庫新增兩把台灣警用狙擊槍：SIG SSG 2000（7 顆星）、HK PSG1 半自動（20 顆星）', 'Two Taiwan police sniper rifles join the armory: SIG SSG 2000 (7 stars) and the semi-auto HK PSG1 (20 stars)'),
     TR('排行榜的教學欄改成算全部 7 課（原本只算前 5 課）', 'The leaderboard tutorial column now counts all 7 lessons (it used to count only the first 5)'),
     TR('藏身處的抽獎按鈕旁顯示碎片進度：抽到重複角色變 1 片碎片，集滿 5 片自動換 1 抽', 'The hideout now shows your shard progress next to the draw buttons: each duplicate is a shard, and 5 shards become a draw')]},
   {date: '2026-12-21', title: TR('活動關卡', 'Events'), items: [
