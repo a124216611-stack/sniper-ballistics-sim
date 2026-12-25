@@ -135,6 +135,7 @@
   body.mobile .mapC i{height:34px} body.mobile .mapGrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
   .hoFrag{display:inline-flex;align-items:center;gap:6px;margin-left:14px;font-size:14px;font-weight:400;color:var(--txt)} .hoFrag b{color:#b98cff} .hoFrag i{display:inline-block;width:70px;height:7px;border-radius:4px;background:#26303a;overflow:hidden} .hoFrag u{display:block;height:100%;background:linear-gradient(90deg,#8a5cff,#c9a2ff)} .hoFrag small{font-size:11px;opacity:.65}
   body.mobile .hoFrag small{display:none} body.mobile .hoFrag{margin-left:8px}
+  #updBar{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#f2b23a;color:#1a1406;font-weight:700;border:0;border-radius:20px;padding:8px 16px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer}
   .evGuns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .evG{display:flex;flex-direction:column;align-items:center;padding:6px 8px 8px} .evG canvas{width:100%;height:auto} .evG small{opacity:.7;font-size:11px}
   .evG.on,.evM.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 14px rgba(242,178,58,.25)}
   .evModes{display:grid;grid-template-columns:1fr 1fr;gap:8px} .evG.off{opacity:.35} .evM{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px} .evM b{font-size:16px} .evM span{font-size:12px;opacity:.8;line-height:1.5} .evM em{font-style:normal;font-size:13px;color:var(--amber)}
@@ -3853,6 +3854,7 @@ function showQuizResult(){
 const CHANGELOG = [
   {date: '2026-12-25', title: TR('遠距離風調整', 'Long-range wind'), items: [
     TR('距離越遠，風的影響逐漸減少：500 m 內不變，1,000 m 約 ×0.75、1,500 m 約 ×0.6、2,000 m 約 ×0.5（彈道表的風欄一起更新）', 'Wind matters progressively less at long range: unchanged within 500 m, about ×0.75 at 1,000 m, ×0.6 at 1,500 m and ×0.5 at 2,000 m (the dope table wind column updates too)'),
+    TR('有新版本時，畫面上方會出現「有新版本，點這裡更新」', 'When a new version is out, a button at the top lets you update'),
     TR('半自動狙擊槍精度稍微下修：REPR 1.05→1.2、PSG1 0.55→0.65、M107A1 1.3→1.6、M82A1 1.5→1.7 MOA', 'Semi-auto sniper rifles are slightly less accurate: REPR 1.05→1.2, PSG1 0.55→0.65, M107A1 1.3→1.6, M82A1 1.5→1.7 MOA'),
     TR('彈道表與結果中的「旋轉」改稱「偏流」', 'The Chinese dope table and results now use the standard term for spin drift')]},
   {date: '2026-12-23', title: TR('航母與沙漠任務', 'Carrier & desert missions'), items: [
@@ -5477,6 +5479,20 @@ if(resume){
   if(resume.mv >= 0) startMover(resume.mv); else if(resume.sp >= 0) startSpecial(resume.sp); else if(resume.tut >= 0) startTutorial(resume.tut); else if(resume.lv >= 0) startLevel(resume.lv); else startFree();
   setTab('settings'); $('#panel').classList.remove('hidden'); resize();
 } else { showMenu(); if(IOS && !isApp() && prefs.iosTip !== false) iosTip(lbFirstRun); else lbFirstRun(); }      // iPhone 先教加到主畫面，再問 ID
+// 有新版本時提醒：抓一份不經快取的網頁，比對更新日誌最新一則的日期和項目數
+async function checkUpdate(){
+  try{
+    const t = await (await fetch(location.pathname + '?nc=' + Date.now(), {cache: 'no-store'})).text();
+    const i = t.indexOf('const CHANGELOG = ['), m = t.slice(i).match(/\{date: '([^']+)'[\s\S]*?\]\},/); if(i < 0 || !m) return;
+    const n = (m[0].match(/\n    TR\(/g) || []).length, c = CHANGELOG[0];
+    if(m[1] === c.date && n === c.items.length) return;
+    if(document.getElementById('updBar')) return;
+    const b = document.createElement('button'); b.id = 'updBar'; b.textContent = TR('🔄 有新版本，點這裡更新', '🔄 A new version is available. Tap to update');
+    b.onclick = () => { try{ if(S && overlay.classList.contains('hidden')) sessionStorage.setItem('resume', JSON.stringify({tut: tutIdx, lv: levelIdx, sp: spIdx, mv: mvIdx})); }catch(e){} location.replace(location.pathname + '?u=' + Date.now()); };
+    document.body.appendChild(b);
+  }catch(e){}
+}
+if(location.protocol.startsWith('http')){ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 10 * 60 * 1000); document.addEventListener('visibilitychange', () => { if(!document.hidden) checkUpdate(); }); }
 requestAnimationFrame(frame);
 </script>
 </body>
