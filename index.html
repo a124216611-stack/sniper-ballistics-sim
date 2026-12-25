@@ -625,9 +625,9 @@ const LEVELS = [
   desc:TR('低溫＋高海拔＋看旗判風。先想清楚：低溫會讓子彈掉多一點，高海拔會讓子彈掉少一點，哪一個影響比較大？答案就在彈道表裡。', 'Cold, high altitude and flags only. Think first: cold makes the bullet drop more, altitude makes it drop less. Which wins? The answer is in the dope table.')},
  // ---- 第四章 地球在轉 ----
  {name:TR('往北打', 'Shooting North'), suggest:TR('.338 或 .375', '.338 or .375'), dist:1700, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:60, az:0, temp:8, alt:100,
-  desc:TR('完全沒有風，但子彈還是會偏右：子彈右旋造成「旋轉偏移」，地球自轉造成「科氏力」。在北半球，兩個都往右推。', "No wind at all, yet the bullet still drifts right. Its right-hand spin causes spin drift, and the Earth's rotation causes the Coriolis effect. In the northern hemisphere both push right.")},
+  desc:TR('完全沒有風，但子彈還是會偏右：子彈右旋造成「偏流」，地球自轉造成「科氏力」。在北半球，兩個都往右推。', "No wind at all, yet the bullet still drifts right. Its right-hand spin causes spin drift, and the Earth's rotation causes the Coriolis effect. In the northern hemisphere both push right.")},
  {name:TR('看不見的力', 'Invisible Forces'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1800, plateR:.5, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:62, az:0, temp:5, alt:100,
-  desc:TR('完全沒有風，但子彈還是會偏右：<br>① 子彈右旋，飛久了會慢慢往右偏（旋轉偏移）。<br>② 子彈飛了好幾秒，地球在底下轉（科氏力）。北半球往北打，兩個都往右推。<br>彈道表有這兩欄可以查。', 'No wind at all, yet the bullet still drifts right:<br>① The bullet spins to the right and slowly drifts right in a long flight (spin drift).<br>② The bullet flies for several seconds while the Earth turns underneath (Coriolis). Shooting north in the northern hemisphere, both push right.<br>The dope table has a column for each.')},
+  desc:TR('完全沒有風，但子彈還是會偏右：<br>① 子彈右旋，飛久了會慢慢往右偏（偏流）。<br>② 子彈飛了好幾秒，地球在底下轉（科氏力）。北半球往北打，兩個都往右推。<br>彈道表有這兩欄可以查。', 'No wind at all, yet the bullet still drifts right:<br>① The bullet spins to the right and slowly drifts right in a long flight (spin drift).<br>② The bullet flies for several seconds while the Earth turns underneath (Coriolis). Shooting north in the northern hemisphere, both push right.<br>The dope table has a column for each.')},
  {name:TR('往東打', 'Shooting East'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1900, plateR:.5, winds:[[1,3],[1.5,3],[1,3]], gust:true, showWind:true, lat:5, az:90, temp:30, alt:20,
   desc:TR('在赤道附近往東打。地球自轉不只讓子彈左右偏，往東打時子彈會「變輕」、打得比較高（艾特沃斯效應）。看看彈道表的「地球↕」欄。', "Shooting east near the equator. The Earth's rotation doesn't only move bullets sideways: shooting east makes the bullet \"lighter\", so it hits high (Eötvös effect). Check the \"Earth↕\" column in the dope table.")},
  {name:TR('往西打', 'Shooting West'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:1900, plateR:.5, winds:[[1,9],[1,9],[1,9]], gust:true, showWind:true, lat:5, az:270, temp:30, alt:20,
@@ -635,16 +635,16 @@ const LEVELS = [
  {name:TR('南半球', 'Southern Hemisphere'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2000, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:-45, az:0, temp:12, alt:200,
   desc:TR('南半球的科氏力方向相反，會把子彈往左推；但子彈右旋還是往右偏。兩個互相抵消一部分，結果偏得比北半球少。', 'In the southern hemisphere the Coriolis effect is reversed and pushes the bullet left, but spin drift still goes right. They partly cancel, so the drift is smaller than in the north.')},
  {name:TR('赤道', 'Equator'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2000, plateR:.55, winds:[[2,3],[2,3],[2,3]], gust:true, showWind:true, lat:0, az:0, temp:32, alt:10,
-  desc:TR('在赤道上往正北打，科氏力的左右偏移幾乎是零，只剩旋轉偏移和風。', 'Shooting due north on the equator, the sideways Coriolis drift is almost zero. Only spin drift and wind remain.')},
+  desc:TR('在赤道上往正北打，科氏力的左右偏移幾乎是零，只剩偏流和風。', 'Shooting due north on the equator, the sideways Coriolis drift is almost zero. Only spin drift and wind remain.')},
  // ---- 第五章 極限距離 ----
  {name:TR('沒有風，還是打偏', 'No Wind, Still a Miss'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2200, plateR:.55, winds:[[0,12],[0,12],[0,12]], gust:false, showWind:true, lat:64, az:0, temp:4, alt:50,
-  desc:TR('2.2 公里、零風速、風偏歸零。照彈道表只調高低的話，子彈會往右偏 1 公尺多。把旋轉偏移和地球自轉一起算進去。', "2.2 km, zero wind, zero windage. If you only dial elevation from the table, the bullet lands more than 1 m to the right. Add in spin drift and the Earth's rotation.")},
+  desc:TR('2.2 公里、零風速、風偏歸零。照彈道表只調高低的話，子彈會往右偏 1 公尺多。把偏流和地球自轉一起算進去。', "2.2 km, zero wind, zero windage. If you only dial elevation from the table, the bullet lands more than 1 m to the right. Add in spin drift and the Earth's rotation.")},
  {name:TR('雪山', 'Snowy Peak'), suggest:TR('.375 或 .50 BMG', '.375 or .50 BMG'), dist:2300, plateR:.58, winds:[[3,9],[5,8],[3,9]], gust:true, showWind:true, lat:46, az:160, temp:-12, alt:2800,
   desc:TR('高海拔讓子彈飛得更遠，但低溫又把它拉回來一點。強風從左前方吹來。', 'High altitude lets the bullet fly farther, but the cold pulls some of that back. Strong wind from the front left.')},
  {name:TR('暴風', 'Storm'), suggest:TR('.375 CheyTac 或 .50 BMG', '.375 CheyTac or .50 BMG'), dist:2400, plateR:.6, winds:[[7,3],[9,2],[6,4]], gust:true, showWind:true, lat:38, az:80, temp:10, alt:500,
   desc:TR('超長距離加上強風，子彈要飛 4 秒以上。風速一直在變，抓好時機。', 'Extreme range plus strong wind, with more than 4 seconds of flight. The wind keeps changing, so pick your moment.')},
  {name:TR('極限 2.5 公里', 'Extreme 2.5 km'), suggest:TR('.375 CheyTac 或 .50 BMG', '.375 CheyTac or .50 BMG'), dist:2500, plateR:.6, winds:[[3,8],[4,9],[2.5,7]], gust:true, showWind:false, lat:52, az:315, temp:-5, alt:1200,
-  desc:TR('所有效應一次來：低溫、高海拔、三段風（不顯示數字）、旋轉偏移、地球自轉。', "Everything at once: cold, high altitude, three winds (no numbers), spin drift and the Earth's rotation.")},
+  desc:TR('所有效應一次來：低溫、高海拔、三段風（不顯示數字）、偏流、地球自轉。', "Everything at once: cold, high altitude, three winds (no numbers), spin drift and the Earth's rotation.")},
  {name:TR('2.75 公里', '2.75 km'), suggest:TR('.375 CheyTac（建議改裝瞄準鏡）', '.375 CheyTac (scope upgrade advised)'), dist:2750, plateR:.7, winds:[[2,3],[3,4],[2,3]], gust:true, showWind:true, lat:55, az:20, temp:8, alt:1800,
   desc:TR('很多槍的高低轉輪已經不夠了。到武器工房裝「20 MOA 傾斜導軌」或「長距離高倍鏡」，或用十字刻度補。', 'Many rifles run out of elevation here. Fit a 20 MOA canted rail or a long-range high-power scope in the Workshop, or use the reticle marks.')},
  {name:TR('終極 3 公里', 'The Ultimate 3 km'), suggest:TR('.375 CheyTac（建議改裝瞄準鏡）', '.375 CheyTac (scope upgrade advised)'), dist:3000, plateR:.8, winds:[[3,9],[4,10],[3,8]], gust:true, showWind:false, lat:61, az:350, temp:-10, alt:2500,
@@ -694,6 +694,8 @@ function spinDrift(t, sg){ return .0254 * 1.25 * (sg + 1.2) * Math.pow(t, 1.83);
 // 座標：x 往目標、y 往上、z 往右；原點是瞄準鏡（眼睛）
 // 風對子彈的影響倍率：1 = 真實物理，.5 = 減半（遊戲難度用；彈道表、教學、結果都跟著變）
 const WIND_FX = .5;
+// 距離越遠，風的影響再逐步減少（500 m 內不變；1,000 m ×0.75、1,500 m ×0.6、2,000 m ×0.5）
+const windTaper = D => D <= 500 ? 1 : 1 / (1 + (D - 500) / 1500);
 // winds: 三段風 [{wx,wz}]；cor: {lat, az} 或 null
 function simulate(o){
   const c = o.cart, k = o.atm.rho * Math.PI / (8 * c.bc * 703.0696), dt = o.dt || .001;
@@ -706,10 +708,10 @@ function simulate(o){
   }
   const path = [{t, x, y, z, v: c.v0}];
   let rec = .01, at = null, ground = false;
-  const D = o.D || 1000;
+  const D = o.D || 1000, wk = WIND_FX * windTaper(D);
   while(t < 16){
     let wx = 0, wz = 0;
-    if(o.winds){ const w = o.winds[x < D/3 ? 0 : x < 2*D/3 ? 1 : 2]; wx = w.wx * WIND_FX; wz = w.wz * WIND_FX; }
+    if(o.winds){ const w = o.winds[x < D/3 ? 0 : x < 2*D/3 ? 1 : 2]; wx = w.wx * wk; wz = w.wz * wk; }
     const rx = vx - wx, ry = vy, rz = vz - wz;
     const vr = Math.sqrt(rx*rx + ry*ry + rz*rz);
     const f = k * cdG7(vr / o.atm.a) * vr;
@@ -2802,7 +2804,7 @@ for(const e of ['mousedown', 'touchstart', 'keydown', 'wheel']) window.addEventL
   repEnd(true);
 }, {capture: true, passive: false});
 
-// 子彈在距離 x 的位置（含旋轉偏移）
+// 子彈在距離 x 的位置（含偏流）
 function repAt(s, x){ const q = sampleX(s.act.path, Math.max(.01, x)) || s.act.path[s.act.path.length - 1]; return {t: q.t, v: q.v, y: q.y, z: q.z + (S.fxSpin ? spinDrift(q.t, S.gun.sg) : 0)}; }
 const mixN = (a, b, k) => a + (b - a) * k, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 // 播放時間 → 子彈位置與鏡頭
@@ -3149,15 +3151,15 @@ function resultHTML(){
   }
   h += `<h4>${TR(`側面看（高度）`, `Side view (height)`)}</h4><canvas id="chSide" width="356" height="150"></canvas>`;
   h += `<h4>${TR(`從上往下看（左右，放大顯示）`, `Top view (sideways, exaggerated)`)}</h4><canvas id="chTop" width="356" height="250"></canvas>`;
-  h += `<div class="muted" style="font-size:12px"><span class="dot" style="background:#6fa8dc"></span>${TR(`只算重力＋空氣阻力　`, `Gravity + drag only &nbsp;`)}<span class="dot" style="background:#7cc47a"></span>${TR(`＋風　`, `+ wind &nbsp;`)}<span class="dot" style="background:#f2b23a"></span>${TR(`實際（＋旋轉＋地球自轉）`, `Actual (+ spin + Earth)`)}</div>`;
+  h += `<div class="muted" style="font-size:12px"><span class="dot" style="background:#6fa8dc"></span>${TR(`只算重力＋空氣阻力　`, `Gravity + drag only &nbsp;`)}<span class="dot" style="background:#7cc47a"></span>${TR(`＋風　`, `+ wind &nbsp;`)}<span class="dot" style="background:#f2b23a"></span>${TR(`實際（＋偏流＋地球自轉）`, `Actual (+ spin + Earth)`)}</div>`;
   if(s.comps){
     const c = s.comps, D = S.dist;
     const row = (name, col, v) => `<div class="comp"><span><span class="dot" style="background:${col}"></span>${name}</span><span>${lr(v.z)}${Math.abs(v.y) >= .005 ? TR('，', ', ') + ud(v.y) : ''}</span></div>`;
     h += `<h4>${TR(`為什麼偏？（在 ${D.toLocaleString()} m 處）`, `What moved the bullet? (at ${D.toLocaleString()} m)`)}</h4>`;
     if(s.drop != null) h += `<div class="comp"><span>${TR(`重力下墜（相對槍管）`, `Gravity drop (from the bore)`)}</span><span>${TR(`${cm(s.drop)}（${fmtAng(s.drop / D)}）`, `${cm(s.drop)} (${fmtAng(s.drop / D)})`)}</span></div>`;
-    h += row(TR('瞄準、刻度與槍的散布（不計風、旋轉、自轉）', 'Aim, dialing and rifle dispersion'), '#6fa8dc', c.base);
+    h += row(TR('瞄準、刻度與槍的散布（不計風、偏流、自轉）', 'Aim, dialing and rifle dispersion'), '#6fa8dc', c.base);
     if(s.winds) h += row(TR('風偏', 'Wind'), '#7cc47a', c.wind);
-    if(S.fxSpin) h += row(TR('旋轉偏移', 'Spin drift'), '#e2a1e8', c.spin);
+    if(S.fxSpin) h += row(TR('偏流', 'Spin drift'), '#e2a1e8', c.spin);
     if(s.cor) h += row(TR('地球自轉（科氏力）', "Earth's rotation (Coriolis)"), '#f2b23a', c.cor);
     const a = s.atT;
     const ce = -a.y / D, cw = -a.z / D;
@@ -3264,11 +3266,11 @@ function updateTraj(){
     if(c){
       const parts = [];
       if(shot.winds && Math.abs(c.wind.z) >= .01) parts.push(TR('風 ', 'Wind ') + lr(c.wind.z));
-      if(S.fxSpin) parts.push(TR('旋轉 ', 'Spin ') + lr(c.spin.z));
+      if(S.fxSpin) parts.push(TR('偏流 ', 'Spin ') + lr(c.spin.z));
       if(shot.cor) parts.push(TR('地球自轉 ', 'Earth ') + lr(c.cor.z) + (Math.abs(c.cor.y) >= .02 ? TR('、', ', ') + ud(c.cor.y) : ''));
       if(parts.length) h += `<br><span class="muted">${parts.join(' · ')}</span>`;
       if(S.fxSpin && shot.cor && Math.abs(c.cor.z) >= .05 && Math.sign(c.cor.z) === Math.sign(c.spin.z))
-        h += `<br><span style="color:var(--amber)">${TR(`旋轉＋地球自轉：兩個都往${c.spin.z > 0 ? '右' : '左'}推`, `Spin + Earth: both push ${c.spin.z > 0 ? 'right' : 'left'}`)}</span>`;
+        h += `<br><span style="color:var(--amber)">${TR(`偏流＋地球自轉：兩個都往${c.spin.z > 0 ? '右' : '左'}推`, `Spin + Earth: both push ${c.spin.z > 0 ? 'right' : 'left'}`)}</span>`;
     }
     $('#trajSum').innerHTML = h;
   }
@@ -3292,7 +3294,7 @@ function tableHTML(){
   let h = `<h3>${TR(`彈道表</h3>`, `Dope Table</h3>`)}<p class="muted" style="font-size:12px">${cart.name}${cart.modded ? TR('（已改裝）', ' (modified)') : ""}${TR(`，${cart.zero} m 歸零，${S.temp}°C、海拔 ${S.alt} m。`, `, ${cart.zero} m zero, ${S.temp}°C, altitude ${S.alt} m. `)}<br>
     ${TR(`<b>大字是轉輪格數</b>（按 W/S、A/D 一下 = 1 格，${prefs.unit === 'MIL' ? '1 格 = 0.1 MIL' : '1 格 = 1/4 MOA'}），<b>下面小字是換算的角度</b>。例如「上 16 格 / ${prefs.unit === 'MIL' ? '1.6 MIL' : '4 MOA'}」就是高低往上調 16 格。`, `<b>Big number = turret clicks</b> (one W/S or A/D press = 1 click, ${prefs.unit === 'MIL' ? '1 click = 0.1 MIL' : '1 click = 1/4 MOA'}); <b>small number = the angle</b>. U / D = dial elevation up / down; R / L = dial windage right / left. `)}<br>
     ${TR(`風：每 1 m/s 從<b>右邊</b>吹來的全值側風（左邊來的風就往反方向調）。`, `Wind: per 1 m/s of full crosswind from the <b>right</b> (dial the other way for wind from the left). `)}</p>
-    <table class="dope"><tr><th>${TR(`距離</th>`, `m</th>`)}<th>${TR(`下墜</th>`, `Drop</th>`)}<th>${TR(`高低</th>`, `Elev</th>`)}<th>${TR(`風1m/s`, `Wind 1m/s`)}</th><th>${TR(`旋轉</th>`, `Spin</th>`)}${cor ? '<th>' + TR('地球↔', 'Earth↔') + '</th><th>' + TR('地球↕', 'Earth↕') + '</th>' : ''}<th>${TR(`秒</th>`, `s</th>`)}</tr>`;
+    <table class="dope"><tr><th>${TR(`距離</th>`, `m</th>`)}<th>${TR(`下墜</th>`, `Drop</th>`)}<th>${TR(`高低</th>`, `Elev</th>`)}<th>${TR(`風1m/s`, `Wind 1m/s`)}</th><th>${TR(`偏流</th>`, `Spin</th>`)}${cor ? '<th>' + TR('地球↔', 'Earth↔') + '</th><th>' + TR('地球↕', 'Earth↕') + '</th>' : ''}<th>${TR(`秒</th>`, `s</th>`)}</tr>`;
   for(const d of ds){
     const b = sampleX(base.path, d); if(!b) continue;
     const wv = sampleX(wind.path, d);
@@ -3303,7 +3305,7 @@ function tableHTML(){
     if(cor){ const c = sampleX(cor.path, d); corTd = `<td>${sgnU(cl(-(c.z - b.z) / d), TR('右', 'R'), TR('左', 'L'))}</td><td>${sgnU(cl(-(c.y - b.y) / d), TR('上', 'U'), TR('下', 'D'))}</td>`; }
     h += `<tr class="${d === S.dist ? 'tg' : ''}"><td>${d}</td><td>${cm(b.y)}</td><td>${sgnU(e, TR('上', 'U'), TR('下', 'D'))}</td><td>${sgnU(wz, TR('右', 'R'), TR('左', 'L'))}</td><td>${sgnU(sp, TR('右', 'R'), TR('左', 'L'))}</td>${corTd}<td title="${TR(`速度 `, `Speed `)}${Math.round(b.v)} m/s">${b.t.toFixed(2)}</td></tr>`;
   }
-  h += `</table><p class="muted" style="font-size:12px">${TR(`在目標距離（橘色那行）：把「高低」＋「旋轉」＋「地球」加起來再加上風，就是要調的總格數。`, `On the target row (orange): dial Elev + Earth↕ for elevation, and wind + Spin + Earth↔ for windage. `)}</p>`;
+  h += `</table><p class="muted" style="font-size:12px">${TR(`在目標距離（橘色那行）：把「高低」＋「偏流」＋「地球」加起來再加上風，就是要調的總格數。`, `On the target row (orange): dial Elev + Earth↕ for elevation, and wind + Spin + Earth↔ for windage. `)}</p>`;
   return h;
 }
 function clkAng(n){ return +(Math.abs(n) * clickRad() / unitRad()).toFixed(2) + ' ' + prefs.unit; }
@@ -3341,7 +3343,7 @@ function settingsHTML(){
     <div class="row"><label>${TR(`射擊方向`, `Direction`)}</label><input id="fAz" type="number" min="0" max="359" step="5" value="${F.az}" ${dis}><span class="muted">${TR(`0 北、90 東、180 南、270 西`, `0 N, 90 E, 180 S, 270 W`)}</span></div>
     <div class="row"><label>${TR(`氣溫 °C`, `Temp °C`)}</label><input id="fTemp" type="number" min="-30" max="50" step="1" value="${F.temp}" ${dis}><label style="min-width:0">${TR(`海拔 m`, `Altitude m`)}</label><input id="fAlt" type="number" min="0" max="4500" step="50" value="${F.alt}" ${dis}></div>
     <h4>${TR(`物理效果`, `Physics`)}</h4>
-    <div class="row"><input id="fxW" type="checkbox" ${F.fxWind ? 'checked' : ''} ${dis}>${TR(`<span>風</span>`, `<span>Wind</span>`)}<input id="fxS" type="checkbox" ${F.fxSpin ? 'checked' : ''} ${dis}><span>${TR(`旋轉偏移`, `Spin drift`)}</span></div>
+    <div class="row"><input id="fxW" type="checkbox" ${F.fxWind ? 'checked' : ''} ${dis}>${TR(`<span>風</span>`, `<span>Wind</span>`)}<input id="fxS" type="checkbox" ${F.fxSpin ? 'checked' : ''} ${dis}><span>${TR(`偏流`, `Spin drift`)}</span></div>
     <div class="row"><button id="fEarth" class="earth ${F.fxCor ? '' : 'off'}" ${dis}>${F.fxCor ? TR('🌍 地球正常自轉中 —— 點我讓它停止轉動', '🌍 The Earth is turning. Tap to stop it') : TR('🛑 地球已停止轉動 —— 點我恢復自轉', '🛑 The Earth has stopped. Tap to start it')}</button></div>
     ${lock ? '' : '<div class="btns"><button class="primary" id="fApply">' + TR('套用並重新開始', 'Apply and restart') + '</button><button id="fReset">' + TR('恢復預設', 'Defaults') + '</button></div>'}`;
   return h;
@@ -3849,6 +3851,9 @@ function showQuizResult(){
 
 // 更新日誌：新的加在最上面，只留最近三次，舊的刪掉
 const CHANGELOG = [
+  {date: '2026-12-25', title: TR('遠距離風調整', 'Long-range wind'), items: [
+    TR('距離越遠，風的影響逐漸減少：500 m 內不變，1,000 m 約 ×0.75、1,500 m 約 ×0.6、2,000 m 約 ×0.5（彈道表的風欄一起更新）', 'Wind matters progressively less at long range: unchanged within 500 m, about ×0.75 at 1,000 m, ×0.6 at 1,500 m and ×0.5 at 2,000 m (the dope table wind column updates too)'),
+    TR('彈道表與結果中的「旋轉」改稱「偏流」', 'The Chinese dope table and results now use the standard term for spin drift')]},
   {date: '2026-12-23', title: TR('航母與沙漠任務', 'Carrier & desert missions'), items: [
     TR('特別任務新增兩關：「航母跨海狙擊」（1,150 m，在航空母艦上打海盜貨輪）、「沙漠極限狙殺」（1,900 m）', 'Two new special missions: Carrier Strike (1,150 m, from an aircraft carrier onto a pirated cargo ship) and Desert Extreme Range (1,900 m)'),]},
   {date: '2026-12-22', title: TR('自由練習選地圖', 'Free Practice maps'), items: [
@@ -3877,13 +3882,6 @@ const CHANGELOG = [
     TR('目標越遠，回音拖得越久；重型槍的槍聲更飽滿、更低沉', 'Farther targets give longer echoes, and heavy rifles sound fuller and deeper'),
     TR('新增拉槍機、彈殼落地、打中鋼板和抽角色的音效', 'New sounds for cycling the bolt, falling brass, steel hits and drawing characters'),
     TR('倉庫新增國軍使用的半自動狙擊槍 LWRC REPR（12 顆星解鎖）', 'New rifle: the LWRC REPR semi-automatic used by Taiwan\'s military (unlocks at 12 stars)')]},
-  {date: '2026-12-21', title: TR('藏身處與抽角色', 'Hideout and Characters'), items: [
-    TR('主選單的「倉庫」改成「藏身處」，倉庫和武器工房都在裡面', 'The Armory now lives in the new Hideout, along with the Workshop'),
-    TR('藏身處會顯示你的角色，一開始送「國軍狙擊手」，另外 30 位動漫風格的女狙擊手可以抽', 'Your character stands in the Hideout. You start with the ROC Army Sniper; 30 anime-style snipers to collect'),
-    TR('每 10 顆星 1 抽，每天再送 1 抽；角色只是外觀，不影響射擊', 'One draw per 10 stars plus a free draw every day. Characters are cosmetic only'),
-    TR('藏身處有 20 個背景，星星越多解鎖越多，按畫面兩邊的箭頭切換', '20 Hideout scenes unlock as you earn stars. Switch with the arrows on each side'),
-    TR('再多 20 位動漫風角色可以抽，巫女、偶像、精靈、天使都有', '20 more anime characters to draw, from shrine maiden and idol to elf and angel'),
-    TR('排行榜點玩家的名字，可以參觀他的藏身處', "Tap a name on the leaderboard to visit that player's Hideout")]},
 ];
 function showChangelog(){
   openOverlay(`<div class="modal" style="max-width:600px"><h2>${TR('更新日誌', 'What\'s New')}</h2>
@@ -4010,7 +4008,7 @@ function showMenu(){
     ${X ? `<button class="xBan" id="mX"><b>🎄 ${TR('聖誕加倍活動', 'Christmas Double Event')}</b><span>${TR('每天免費抽獎 ×2 · 傳說機率 ×2 · 限定角色「聖誕狙擊手」', 'Free draws ×2 a day · Legendary odds ×2 · Limited "Christmas Sniper"')}</span><small>12/20 – 1/1 ›</small></button>` : ''}
     <div class="ttl">
       <h1>${TR(`遠距狙擊彈道模擬器`, `Long-Range Sniper Ballistics`)}</h1>
-      <div class="muted">${TR(`重力、空氣阻力、三段風、旋轉偏移、地球自轉都用真實公式計算，其中風的影響減半，比較好上手。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. Wind effect is halved to make it easier. `)}</div>
+      <div class="muted">${TR(`重力、空氣阻力、三段風、偏流、地球自轉都用真實公式計算，其中風的影響減半，而且距離越遠再逐漸減少，比較好上手。`, `Gravity, drag, three wind zones, spin drift and the Earth's rotation, all computed with real formulas. Wind effect is halved to make it easier. `)}</div>
       ${S ? '<button id="mBack">' + TR('回到射擊', 'Back to range') + '</button>' : ''}
     </div>
     <div class="titleGrid">
